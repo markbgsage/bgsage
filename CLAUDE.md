@@ -1189,6 +1189,8 @@ supports `--save`/`--compare` with a material band of max(SE, 0.01) for
 equities and 0.005 for probabilities (the cubeless rollout bench widens the
 prob band to each prob's own SE).
 
+**Recorded rollouts** (`BgBotAnalyzer.record_paths`, keeping every trial's steps, roll luck and decision analytics) run through the same trial driver as cube decisions, and with recording off must stay byte-identical (`tests/test_record_paths.py`): see **`ROLLOUT.md` §18**.
+
 ### Truncated Rollouts (XG Roller-style)
 
 Truncated rollouts are short Monte Carlo simulations truncated at a fixed depth

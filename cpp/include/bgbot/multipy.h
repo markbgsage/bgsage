@@ -309,6 +309,40 @@ public:
         float cube_x,
         int* out_indices) const override;
 
+    // One candidate's score as best_move_index_cubeful_multi ranked it, for
+    // cubes[0] (the cube that drives a rollout trial's shared board).
+    //   value: mover's cubeful value -- money: equity per current cube;
+    //          match: MWC.
+    //   probs: cubeless post-move probabilities, mover's perspective, at the
+    //          same depth as `value`.
+    //   ply:   1 for the 1-ply cubeful screen, n_plies() for a survivor of the
+    //          full-depth rescore, 255 when the probabilities are exact
+    //          (a terminal board or a bearoff-database position).
+    //   survivor: reached the final pick (the rescore, or the screen when it
+    //          left a single survivor).
+    struct ScoredCandidate {
+        float value = 0.0f;
+        std::array<float, NUM_OUTPUTS> probs{};
+        uint8_t ply = 1;
+        bool survivor = false;
+    };
+
+    // best_move_index_cubeful_multi with an optional score output. When
+    // `scores` is non-null and there are at least two candidates at
+    // n_plies() >= 2, it receives one entry per candidate (indexed like
+    // `candidates`); otherwise it is left empty. The picks are identical to
+    // best_move_index_cubeful_multi: the scores are only copied out of the
+    // values the selection already computes (the full-depth survivors' probs
+    // are accumulated through the same tree walk).
+    void best_move_index_cubeful_multi_scored(
+        const std::vector<Board>& candidates,
+        const Board& pre_move_board,
+        const CubeInfo* cubes,
+        int n_cubes,
+        float cube_x,
+        int* out_indices,
+        std::vector<ScoredCandidate>* scores) const;
+
     // Cache management.
     void clear_cache() const;
     size_t cache_size() const;

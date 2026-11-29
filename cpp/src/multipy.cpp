@@ -954,6 +954,20 @@ void MultiPlyStrategy::best_move_index_cubeful_multi(
     float cube_x,
     int* out_indices) const
 {
+    best_move_index_cubeful_multi_scored(candidates, pre_move_board, cubes, n_cubes,
+                                         cube_x, out_indices, nullptr);
+}
+
+void MultiPlyStrategy::best_move_index_cubeful_multi_scored(
+    const std::vector<Board>& candidates,
+    const Board& pre_move_board,
+    const CubeInfo* cubes,
+    int n_cubes,
+    float cube_x,
+    int* out_indices,
+    std::vector<ScoredCandidate>* scores) const
+{
+    if (scores) scores->clear();
     const int n = static_cast<int>(candidates.size());
     if (n == 0) return;
     if (n_cubes <= 0) return;
@@ -999,6 +1013,27 @@ void MultiPlyStrategy::best_move_index_cubeful_multi(
         candidates, pre_move_board, eq_tmp.data(), probs_per.data());
     for (int i = 0; i < n; ++i) {
         clamp_probs_to_board(probs_per[i], candidates[i]);
+    }
+
+    // Optional score output (recorded rollouts). Every candidate starts with
+    // its 1-ply screen value for cubes[0]; full-depth survivors are
+    // overwritten below. Money values are cl2cf's equity per cube; match
+    // values are MWC (cl2cf_match), which ranks identically to cl2cf's
+    // mwc2eq'd equity.
+    auto exact_board = [&](const Board& b) {
+        return check_game_over(b) != GameResult::NOT_OVER ||
+               (bearoff_db_ && bearoff_db_->is_bearoff(b));
+    };
+    if (scores) {
+        scores->resize(n);
+        for (int i = 0; i < n; ++i) {
+            ScoredCandidate& s = (*scores)[i];
+            s.probs = probs_per[i];
+            s.value = cubes[0].is_money() ? cl2cf(probs_per[i], cubes[0], cube_x)
+                                          : cl2cf_match(probs_per[i], cubes[0], cube_x);
+            s.ply = exact_board(candidates[i]) ? 255 : 1;
+            s.survivor = false;
+        }
     }
 
     // First filter step from the chain (always ply=1 in the current default
@@ -1052,6 +1087,7 @@ void MultiPlyStrategy::best_move_index_cubeful_multi(
 
     if (survivors.size() == 1) {
         for (int c = 0; c < n_cubes; ++c) out_indices[c] = survivors[0];
+        if (scores) (*scores)[survivors[0]].survivor = true;
         return;
     }
 
@@ -1093,6 +1129,7 @@ void MultiPlyStrategy::best_move_index_cubeful_multi(
 
     if (survivors.size() == 1) {
         for (int c = 0; c < n_cubes; ++c) out_indices[c] = survivors[0];
+        if (scores) (*scores)[survivors[0]].survivor = true;
         return;
     }
 
@@ -1123,6 +1160,10 @@ void MultiPlyStrategy::best_move_index_cubeful_multi(
         }
     }
 
+    // The scored variant also takes each survivor's tree probs, which the
+    // walk accumulates anyway (probs_out only copies them out; every cache
+    // entry carries them), so the equities are unchanged.
+    std::vector<std::array<float, NUM_OUTPUTS>> tree_probs(scores ? n_surv : 0);
     auto eval_one = [&](int i) {
         Board opp_board = flip(candidates[survivors[i]]);
         // Serial inside (trial-level parallelism is across trials). The deep
@@ -1134,7 +1175,8 @@ void MultiPlyStrategy::best_move_index_cubeful_multi(
             cf_equities[i].data(),
             MoveFilters::TINY, 1,
             move_prefilter_ ? move_prefilter_.get() : nullptr,
-            /*fTop=*/false, nullptr, /*deep_prefilter=*/true, &pre_move_board);
+            /*fTop=*/false, scores ? &tree_probs[i] : nullptr,
+            /*deep_prefilter=*/true, &pre_move_board);
     };
 
     bool use_parallel = parallel_evaluate_ && n_plies_ > 2;
@@ -1201,6 +1243,29 @@ void MultiPlyStrategy::best_move_index_cubeful_multi(
             }
         }
         out_indices[c] = survivors[best_surv_i];
+    }
+
+    // Survivors' full-depth scores for cubes[0], back in the mover's view:
+    // cf_equities is the opponent's pre-roll equity (mwc2eq'd in match play).
+    if (scores) {
+        const CubeInfo& oc = opp_cubes[0];
+        for (int i = 0; i < n_surv; ++i) {
+            const int idx = survivors[i];
+            ScoredCandidate& s = (*scores)[idx];
+            const float cf = cf_equities[i][0];
+            s.value = oc.is_money()
+                ? -cf
+                : 1.0f - eq2mwc(cf, oc.match.away1, oc.match.away2,
+                                oc.cube_value, oc.match.is_crawford);
+            s.probs = invert_probs(tree_probs[i]);
+            clamp_probs_to_board(s.probs, candidates[idx]);
+            // Survivors carry the N-ply tree's values even in bearoff range
+            // (they differ from the one-sided DB lookup), so only a finished
+            // game is an exact score here.
+            s.ply = check_game_over(candidates[idx]) != GameResult::NOT_OVER
+                ? 255 : static_cast<uint8_t>(n_plies_);
+            s.survivor = true;
+        }
     }
 }
 

@@ -1651,6 +1651,169 @@ class BgBotAnalyzer:
             details=raw.get("details"),
         )
 
+    def record_paths(
+        self,
+        board: list[int],
+        cube_value: int = 1,
+        cube_owner: str = "centered",
+        *,
+        basis_cube_value: int | None = None,
+        away1: int = 0,
+        away2: int = 0,
+        is_crawford: bool = False,
+        jacoby: bool = True,
+        beaver: bool = True,
+        max_cube_value: int = 0,
+        progress_callback: Any | None = None,
+    ) -> dict:
+        """Play ``n_trials`` games of one cubeful branch out and keep them all.
+
+        A recorded rollout (the Rollout Simulator's engine): the same trial
+        driver, dice, caches and policy as :meth:`cube_action`'s rollout, but
+        with ONE cube branch, and every game returned as flat numpy arrays.
+        Requires ``eval_level="rollout"`` with ``truncation_depth=0`` (the
+        engine also requires ``ultra_late_threshold >= 200``, VR, cube-aware
+        trial moves, N-ply checker/cube evaluators and ``n_trials`` a multiple
+        of 36; it raises ``ValueError`` otherwise). See ROLLOUT.md "Recorded
+        rollouts".
+
+        Args:
+            board: 26-element PRE-ROLL board; the player on roll is the
+                *starting mover* (SP).
+            cube_value, cube_owner: the cube the games play with, AFTER the
+                root cube decision, which is the caller's (move 0 has no cube
+                check). E.g. a Double/Take from a centred 1-cube is
+                ``cube_value=2, cube_owner="opponent"``.
+            basis_cube_value: the cube BEFORE that decision (default:
+                ``cube_value``). Money values are points per basis cube.
+            away1, away2, is_crawford: match score from SP's perspective
+                (0, 0 = unlimited game; jacoby/beaver are then disabled).
+            jacoby, beaver, max_cube_value: rules (money only for the first
+                two; ``max_cube_value`` must be 0 in match play).
+            progress_callback: optional ``callback(completed, total)``.
+
+        Indexing: N = trials, S = total steps, C = total candidates. Trial t's
+        steps are ``[step_offset[t], step_offset[t] + n_steps[t])``; step s's
+        candidates are ``[cand_offset[s], cand_offset[s] + cand_count[s])``.
+        Step j is one half-move: an optional cube action, then the roll and
+        the play. The mover of step j is SP when j is even.
+
+        Perspectives and units:
+          * "SP view": the starting mover's perspective, exactly as the engine
+            accumulates it. Money: points per basis cube. Match: SP's MWC
+            (luck in MWC differences).
+          * "mover view": the player on roll at that step. Boards are 26-int
+            mover-perspective boards (mover positive, mover's bar at 25).
+            Cube and candidate values: money equity per CURRENT cube
+            (normalised to cube 1; DP = +1); match: the mover's MWC.
+          * Probabilities are [win, gammon win, backgammon win, gammon loss,
+            backgammon loss] (gammons include backgammons).
+
+        Returns a dict with:
+
+        Scalars: ``n_trials`` (int), ``seed`` (int), ``basis_cube`` (int).
+
+        Trial arrays, shape [N]:
+          * ``n_steps`` int32: recorded steps.
+          * ``step_offset`` int64: first step index in the step arrays.
+          * ``end_kind`` uint8: 1 bear-off, 2 pass, 3 move cap (200 half-moves).
+          * ``winner`` int8: +1 SP, -1 the other side, 0 at the cap.
+          * ``multiplier`` uint8: 1/2/3 (single/gammon/backgammon) at a
+            bear-off, 1 for a pass, 0 at the cap.
+          * ``jacoby_single`` bool: a gammon/backgammon scored as a single
+            (Jacoby, centred cube).
+          * ``final_cube`` int32: the cube the game was scored at (for a pass,
+            the cube before the offer).
+          * ``final_owner`` int8: cube owner then -- 0 centred, +1 SP, -1 other.
+          * ``offered_cube`` int32: the cube offered when the game ended by a
+            pass, else 0.
+          * ``raw`` float64: the game's raw (not variance-reduced) cubeful
+            result, SP view. ``raw - sum(luck[steps j >= 1])`` is the trial's
+            variance-reduced value.
+          * ``cl_raw`` float64 [N, 5]: raw cubeless outcome, SP view: the
+            finished game's terminal probs (0/1), or after a pass the
+            continuation's (see below), or the 1-ply estimate where the
+            continuation itself was passed, or the truncation estimate at the
+            cap.
+          * ``cl_cont_luck`` float64 [N, 5]: cubeless roll luck accumulated
+            after a pass, SP view, as added. After a pass the board plays on
+            for cubeless accounting only (doubled cube, owned by the taker);
+            the cubeless VR value is ``cl_raw - sum(luck_cl) - cl_cont_luck``.
+
+        Step arrays, shape [S]:
+          * ``board_after`` int8 [S, 26]: the board after the play, mover
+            view; on a pass, the pre-roll board.
+          * ``dice`` uint8 [S, 2]: the dice as rolled; 0, 0 on a pass.
+          * ``cube_action`` uint8: 0 none (no cube access, or step 0), 1 no
+            double, 2 double/take, 3 double/beaver, 4 double/pass (the game
+            ends at this step; no dice, no play).
+          * ``cube_value_before`` int32, ``cube_owner_before`` int8,
+            ``cube_value_after`` int32, ``cube_owner_after`` int8: the cube
+            around this step's cube action; owners mover-relative (0 centred,
+            1 mover, 2 opponent). After a pass the cube is unchanged.
+          * ``can_double`` bool: the mover had cube access.
+          * ``cd_values`` float32 [S, 3]: the ND, DT, DP values the decision
+            used, mover view (DT holds double/beaver when the taker would
+            beaver); NaN without a decision.
+          * ``cd_probs`` float32 [S, 5]: the mover's pre-roll probabilities
+            behind it (1-ply, or exact bearoff); NaN without a decision.
+          * ``cd_ply`` uint8: 1 = the 1-ply decision/screen alone, N = the
+            screen escalated to the N-ply cube evaluator, 255 = screen-only on
+            exact bearoff probabilities, 0 = no decision.
+          * ``probs_after`` float32 [S, 5]: 1-ply post-move probabilities of
+            the played board, mover view; NaN on a pass.
+          * ``value_after`` float32: its 1-ply cubeful value, SP view (money:
+            points per basis cube; match: SP's MWC); NaN on a pass.
+          * ``luck`` float64: cubeful ROLL luck, SP view, as added (the
+            1-ply cubeful value of the 1-ply-best play of the actual roll minus
+            the mean over the 21 rolls). Zero mean given the position.
+          * ``luck_cl`` float64 [S, 5]: the cubeless roll luck, SP view.
+          * ``luck_valid`` bool: False at step 0 (the stratified first roll's
+            luck sums to zero over all games and is never subtracted; the
+            values are shown for display) and on a pass.
+          * ``cand_offset`` int64, ``cand_count`` uint8 (``min(5, n_legal)``;
+            0 on a pass), ``n_legal`` uint16 (distinct legal plays of the
+            roll; a roll with no legal move counts one, the unchanged board).
+
+        Candidate arrays, shape [C] -- the plays as the engine scored them,
+        the played move FIRST, then the rest best first:
+          * ``cand_board`` int8 [C, 26]: post-move board, mover view.
+          * ``cand_equity`` float32: cubeful value, mover view (money: equity
+            per current cube; match: MWC), under the cube the play was chosen
+            with: the cube after the step's cube action, except at step 1,
+            whose plays come from the move-1 reply table, built under the
+            cube from BEFORE that step's cube action.
+          * ``cand_probs`` float32 [C, 5]: post-move probs, mover view, at the
+            same depth as the value.
+          * ``cand_ply`` uint8: 1 = 1-ply (the 1-ply checker, or the N-ply
+            selection's 1-ply screen), N = rescored at N-ply, 255 = exact
+            probabilities (terminal or bearoff database).
+        """
+        inner = self._analyzer
+        if isinstance(inner, _CubefulAnalyzer):
+            inner = inner._inner
+        if self._eval_level != "rollout" or not isinstance(inner, _RolloutAnalyzer):
+            raise ValueError("record_paths requires eval_level='rollout'")
+        if inner._rollout_config["truncation_depth"] != 0:
+            raise ValueError("record_paths requires truncation_depth=0")
+        _validate_cube_limit(cube_value, max_cube_value)
+        if away1 > 0 or away2 > 0:
+            jacoby = False
+            beaver = False
+        owner = resolve_owner(cube_owner)
+        basis = int(cube_value if basis_cube_value is None else basis_cube_value)
+        inner._check_cancel()
+        try:
+            out = inner._rollout_strategy.record_paths(
+                board, int(cube_value), owner,
+                away1=away1, away2=away2, is_crawford=is_crawford,
+                jacoby=jacoby, beaver=beaver, max_cube_value=max_cube_value,
+                basis_cube=basis, progress=progress_callback,
+            )
+        except bgbot_cpp.RolloutCancelled:
+            raise RolloutCancelled()
+        return dict(out)
+
     def roll_luck(
         self,
         board: list[int],

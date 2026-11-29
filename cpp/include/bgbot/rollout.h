@@ -265,6 +265,90 @@ public:
         const CubeInfo& cube,
         RolloutProgressCallback progress = nullptr) const;
 
+    // ---- Recorded rollouts (the Rollout Simulator) ----
+    //
+    // record_paths runs n_trials trials of ONE cubeful branch from a pre-roll
+    // position and keeps every game: each half-move's cube action, dice, play,
+    // the decision values the engine used, the top candidate plays as the
+    // engine scored them, and the roll luck. ROLLOUT.md "Recorded rollouts" has
+    // the full contract. Conventions:
+    //   * The starting mover (SP) is the player on roll in `pre_roll_board`.
+    //   * Value fields (raw, luck, value_after, cl_*) are in SP's perspective,
+    //     exactly as the engine accumulates them. Money values are points per
+    //     basis cube; match values are SP's match-winning chance (MWC).
+    //   * Boards, cube decisions and candidates are in the MOVER's perspective.
+    //     Their money values are equity per CURRENT cube; match values are the
+    //     mover's MWC.
+    static constexpr int RECORD_TOP_K = 5;
+    static constexpr uint8_t RECORD_PLY_EXACT = 255;
+
+    struct RecordedCandidate {
+        Board board{};                               // post-move, mover perspective
+        float equity = 0.0f;                         // see conventions above
+        std::array<float, NUM_OUTPUTS> probs{};      // post-move, mover perspective
+        uint8_t ply = 1;                             // 1, N, or RECORD_PLY_EXACT
+    };
+
+    // One half-move by the player on roll: an optional cube action, then the
+    // roll and the play. A pass ends the game at this step and has no dice.
+    struct RecordedStep {
+        Board board_after{};          // mover perspective; the pre-roll board on a pass
+        uint8_t die1 = 0, die2 = 0;   // as rolled; 0, 0 on a pass
+        uint8_t cube_action = 0;      // 0 none, 1 no double, 2 double/take,
+                                      // 3 double/beaver, 4 double/pass
+        int32_t cube_value_before = 1;
+        int8_t cube_owner_before = 0; // mover-relative: 0 centred, 1 mover, 2 opponent
+        int32_t cube_value_after = 1;
+        int8_t cube_owner_after = 0;
+        bool can_double = false;
+        std::array<float, 3> cd_values{};            // ND, DT, DP (NaN when no decision)
+        std::array<float, NUM_OUTPUTS> cd_probs{};   // mover's pre-roll probs (NaN when none)
+        uint8_t cd_ply = 0;                          // 1, N, RECORD_PLY_EXACT; 0 = none
+        std::array<float, NUM_OUTPUTS> probs_after{};// 1-ply post-move, mover view (NaN on a pass)
+        float value_after = 0.0f;                    // its 1-ply cubeful value, SP view (NaN on a pass)
+        double luck = 0.0;                           // cubeful roll luck, SP view, as added
+        std::array<double, NUM_OUTPUTS> luck_cl{};   // cubeless roll luck, SP view, as added
+        bool luck_valid = false;                     // false at step 0 and on a pass
+        uint8_t cand_count = 0;
+        uint16_t n_legal = 0;
+    };
+
+    struct RecordedTrial {
+        std::vector<RecordedStep> steps;
+        std::vector<RecordedCandidate> cands;   // steps' candidates, in step order
+        uint8_t end_kind = 0;      // 1 bear-off, 2 pass, 3 move cap
+        int8_t winner = 0;         // +1 SP, -1 the other side, 0 cap
+        uint8_t multiplier = 0;    // 1/2/3 at a bear-off, 1 for a pass, 0 at the cap
+        bool jacoby_single = false;
+        int32_t final_cube = 0;    // the cube the game was scored at
+        int8_t final_owner = 0;    // 0 centred, +1 SP, -1 the other side
+        int32_t offered_cube = 0;  // the cube offered, when the game ended by a pass
+        double raw = 0.0;          // the branch's raw (non-VR) result, SP view
+        std::array<double, NUM_OUTPUTS> cl_raw{};       // raw cubeless outcome, SP view
+        std::array<double, NUM_OUTPUTS> cl_cont_luck{}; // cubeless roll luck after a pass
+    };
+
+    struct RecordedPaths {
+        int n_trials = 0;
+        uint32_t seed = 0;
+        int basis_cube = 1;
+        std::vector<RecordedTrial> trials;
+    };
+
+    // `branch_cube` is the cube state the trials play with, AFTER the root cube
+    // decision (which is the caller's: move 0 has no cube check). `basis_cube`
+    // is the cube before that decision and normalises money values. Requires a
+    // full rollout with VR, cube-aware trial moves and no ply drop-off
+    // (truncation_depth == 0, ultra_late_threshold >= 200, cubeful_late_threshold
+    // in {0, >= 200}), n_trials a multiple of 36, N-ply (not truncated-rollout)
+    // checker and cube evaluators, a live cube (and max_cube_value == 0 in
+    // match play). Throws std::invalid_argument otherwise.
+    RecordedPaths record_paths(
+        const Board& pre_roll_board,
+        const CubeInfo& branch_cube,
+        int basis_cube,
+        RolloutProgressCallback progress = nullptr) const;
+
     const RolloutConfig& config() const { return config_; }
 
     // Reseed the rollout RNG (changes the stratified dice). Used to run
@@ -448,6 +532,13 @@ private:
     //
     // Returns: TrialResult with cubeless VR-corrected probs and equity.
     // Side effect: sets branches[b].final_equity for each active branch.
+    //
+    // Recording (record_paths only): when `rec` is non-null the trial is
+    // recorded into it. branches[0] is then the recorded game and branches[1]
+    // a continuation branch that starts finished; when branches[0] is passed,
+    // branches[1] takes over the board (doubled cube, owned by the taker) for
+    // the trial's cubeless accounting. `rec_opening` supplies step 0.
+    struct RecordOpening;
     TrialResult run_trial_unified(
         const Board& start_board,
         bool start_post_move,
@@ -455,7 +546,60 @@ private:
         const std::pair<int,int>* dice_seq,
         int max_moves,
         Move0Cache* move0_cache = nullptr,
-        Move1Cache* move1_cache = nullptr) const;
+        Move1Cache* move1_cache = nullptr,
+        RecordedTrial* rec = nullptr,
+        const RecordOpening* rec_opening = nullptr) const;
+
+    // Step-0 data of a recorded rollout, one entry per opening roll (the 21
+    // canonical rolls of ALL_ROLLS). Move 0 runs no VR at stratified trial
+    // counts, so these are computed once: the start board's VR fan gives the
+    // (display-only) roll luck, and each opening play is evaluated at 1-ply.
+    struct RecordOpening {
+        CubeInfo cube;            // the recorded branch's cube at move 0
+        int basis_cube = 1;
+        float cube_x = 0.0f;
+        std::array<double, 21> luck{};
+        std::array<std::array<double, NUM_OUTPUTS>, 21> luck_cl{};
+        // Filled by the move-0 prefill, before each roll's entry is published.
+        std::array<std::array<float, NUM_OUTPUTS>, 21> probs_after{};
+        std::array<float, 21> value_after{};
+        std::array<uint16_t, 21> n_legal{};
+        std::array<std::vector<RecordedCandidate>, 21> cands;
+    };
+
+    // The single cubeful trial driver behind cubeful_cube_decision and
+    // record_paths: stratified cached dice, the Move0/Move1 prefill (stamped
+    // with `select_cubes`), the thread pool, chunking, progress and cancel.
+    // Each trial starts from a copy of templates[0..n_templates). Trial t
+    // writes branch_equity[t * n_templates + b] and cubeless[t]; when
+    // `recorded` is non-null it is recorded into recorded[t] and `opening`
+    // (non-null) is completed by the move-0 prefill.
+    void run_cubeful_trials(
+        const Board& pre_roll_board,
+        const CubefulBranch* templates, int n_templates,
+        const CubeInfo* select_cubes, int n_select_cubes,
+        double* branch_equity,
+        TrialResult* cubeless,
+        RecordedTrial* recorded,
+        RecordOpening* opening,
+        RolloutProgressCallback progress) const;
+
+    // The move-0 choice for one opening roll, shared by every prefill. With
+    // `opening`, also records that roll's step-0 data.
+    Board choose_move0(const Board& start_board, int roll_idx,
+                       const Strategy& strat,
+                       const CubeInfo* select_cubes, int n_select_cubes,
+                       float cube_x_stamp, RecordOpening* opening) const;
+
+    // Append a recorded decision's candidates to `out`, best first with the
+    // played move first: the N-ply selection's `scores` when given, else the
+    // base net's 1-ply cubeful values (exact where `exact_db` covers them).
+    void record_candidates(
+        const std::vector<Board>& candidates, int chosen_idx,
+        const std::vector<MultiPlyStrategy::ScoredCandidate>* scores,
+        const BearoffDB* exact_db,
+        const Board& pre_move_board, const CubeInfo& cube, float cube_x,
+        std::vector<RecordedCandidate>& out) const;
 
     // Run N trials in parallel for a position, return mean + std error.
     RolloutResult run_trials_parallel(

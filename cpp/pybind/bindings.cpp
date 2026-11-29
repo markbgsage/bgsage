@@ -213,6 +213,191 @@ struct ScenarioSet {
     }
 };
 
+// Flatten RolloutStrategy::record_paths output into columnar numpy arrays.
+// Field meanings, shapes, perspectives and units: BgBotAnalyzer.record_paths
+// (python/bgsage/analyzer.py) and ROLLOUT.md "Recorded rollouts".
+static py::dict recorded_paths_to_dict(const RolloutStrategy::RecordedPaths& rp) {
+    using Rec = RolloutStrategy;
+    const py::ssize_t n = static_cast<py::ssize_t>(rp.trials.size());
+    py::ssize_t s_total = 0, c_total = 0;
+    for (const auto& tr : rp.trials) {
+        s_total += static_cast<py::ssize_t>(tr.steps.size());
+        c_total += static_cast<py::ssize_t>(tr.cands.size());
+    }
+    constexpr py::ssize_t B = 26, P = NUM_OUTPUTS;
+
+    // Trial arrays [N]
+    py::array_t<int32_t> n_steps(n);
+    py::array_t<int64_t> step_offset(n);
+    py::array_t<uint8_t> end_kind(n);
+    py::array_t<int8_t> winner(n);
+    py::array_t<uint8_t> multiplier(n);
+    py::array_t<bool> jacoby_single(n);
+    py::array_t<int32_t> final_cube(n);
+    py::array_t<int8_t> final_owner(n);
+    py::array_t<int32_t> offered_cube(n);
+    py::array_t<double> raw(n);
+    py::array_t<double> cl_raw({n, P});
+    py::array_t<double> cl_cont_luck({n, P});
+
+    // Step arrays [S]
+    py::array_t<int8_t> board_after({s_total, B});
+    py::array_t<uint8_t> dice({s_total, py::ssize_t(2)});
+    py::array_t<uint8_t> cube_action(s_total);
+    py::array_t<int32_t> cube_value_before(s_total);
+    py::array_t<int8_t> cube_owner_before(s_total);
+    py::array_t<int32_t> cube_value_after(s_total);
+    py::array_t<int8_t> cube_owner_after(s_total);
+    py::array_t<bool> can_double_a(s_total);
+    py::array_t<float> cd_values({s_total, py::ssize_t(3)});
+    py::array_t<float> cd_probs({s_total, P});
+    py::array_t<uint8_t> cd_ply(s_total);
+    py::array_t<float> probs_after({s_total, P});
+    py::array_t<float> value_after(s_total);
+    py::array_t<double> luck(s_total);
+    py::array_t<double> luck_cl({s_total, P});
+    py::array_t<bool> luck_valid(s_total);
+    py::array_t<int64_t> cand_offset(s_total);
+    py::array_t<uint8_t> cand_count(s_total);
+    py::array_t<uint16_t> n_legal(s_total);
+
+    // Candidate arrays [C]
+    py::array_t<int8_t> cand_board({c_total, B});
+    py::array_t<float> cand_equity(c_total);
+    py::array_t<float> cand_probs({c_total, P});
+    py::array_t<uint8_t> cand_ply(c_total);
+
+    auto* n_steps_p = n_steps.mutable_data();
+    auto* step_offset_p = step_offset.mutable_data();
+    auto* end_kind_p = end_kind.mutable_data();
+    auto* winner_p = winner.mutable_data();
+    auto* multiplier_p = multiplier.mutable_data();
+    auto* jacoby_single_p = jacoby_single.mutable_data();
+    auto* final_cube_p = final_cube.mutable_data();
+    auto* final_owner_p = final_owner.mutable_data();
+    auto* offered_cube_p = offered_cube.mutable_data();
+    auto* raw_p = raw.mutable_data();
+    auto* cl_raw_p = cl_raw.mutable_data();
+    auto* cl_cont_luck_p = cl_cont_luck.mutable_data();
+    auto* board_after_p = board_after.mutable_data();
+    auto* dice_p = dice.mutable_data();
+    auto* cube_action_p = cube_action.mutable_data();
+    auto* cube_value_before_p = cube_value_before.mutable_data();
+    auto* cube_owner_before_p = cube_owner_before.mutable_data();
+    auto* cube_value_after_p = cube_value_after.mutable_data();
+    auto* cube_owner_after_p = cube_owner_after.mutable_data();
+    auto* can_double_a_p = can_double_a.mutable_data();
+    auto* cd_values_p = cd_values.mutable_data();
+    auto* cd_probs_p = cd_probs.mutable_data();
+    auto* probs_after_p = probs_after.mutable_data();
+    auto* luck_cl_p = luck_cl.mutable_data();
+    auto* cd_ply_p = cd_ply.mutable_data();
+    auto* value_after_p = value_after.mutable_data();
+    auto* luck_p = luck.mutable_data();
+    auto* luck_valid_p = luck_valid.mutable_data();
+    auto* cand_offset_p = cand_offset.mutable_data();
+    auto* cand_count_p = cand_count.mutable_data();
+    auto* n_legal_p = n_legal.mutable_data();
+    auto* cand_board_p = cand_board.mutable_data();
+    auto* cand_equity_p = cand_equity.mutable_data();
+    auto* cand_probs_p = cand_probs.mutable_data();
+    auto* cand_ply_p = cand_ply.mutable_data();
+    int64_t s = 0, c = 0;
+    for (py::ssize_t t = 0; t < n; ++t) {
+        const Rec::RecordedTrial& tr = rp.trials[t];
+        n_steps_p[t] = static_cast<int32_t>(tr.steps.size());
+        step_offset_p[t] = s;
+        end_kind_p[t] = tr.end_kind;
+        winner_p[t] = tr.winner;
+        multiplier_p[t] = tr.multiplier;
+        jacoby_single_p[t] = tr.jacoby_single;
+        final_cube_p[t] = tr.final_cube;
+        final_owner_p[t] = tr.final_owner;
+        offered_cube_p[t] = tr.offered_cube;
+        raw_p[t] = tr.raw;
+        for (int k = 0; k < P; ++k) {
+            cl_raw_p[t * P + k] = tr.cl_raw[k];
+            cl_cont_luck_p[t * P + k] = tr.cl_cont_luck[k];
+        }
+        size_t ci = 0;
+        for (const auto& st : tr.steps) {
+            for (int i = 0; i < B; ++i)
+                board_after_p[s * B + i] = static_cast<int8_t>(st.board_after[i]);
+            dice_p[s * 2] = st.die1;
+            dice_p[s * 2 + 1] = st.die2;
+            cube_action_p[s] = st.cube_action;
+            cube_value_before_p[s] = st.cube_value_before;
+            cube_owner_before_p[s] = st.cube_owner_before;
+            cube_value_after_p[s] = st.cube_value_after;
+            cube_owner_after_p[s] = st.cube_owner_after;
+            can_double_a_p[s] = st.can_double;
+            for (int k = 0; k < 3; ++k) cd_values_p[s * 3 + k] = st.cd_values[k];
+            for (int k = 0; k < P; ++k) {
+                cd_probs_p[s * P + k] = st.cd_probs[k];
+                probs_after_p[s * P + k] = st.probs_after[k];
+                luck_cl_p[s * P + k] = st.luck_cl[k];
+            }
+            cd_ply_p[s] = st.cd_ply;
+            value_after_p[s] = st.value_after;
+            luck_p[s] = st.luck;
+            luck_valid_p[s] = st.luck_valid;
+            cand_offset_p[s] = c;
+            cand_count_p[s] = st.cand_count;
+            n_legal_p[s] = st.n_legal;
+            for (int j = 0; j < st.cand_count; ++j, ++ci, ++c) {
+                const Rec::RecordedCandidate& rc = tr.cands[ci];
+                for (int i = 0; i < B; ++i)
+                    cand_board_p[c * B + i] = static_cast<int8_t>(rc.board[i]);
+                cand_equity_p[c] = rc.equity;
+                for (int k = 0; k < P; ++k) cand_probs_p[c * P + k] = rc.probs[k];
+                cand_ply_p[c] = rc.ply;
+            }
+            ++s;
+        }
+    }
+
+    py::dict d;
+    d["n_trials"] = rp.n_trials;
+    d["seed"] = rp.seed;
+    d["basis_cube"] = rp.basis_cube;
+    d["n_steps"] = n_steps;
+    d["step_offset"] = step_offset;
+    d["end_kind"] = end_kind;
+    d["winner"] = winner;
+    d["multiplier"] = multiplier;
+    d["jacoby_single"] = jacoby_single;
+    d["final_cube"] = final_cube;
+    d["final_owner"] = final_owner;
+    d["offered_cube"] = offered_cube;
+    d["raw"] = raw;
+    d["cl_raw"] = cl_raw;
+    d["cl_cont_luck"] = cl_cont_luck;
+    d["board_after"] = board_after;
+    d["dice"] = dice;
+    d["cube_action"] = cube_action;
+    d["cube_value_before"] = cube_value_before;
+    d["cube_owner_before"] = cube_owner_before;
+    d["cube_value_after"] = cube_value_after;
+    d["cube_owner_after"] = cube_owner_after;
+    d["can_double"] = can_double_a;
+    d["cd_values"] = cd_values;
+    d["cd_probs"] = cd_probs;
+    d["cd_ply"] = cd_ply;
+    d["probs_after"] = probs_after;
+    d["value_after"] = value_after;
+    d["luck"] = luck;
+    d["luck_cl"] = luck_cl;
+    d["luck_valid"] = luck_valid;
+    d["cand_offset"] = cand_offset;
+    d["cand_count"] = cand_count;
+    d["n_legal"] = n_legal;
+    d["cand_board"] = cand_board;
+    d["cand_equity"] = cand_equity;
+    d["cand_probs"] = cand_probs;
+    d["cand_ply"] = cand_ply;
+    return d;
+}
+
 // Helper: create a base Strategy from type string + weight paths/sizes.
 // Defined outside PYBIND11_MODULE so lambdas can capture by value.
 static std::shared_ptr<Strategy> make_strategy_from_type(
@@ -2438,6 +2623,58 @@ PYBIND11_MODULE(bgbot_cpp, m) {
            py::arg("jacoby") = true,
            py::arg("beaver") = true,
            py::arg("max_cube_value") = 0,
+           py::arg("progress") = py::none())
+        .def("record_paths", [](RolloutStrategy& self,
+                                 const std::vector<int>& checkers,
+                                 int cube_value,
+                                 CubeOwner owner,
+                                 int away1,
+                                 int away2,
+                                 bool is_crawford,
+                                 float cube_x_override,
+                                 bool jacoby,
+                                 bool beaver,
+                                 int max_cube_value,
+                                 int basis_cube,
+                                 py::object progress_callback) {
+            Board board = list_to_board(checkers);
+            CubeInfo ci{cube_value, owner, {away1, away2, is_crawford},
+                        cube_x_override, jacoby, beaver, max_cube_value};
+            if (basis_cube <= 0) basis_cube = cube_value;
+
+            ProgressBridge bridge(progress_callback, [&self]() { self.cancel(); });
+            RolloutProgressCallback cpp_progress = bridge.callback();
+
+            RolloutStrategy::RecordedPaths rp;
+            {
+                py::gil_scoped_release release;
+                try {
+                    rp = self.record_paths(board, ci, basis_cube, cpp_progress);
+                } catch (const RolloutCancelled&) {
+                    if (!bridge.failed()) throw;
+                }
+            }
+            if (bridge.failed()) {
+                self.reset_cancel();
+                bridge.rethrow_if_failed();
+            }
+            return recorded_paths_to_dict(rp);
+        }, "Recorded rollout: play n_trials games of one cubeful branch from a "
+           "pre-roll position and return every game as flat numpy arrays. "
+           "`cube_value`/`owner` are the cube AFTER the root cube decision; "
+           "`basis_cube` (default: cube_value) is the cube before it. See "
+           "BgBotAnalyzer.record_paths for every field.",
+           py::arg("checkers"),
+           py::arg("cube_value") = 1,
+           py::arg("owner"),
+           py::arg("away1") = 0,
+           py::arg("away2") = 0,
+           py::arg("is_crawford") = false,
+           py::arg("cube_x_override") = -1.0f,
+           py::arg("jacoby") = true,
+           py::arg("beaver") = true,
+           py::arg("max_cube_value") = 0,
+           py::arg("basis_cube") = 0,
            py::arg("progress") = py::none());
 
     // Create rollout strategy wrapping a 5-NN GamePlanStrategy
@@ -2639,6 +2876,22 @@ PYBIND11_MODULE(bgbot_cpp, m) {
     }, "Can the player on roll legally double in match play?",
        py::arg("away1"), py::arg("away2"), py::arg("cube_value"),
        py::arg("owner"), py::arg("is_crawford"));
+
+    m.def("get_met_after", [](int away1, int away2, int n_points,
+                               bool player_wins, bool is_crawford) {
+        return get_met_after(away1, away2, n_points, player_wins, is_crawford);
+    }, "MWC for the player needing away1 points after n_points are scored "
+       "(player_wins: by the player, else by the opponent). is_crawford: the "
+       "game being scored is the Crawford game; post-Crawford is derived as in "
+       "the engine (Crawford game, or someone already 1-away).",
+       py::arg("away1"), py::arg("away2"), py::arg("n_points"),
+       py::arg("player_wins"), py::arg("is_crawford") = false);
+
+    m.def("dp_mwc", [](int away1, int away2, int cube_value, bool is_crawford) {
+        return dp_mwc(away1, away2, cube_value, is_crawford);
+    }, "Double/Pass MWC: the doubler's MWC when the opponent passes at cube_value.",
+       py::arg("away1"), py::arg("away2"), py::arg("cube_value") = 1,
+       py::arg("is_crawford") = false);
 
     m.def("cubeless_mwc", [](const std::array<float, 5>& probs,
                               int away1, int away2, int cube_value, bool is_crawford) {
