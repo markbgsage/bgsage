@@ -62,3 +62,19 @@ def test_native_dice_depth_board_orientation_and_cube(gnubg_cli):
 def test_gnubg_level_validation_precedes_executable_lookup():
     with pytest.raises(ValueError, match="GNUbg requires"):
         run_head_to_head(bot_b="gnubg", player_b="1T", games=2)
+
+
+def test_gnubg_one_point_matches(gnubg_cli):
+    policy = GnuBgPolicy("2ply", gnubg_cli)
+    output = policy._hint(STARTING_BOARD, 1, "centered", (6, 4),
+                          away1=1, away2=1, is_crawford=True)
+    assert "Cubeful 1-ply" in output
+    echo = next(line for line in reversed(output.splitlines()) if line.startswith("board:"))
+    assert echo.split(":")[3:6] == ["1", "0", "0"]
+
+    result = run_head_to_head(bot_b="gnubg", games=2, workers=1, seed=42,
+                              gnubg_cli=gnubg_cli, match_length=1)
+    assert result["rules"]["match_length"] == 1
+    for game in result["games"]:
+        assert game["cube_at_end"] == 1 and game["termination"] == "bearoff"
+        assert game["raw_points"] == (1 if game["winner"] == 1 else -1)

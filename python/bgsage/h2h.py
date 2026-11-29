@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 # Copyright (C) 2026 Mark Higgins
-"""Run luck-adjusted head-to-head money games with the Open Sage engine."""
+"""Run luck-adjusted head-to-head games with the Open Sage engine."""
 
 from __future__ import annotations
 
@@ -53,10 +53,13 @@ class _LuckScorer:
         self.opening = None
 
     def _table(self, board, cube_value, cube_owner):
+        match_context = (dict(away1=1, away2=1, is_crawford=True)
+                         if self.config.match_length == 1 else {})
         result = self.reference.cube_action(
             board, cube_value=cube_value, cube_owner=cube_owner,
-            jacoby=self.config.jacoby, beaver=False,
+            jacoby=self.config.jacoby and not self.config.match_length, beaver=False,
             max_cube_value=self.config.max_cube_value, incl_2ply_details=True,
+            **match_context,
         )
         rows = (result.details or {}).get("nd", [])
         scores = {
@@ -130,7 +133,8 @@ class _GameRunner:
         luck = self.scorer.score(game)
         scored = self.cpu_clock()
         wall_scored = perf_counter()
-        raw = game["points"] if game["winner"] == 1 else -game["points"]
+        points = 1 if self.config.match_length == 1 else game["points"]
+        raw = points if game["winner"] == 1 else -points
         return {
             "seed": seed, "start_player": game["start_player"],
             "winner": game["winner"], "win_type": game["win_type"],
@@ -252,9 +256,11 @@ def run_head_to_head(
     seed: int = 42, workers: int | None = None, beta: float = 1.0, jacoby: bool = True,
     max_cube_value: int = 1024, max_turns: int = 1000, bot_a: str = "sage",
     bot_b: str = "sage", gnubg_cli: str | None = None, xg_profile: str | None = None,
-    xg_exe: str | None = None, xg_template: str | None = None,
+    xg_exe: str | None = None, xg_template: str | None = None, match_length: int = 0,
 ) -> dict:
-    """Run Sage, GNUbg, or XG policies and return results in player A's points."""
+    """Run unlimited games (0) or one-point matches (1) in player A's points."""
+    if type(match_length) is not int or match_length not in (0, 1):
+        raise ValueError("Head-to-head match length must be 0 (unlimited) or 1")
     player_a, player_b = _level_name(player_a), _level_name(player_b)
     players = []
     for bot, level in ((bot_a, player_a), (bot_b, player_b)):
@@ -271,6 +277,8 @@ def run_head_to_head(
             raise ValueError("XG requires a level from 1P to 4P or 1T to 3T")
         players.append(info)
     uses_xg = "xg" in (bot_a, bot_b)
+    if uses_xg and match_length:
+        raise ValueError("XG head-to-head supports unlimited games only")
     if uses_xg and {bot_a, bot_b} != {"sage", "xg"}:
         raise ValueError("XG head-to-head pairs one XG seat with Sage")
     if uses_xg and not jacoby:
@@ -282,7 +290,8 @@ def run_head_to_head(
     if not isfinite(beta):
         raise ValueError("beta must be finite")
     workers = _worker_count(workers, games, uses_xg=uses_xg)
-    config = GameConfig(jacoby=jacoby, max_cube_value=max_cube_value, max_turns=max_turns)
+    config = GameConfig(jacoby=False if match_length else jacoby, max_cube_value=max_cube_value,
+                        max_turns=max_turns, match_length=match_length, is_crawford=bool(match_length))
     external_bot = bot_a != "sage" or bot_b != "sage"
     gnubg = None
     if "gnubg" in (bot_a, bot_b):
@@ -313,11 +322,14 @@ def run_head_to_head(
         "engine_sha256": sha256(Path(bgbot_cpp.__file__).read_bytes()).hexdigest(),
         "player_a": players[0], "player_b": players[1],
         "reference": "sage_2ply_nd", "beta": beta, "seed": seed, "workers": workers,
-        "rules": {"jacoby": jacoby, "beaver": False, "max_cube_value": max_cube_value,
+        "rules": {"jacoby": config.jacoby, "beaver": False, "max_cube_value": max_cube_value,
                   "max_turns": max_turns},
         "game_count": games, "summary": _summarize(records, external_bot=external_bot), "games": records,
         "wall_seconds": perf_counter() - started,
     }
+    if match_length:
+        result["rules"].update(match_length=match_length, start_scores=[config.score1, config.score2],
+                               is_crawford=config.is_crawford)
     if gnubg is not None:
         result["gnubg"] = gnubg
         result["cpu_timing_scope"] = "H2H worker processes only"
@@ -340,7 +352,9 @@ def main():
     parser.add_argument("--xg-profile", help="exact existing XG custom profile name")
     parser.add_argument("--xg-exe", help="path to the installed eXtreme Gammon 2 executable")
     parser.add_argument("--xg-template", help="path to a complete .xg game for Batch Analyze record templates")
-    parser.add_argument("--games", type=int, default=100)
+    parser.add_argument("--games", type=int, default=100, help="number of games or one-point matches")
+    parser.add_argument("--match-length", type=int, choices=(0, 1), default=0,
+                        help="0 for unlimited games (default), 1 for one-point matches")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--workers", type=int,
                         help="concurrent game streams (default: one per available CPU)")

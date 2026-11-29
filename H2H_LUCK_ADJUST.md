@@ -1,12 +1,12 @@
-# Luck-adjusted head-to-head money games
+# Luck-adjusted head-to-head games
 
 ## What the harness estimates
 
 Fix two bot policies, A and B, including their checker play, cube decisions,
 opening books and any policy randomness. Start each game from the standard
-opening with a centered cube at 1. Fix the money-game rules for the run,
-including Jacoby and the cube cap. A's expected net points per game against B
-under those rules is $\mu$.
+opening with a centered cube at 1. Fix the rules for the run, including
+Jacoby and the cube cap in unlimited play. A's expected net points per game
+against B under those rules is $\mu$.
 
 $$
 \mu = \mathbb E_{A,B}[Y], \qquad
@@ -16,10 +16,11 @@ Y = \begin{cases}
 \end{cases}
 $$
 
-Here $P$ is the game's actual award in initial stake units. Bearing off awards
-the current cube times the single, gammon or backgammon multiplier under the
-configured rules. A cube pass awards the pre-offer cube to the doubler. Positive
-$\mu$ means A has the edge. All games play to settlement under the two tested
+Here $P$ is the actual award. In unlimited play, bearing off awards the current
+cube times the single, gammon or backgammon multiplier under the configured
+rules. A cube pass awards the pre-offer cube to the doubler. In a one-point
+match, the cube stays at 1 and every win awards one point. Positive $\mu$ means
+A has the edge. All games play to settlement under the two tested
 policies. A separate reference evaluator supplies numbers for a control
 variate. Its evaluations leave the moves, cube actions and settlement entirely
 under the game policies and rules. Both the raw average and the adjusted average
@@ -338,6 +339,24 @@ For external-engine games, `estimated_worker_time_speedup_at_equal_se` includes
 the time spent waiting on the GNUbg subprocess. The worker CPU counters cover
 only the H2H worker processes, and the CPU speedup field is `null` for these
 games. GNUbg itself is an optional system installation. [GNU Backgammon manual](https://www.gnu.org/software/gnubg/manual/gnubg.html)
+
+## Run one-point matches
+
+Use `--match-length 1` (Python API `match_length=1`) with Sage and GNUbg.
+Each `--games` unit is an independent match starting at 0–0. It consists of a
+single Crawford game with no doubling. Each win is worth one point, including
+gammons and backgammons, which are still identified by `win_type` in the report.
+
+```sh
+python -m bgsage.h2h --match-length 1 --a 1P --b 2P --games 100 --seed 42
+python -m bgsage.h2h --match-length 1 --a 2P --bot-b gnubg --b 2P --games 100 --seed 42 --workers 4
+```
+
+Sage checker play and luck scoring both use the 1-away/1-away Crawford
+context. GNUbg requests its checker recommendations in a native one-point
+match. The luck score for a roll is the reference's match-win probability
+expressed on the same −1 to +1 scale as game settlement. The report lists the
+match length, starting scores and Crawford status under `rules`.
 
 ## Run Sage vs XG
 

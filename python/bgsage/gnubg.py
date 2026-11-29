@@ -161,13 +161,17 @@ class GnuBgPolicy:
 
     def _hint(self, board, cube_value, cube_owner, dice=(0, 0), *, away1=0, away2=0,
               is_crawford=False, jacoby=True, beaver=False, max_cube_value=0):
-        if away1 or away2 or is_crawford or beaver:
-            raise ValueError("GNUbg head-to-head supports unlimited games without beavers")
+        one_point = (away1, away2, is_crawford) == (1, 1, True)
+        if beaver or ((away1 or away2 or is_crawford) and not one_point):
+            raise ValueError("GNUbg head-to-head supports unlimited games without beavers and one-point matches")
+        if one_point and (cube_value != 1 or cube_owner != 'centered' or dice == (0, 0)):
+            raise ValueError("GNUbg one-point matches require checker play at a centered cube of 1")
         command = [
             'set player 0 human', 'set player 1 human', 'set seed 2',
             'set automatic roll off', 'set automatic move off', 'set automatic bearoff off',
-            'set automatic doubles 0', 'set output rawboard on', 'new session',
-            'set beavers 0', f'set jacoby {"on" if jacoby else "off"}',
+            'set automatic doubles 0', 'set output rawboard on',
+            'new match 1' if one_point else 'new session',
+            'set beavers 0', f'set jacoby {"on" if jacoby and not one_point else "off"}',
             'set evaluation sameasanalysis off',
         ]
         for kind in ('chequerplay', 'cubedecision'):
@@ -176,15 +180,16 @@ class GnuBgPolicy:
                             f'set evaluation {kind} eval noise 0'))
         # The simple board is relative to the player currently on turn.
         command.extend(('set turn 1', f'set board simple {_board_simple_str(board)}'))
-        if max_cube_value and cube_value >= max_cube_value:
-            # GNUbg resets a disabled cube to centered at 1. In the actual
-            # game the cube has turned, so gammons must still count.
-            command.extend(('set cube use off', 'set jacoby off'))
-            cube_value, cube_owner = 1, 'centered'
-        else:
-            command.append(f'set cube value {cube_value}')
-            if cube_owner != 'centered':
-                command.append(f'set cube owner {1 if cube_owner == "player" else 0}')
+        if not one_point:
+            if max_cube_value and cube_value >= max_cube_value:
+                # GNUbg resets a disabled cube to centered at 1. In the actual
+                # game the cube has turned, so gammons must still count.
+                command.extend(('set cube use off', 'set jacoby off'))
+                cube_value, cube_owner = 1, 'centered'
+            else:
+                command.append(f'set cube value {cube_value}')
+                if cube_owner != 'centered':
+                    command.append(f'set cube owner {1 if cube_owner == "player" else 0}')
         if dice != (0, 0):
             command.append(f'set dice {dice[0]} {dice[1]}')
         command.extend(('show board', 'hint 1' if dice != (0, 0) else 'hint'))
@@ -194,15 +199,17 @@ class GnuBgPolicy:
             raise ValueError(f"GNUbg did not return a board for the requested position:\n{output}")
         fields = echo.split(':')
         try:
+            match_length, score1, score2 = map(int, fields[3:6])
             points = list(map(int, fields[6:32]))
             turn, die1, die2, _, _, value, can_double, opp_can_double = map(int, fields[32:40])
         except ValueError as exc:
             raise ValueError(f"GNUbg returned an invalid board record: {echo}") from exc
         points[0] = -points[0]  # FIBS uses a negative count on the opponent's bar.
         owners = {'centered': (1, 1), 'player': (1, 0), 'opponent': (0, 1)}
-        if (points != list(board) or turn != 1 or sorted((die1, die2)) != sorted(dice)
+        if ((match_length, score1, score2) != (int(one_point), 0, 0)
+                or points != list(board) or turn != 1 or sorted((die1, die2)) != sorted(dice)
                 or value != cube_value or (can_double, opp_can_double) != owners[cube_owner]):
-            raise ValueError(f"GNUbg did not accept the requested board, turn, dice or cube: {echo}")
+            raise ValueError(f"GNUbg did not accept the requested match, board, turn, dice or cube: {echo}")
         return output
 
     def checker_play(self, board, die1, die2, cube_value=1, cube_owner='centered', **rules):

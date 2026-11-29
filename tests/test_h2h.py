@@ -104,6 +104,25 @@ def test_native_terminal_scoring(jacoby, cube, owner, multiplier):
     assert scorer._table(board, cube, owner)[1, 2] == pytest.approx(multiplier)
 
 
+def test_one_point_backgammon_is_one_point_for_luck_and_settlement():
+    board = [0] * 26
+    board[1], board[2] = 1, -15
+    config = GameConfig(start_board=tuple(board), match_length=1, is_crawford=True)
+    runner = h2h._GameRunner("1ply", "1ply", config, 1.0)
+    assert runner.scorer._table(board, 1, "centered")[1, 2] == pytest.approx(1)
+    game = runner.play(42)
+    assert game["win_type"] == "backgammon"
+    assert game["raw_points"] == game["adjusted_points"] == 1
+
+
+@pytest.mark.parametrize("match_length,bot_b,error", [
+    (2, "sage", "match length"), (1, "xg", "XG.*unlimited"),
+])
+def test_unsupported_match_mode_is_rejected(match_length, bot_b, error):
+    with pytest.raises(ValueError, match=error):
+        h2h.run_head_to_head(match_length=match_length, bot_b=bot_b)
+
+
 def test_automatic_worker_count_respects_cpu_game_and_platform_limits(monkeypatch):
     monkeypatch.setattr(h2h, "_available_cpus", lambda: 96)
     monkeypatch.setattr(h2h, "sys", SimpleNamespace(platform="linux"))
@@ -128,24 +147,33 @@ def test_explicit_single_thread_applies_to_multipy_and_rollout_prefilter(monkeyp
     assert requests == [1, 1]
 
 
-def test_run_keeps_simulation_payoffs_and_reports_paired_sample_se(monkeypatch):
+@pytest.mark.parametrize("match_length", [0, 1])
+def test_run_keeps_simulation_payoffs_and_reports_paired_sample_se(monkeypatch, match_length):
     # Some legacy tests prepend their own build path during collection.
     # Spawned workers should use the same native build this process loaded.
     monkeypatch.syspath_prepend(str(Path(h2h.bgbot_cpp.__file__).parent))
     beta = 0.75
-    args = dict(player_a="1P", player_b="2ply", games=6, seed=19, beta=beta)
+    args = dict(player_a="1P", player_b="2ply", games=6, seed=19, beta=beta,
+                match_length=match_length)
     result = h2h.run_head_to_head(**args, workers=2)
     serial = h2h.run_head_to_head(**args, workers=1)
     assert result["player_a"]["eval_level"] == "1ply"
     assert result["player_b"]["eval_level"] == "2ply"
+    config = GameConfig(match_length=match_length, is_crawford=bool(match_length))
+    if match_length:
+        assert result["rules"]["match_length"] == 1
+        assert result["rules"]["start_scores"] == [0, 0]
+        assert result["rules"]["is_crawford"] and not result["rules"]["jacoby"]
     records = result["games"]
     players = tuple(BgBotAnalyzer(eval_level=level, parallel_threads=1) for level in ("1ply", "2ply"))
     score_fields = ("seed", "raw_points", "luck_points", "adjusted_points")
     for record, serial_record in zip(records, serial["games"]):
         assert [record[key] for key in score_fields] == [serial_record[key] for key in score_fields]
-        replay = simulate_game(seed=record["seed"], players=players)
+        replay = simulate_game(seed=record["seed"], config=config, players=players)
         sign = 1 if replay["winner"] == 1 else -1
-        assert record["raw_points"] == sign * replay["points"]
+        assert record["raw_points"] == sign * (1 if match_length else replay["points"])
+        if match_length:
+            assert record["cube_at_end"] == 1 and record["termination"] == "bearoff"
         assert record["adjusted_points"] == pytest.approx(record["raw_points"] - beta * record["luck_points"])
     raw = [record["raw_points"] for record in records]
     luck = [record["luck_points"] for record in records]
