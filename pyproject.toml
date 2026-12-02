@@ -4,7 +4,7 @@ build-backend = "scikit_build_core.build"
 
 [project]
 name = "bgsage"
-version = "2.1.20261122"
+version = "2.2.20261202"
 description = "Open Sage bot engine — a neural-network backgammon engine"
 readme = "README.md"
 license = "MPL-2.0"
