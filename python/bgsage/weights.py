@@ -22,7 +22,8 @@ from typing import Any
 
 MODELS: dict[str, dict[str, Any]] = {
     "stage11": {
-        # EXPERIMENTAL — Stage 11, the back-game-aware phased layout (24 NNs):
+        # S11R1 — Stage 11's first round, the back-game-aware phased layout
+        # (24 NNs), superseded as the production model by S11R2 ("stage11r"):
         # Stage 9's 17 standard pair NNs carried UNCHANGED (indices 0-16) plus
         #   17 bg_deep    21/31/32  (both anchors on the 1/2/3 points)
         #   18 bg_middle  41/42/51/52 (one anchor on the 1/2 point, one higher)
@@ -49,7 +50,7 @@ MODELS: dict[str, dict[str, Any]] = {
                            "sl_s11_bg_massive.weights.best"],
     },
     "stage11r": {
-        # S11R2 (not the production model) — Stage 11 with its seven
+        # S11R2 (THE production model) — Stage 11 with its seven
         # specialists retrained on Stage-11-played targets (5,184 paths, 3-ply
         # then 2-ply, never 1-ply; the "s11v2" piles), each by its installed
         # net's own recipe. The snake net was retrained again after the snake
@@ -136,7 +137,7 @@ MODELS: dict[str, dict[str, Any]] = {
 }
 
 # *** THE production model — change this single line to promote a new model ***
-PRODUCTION_MODEL: str = "stage11"
+PRODUCTION_MODEL: str = "stage11r"
 
 _PLANS = ("purerace", "racing", "attacking", "priming", "anchoring")
 

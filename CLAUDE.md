@@ -129,7 +129,7 @@ all scripts and the analyzer use by default. It is defined in one place:
 
 ```python
 # python/bgsage/weights.py
-PRODUCTION_MODEL: str = "stage11"   # ← change this line to promote a new model
+PRODUCTION_MODEL: str = "stage11r"   # ← change this line to promote a new model
 ```
 
 The `MODELS` registry maps model names to their hidden sizes and weight file patterns:
@@ -1565,11 +1565,11 @@ double; trailer should double immediately.
 ## Stage 5 Scores (historical baseline — NOT the production model)
 
 These are Stage 5's numbers, kept as the baseline the later stages are measured
-against. **The production model is `stage11`** (`PRODUCTION_MODEL` in
+against. **The production model is `stage11r`, S11R2** (`PRODUCTION_MODEL` in
 `python/bgsage/weights.py`); its results live in the Stage 11 sections below and
 in `MODEL_BENCHMARKS.md`. The 1-ply contact/race ER and PubEval figures here have
 not been re-run for Stage 11 — re-run `scripts/run_full_benchmark.py --model
-stage11` before quoting a headline 1-ply ER for the current engine.
+stage11r` before quoting a headline 1-ply ER for the current engine.
 
 | Metric (Stage 5) | 1-ply | Target |
 |--------|-------|--------|
@@ -2064,17 +2064,18 @@ positions where the blend weight > 0 (`generate_pasko_data.py --gate`). On a new
 the shipped v1 nets, then one warm-restart. (Warm-starting from the TD net lands
 ~1.4 ER worse; a further restart gains <0.1 — converged.)
 
-### Stage 11 (S11) — EXPERIMENTAL: the backgame-aware phased model
+### Stage 11 (S11) — the backgame-aware phased model
 
-**The registry has ONE Stage 11 entry, `stage11`: the 24-NN phased layout**
+**The registry's first Stage 11 entry, `stage11` (S11R1), is the 24-NN phased layout**
 (Stage 9's 17 standard nets + the category trio + P3 + containment + snake +
 massive), i.e. what the sections below arrived at. The intermediate names
 those sections use — the 20-NN trio, `stage11p` (22), `stage11s` (23),
 `stage11m` (24) — are the history of how it was built and no longer
 resolve; the C++ strategy still accepts 22 or 23 paths for A/B work.
-**`stage11` is the production model** (`PRODUCTION_MODEL` in `weights.py`).
-`stage11r` is S11R2, the same layout with retrained specialists (see "S11R2"
-at the end of the Stage 11 sections); it is not the production model.
+**`stage11r` (S11R2) is the production model** (`PRODUCTION_MODEL` in
+`weights.py`): the same layout with retrained specialists (see "S11R2" at the
+end of the Stage 11 sections). `stage11` is S11R1, the first round, kept for
+comparison; results below labelled `stage11` are S11R1's.
 
 #### The categorized backgame trio (the first step)
 
@@ -2705,7 +2706,7 @@ with the cube part alone in the second column:
 Cube PR is now monotone in ply on both folders, as it always was on the
 S11-play twins.
 
-### S11R2 (`stage11r`) — the second training iteration (not production)
+### S11R2 (`stage11r`) — the second training iteration (the production model)
 
 `stage11` is S11R1: its seven specialists learned from rollouts that Stage 9
 (and GNUbg) played. `stage11r` (S11R2) keeps the 24-NN layout and routing and
