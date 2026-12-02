@@ -53,8 +53,12 @@ ensure_engine_importable()
 
 import bgbot_cpp  # noqa: E402
 from bgsage import STARTING_BOARD, BgBotAnalyzer, TrialEvalConfig  # noqa: E402
+from bgsage.weights import WeightConfigPair  # noqa: E402
 
 SEED = 20261128
+# The fixtures were captured with this model. They guard the trial driver, not
+# the model, so they stay on it when PRODUCTION_MODEL moves on.
+MODEL = "stage11"
 THREADS = 8
 
 OPENING = list(STARTING_BOARD)
@@ -127,6 +131,7 @@ _ANALYZERS: dict = {}
 def analyzer_for(spec) -> BgBotAnalyzer:
     if spec in _ANALYZERS:
         return _ANALYZERS[spec]
+    weights = WeightConfigPair.from_model(MODEL)
     kind = spec[0]
     if kind == "full":
         _, ply, n_trials = spec
@@ -134,17 +139,18 @@ def analyzer_for(spec) -> BgBotAnalyzer:
             eval_level="rollout", cubeful=True, parallel_threads=THREADS,
             n_trials=n_trials, truncation_depth=0, decision_ply=1,
             checker=TrialEvalConfig(ply=ply), cube=TrialEvalConfig(ply=ply),
-            ultra_late_threshold=9999, seed=SEED)
+            ultra_late_threshold=9999, seed=SEED, weights=weights)
     elif kind == "batched":
         _, ply, n_trials = spec
         a = BgBotAnalyzer(
             eval_level="rollout", cubeful=True, parallel_threads=THREADS,
             n_trials=n_trials, truncation_depth=0, decision_ply=1,
             checker=TrialEvalConfig(ply=ply), cube=TrialEvalConfig(ply=ply),
-            ultra_late_threshold=9999, seed=SEED, target_se=1e-9, max_batches=2)
+            ultra_late_threshold=9999, seed=SEED, target_se=1e-9, max_batches=2,
+            weights=weights)
     else:
         a = BgBotAnalyzer(eval_level=spec[1], cubeful=True,
-                          parallel_threads=THREADS, seed=SEED)
+                          parallel_threads=THREADS, seed=SEED, weights=weights)
     _ANALYZERS[spec] = a
     return a
 
