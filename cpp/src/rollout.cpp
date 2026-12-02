@@ -1077,6 +1077,31 @@ void RolloutStrategy::populate_move1_cache_entry(
         entry.chosen[i] = pick < 0 ? move1_board : reply_candidates[i][pick];
     }
 
+    // Opt-in: play half-move 1 with the strategy the trial loop would use
+    // there, by the same rule it uses (cube-aware when the trial selects
+    // cube-aware). VR above stays 1-ply, so only the played board changes.
+    if (config_.move1_full_ply) {
+        const Strategy& strat = (1 >= config_.ultra_late_threshold) ? *base_
+            : (1 >= config_.late_threshold ? *checker_late_strat_ : *checker_strat_);
+        if (&strat != base_.get()) {
+            const int n_cubes = std::min(n_select_cubes, 4);
+            for (size_t i = 0; i < ALL_ROLLS.size(); ++i) {
+                const auto& cands = reply_candidates[i];
+                if (cands.size() < 2) continue;
+                int pick = 0;
+                if (cube_aware) {
+                    std::array<int, 4> picks{0, 0, 0, 0};
+                    strat.best_move_index_cubeful_multi(cands, move1_board, m1_cubes.data(),
+                                                        n_cubes, entry.cube_x, picks.data());
+                    pick = picks[0];
+                } else {
+                    pick = cubeless_best_move_index(strat, cands, move1_board);
+                }
+                entry.chosen[i] = cands[pick];
+            }
+        }
+    }
+
     entry.cl_mean_probs = {0, 0, 0, 0, 0};
     for (size_t i = 0; i < ALL_ROLLS.size(); ++i) {
         for (int k = 0; k < NUM_OUTPUTS; ++k) {

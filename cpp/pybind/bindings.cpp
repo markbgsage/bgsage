@@ -5343,7 +5343,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                                        const TrialEvalConfig& checker_late,
                                        const TrialEvalConfig& cube,
                                        const TrialEvalConfig& cube_late,
-                                       int ultra_late_threshold) {
+                                       int ultra_late_threshold,
+                                       bool move1_full_ply) {
         auto base = std::make_shared<BackgameAwarePairStrategy>(weight_paths, hidden_sizes);
         RolloutConfig rc;
         rc.n_trials = n_trials;
@@ -5361,6 +5362,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
         rc.cube = cube;
         rc.cube_late = cube_late;
         rc.ultra_late_threshold = ultra_late_threshold;
+        rc.move1_full_ply = move1_full_ply;
         return std::make_shared<RolloutStrategy>(base, rc);
     }, "Create RolloutStrategy from 19-NN Backgame-Aware Pair base strategy",
        py::arg("weight_paths"),
@@ -5380,7 +5382,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
        py::arg("checker_late") = TrialEvalConfig{},
        py::arg("cube") = TrialEvalConfig{},
        py::arg("cube_late") = TrialEvalConfig{},
-       py::arg("ultra_late_threshold") = 2);
+       py::arg("ultra_late_threshold") = 2,
+       py::arg("move1_full_ply") = false);
 
     // ======================================================================
     // Unified factory functions (strategy-type agnostic)
@@ -5439,7 +5442,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                                               bool cubeful_trial_moves,
                                               int cubeful_late_threshold,
                                               double target_se,
-                                              int max_batches, int truncation_ply) {
+                                              int max_batches, int truncation_ply,
+                                              bool move1_full_ply) {
         auto base = make_strategy_from_type(strategy_type, weight_paths, hidden_sizes);
         RolloutConfig rc;
         rc.n_trials = n_trials;
@@ -5462,6 +5466,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
         rc.target_se = target_se;
         rc.max_batches = max_batches;
         rc.truncation_ply = truncation_ply;
+        rc.move1_full_ply = move1_full_ply;
         return std::make_shared<RolloutStrategy>(base, rc);
     }, "Create RolloutStrategy from any base strategy type",
        py::arg("strategy_type"),
@@ -5487,7 +5492,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
        py::arg("cubeful_late_threshold") = 0,
        py::arg("target_se") = 0.0,
        py::arg("max_batches") = 50,
-       py::arg("truncation_ply") = -1);
+       py::arg("truncation_ply") = -1,
+       py::arg("move1_full_ply") = false);
 
     // --- Unified cubeful_equity_nply (accepts any Strategy via shared_ptr) ---
     m.def("cubeful_equity_nply", [](const std::vector<int>& board_vec,

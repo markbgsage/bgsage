@@ -61,6 +61,13 @@ struct RolloutConfig {
     int late_threshold = 20;     // First half-move using the late checker strategy
     int ultra_late_threshold = 2; // First half-move using the 1-ply checker strategy
 
+    // The move-1 cache picks each trial's second half-move at 1-ply by
+    // default, whatever the checker configuration. When true it picks with the
+    // checker strategy the trial uses at that half-move instead, so a rollout
+    // configured never to play at 1-ply really never does. VR is unaffected:
+    // its mean and actual stay 1-ply.
+    bool move1_full_ply = false;
+
     // When true (default), trial-level checker move selection uses CUBEFUL
     // equity (cl2cf) against the branch's current cube state instead of
     // cubeless equity. A single active branch selects for its own cube state.
@@ -397,7 +404,7 @@ private:
 
     // Optional cheap filter strategy for pre-filtering candidates in cubeful
     // N-ply recursion (e.g., PubEval). When set, move selection inside
-    // cubeful_recursive_multi narrows candidates with this filter before
+    // cubeful_eval_recursive narrows candidates with this filter before
     // evaluating survivors with the full model.
     std::shared_ptr<Strategy> move_filter_;
     RolloutConfig config_;

@@ -455,6 +455,7 @@ class _RolloutAnalyzer(_CubelessBase):
         max_batches=50,
         filter_max_moves=None,
         filter_threshold=None,
+        move1_full_ply=False,
     ):
         super().__init__(weights)
         # Candidate-selection filter for checker_play_analytics: how many of
@@ -522,6 +523,7 @@ class _RolloutAnalyzer(_CubelessBase):
             cubeful_late_threshold=cubeful_late_threshold,
             target_se=target_se,
             max_batches=max_batches,
+            move1_full_ply=move1_full_ply,
         )
 
     def set_seed(self, seed):
@@ -1121,6 +1123,10 @@ class BgBotAnalyzer:
             (eval_level="rollout" with truncation_depth=0); 0.0 (legacy
             single-stage 1-ply TINY) for truncated1 and user-configured
             truncated rollouts. Pass an explicit value to override.
+        move1_full_ply: ``eval_level='rollout'`` only. Play each trial's
+            second half-move with the trial's own checker strategy instead of
+            the engine's default 1-ply pick for that move (the move-1 cache),
+            so a rollout configured never to play at 1-ply really never does.
     """
 
     def __init__(
@@ -1150,6 +1156,7 @@ class BgBotAnalyzer:
         prefilter_threshold: float | None = None,
         target_se: float = 0.0,
         max_batches: int = 50,
+        move1_full_ply: bool = False,
     ):
         if weights is None:
             weights = default_weights()
@@ -1286,6 +1293,7 @@ class BgBotAnalyzer:
                 max_batches=max_batches,
                 filter_max_moves=filter_max_moves,
                 filter_threshold=filter_threshold,
+                move1_full_ply=move1_full_ply,
             )
         else:
             raise ValueError(f"Unknown eval_level: {eval_level!r}")
