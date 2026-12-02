@@ -3193,19 +3193,12 @@ PYBIND11_MODULE(bgbot_cpp, m) {
         {
             py::gil_scoped_release release;
             if (incl_2ply_details) {
-                cd = cube_decision_nply_with_details(board, ci, *base_strat, n_plies, filter, n_threads, details);
+                cd = cube_decision_nply_with_details(board, ci, *base_strat, n_plies,
+                    filter, n_threads, details, nullptr, &pre_roll_probs);
             } else {
-                cd = cube_decision_nply(board, ci, *base_strat, n_plies, filter, n_threads);
+                cd = cube_decision_nply(board, ci, *base_strat, n_plies,
+                    filter, n_threads, nullptr, &pre_roll_probs);
             }
-
-            Board flipped = flip(board);
-            MultiPlyStrategy multipy(base_strat, n_plies, filter);
-            if (bearoff_db && bearoff_db->is_loaded()) {
-                multipy.set_bearoff_db(bearoff_db);
-            }
-            auto post_probs = multipy.evaluate_probs(flipped, flipped);
-            multipy.clear_cache();
-            pre_roll_probs = invert_probs(post_probs);
             cl_eq = cubeless_equity(pre_roll_probs);
         }
 
@@ -3405,20 +3398,12 @@ PYBIND11_MODULE(bgbot_cpp, m) {
         {
             py::gil_scoped_release release;
             if (incl_2ply_details) {
-                cd = cube_decision_nply_with_details(board, ci, *base_strat, n_plies, filter, n_threads, details);
+                cd = cube_decision_nply_with_details(board, ci, *base_strat, n_plies,
+                    filter, n_threads, details, nullptr, &pre_roll_probs);
             } else {
-                cd = cube_decision_nply(board, ci, *base_strat, n_plies, filter, n_threads);
+                cd = cube_decision_nply(board, ci, *base_strat, n_plies,
+                    filter, n_threads, nullptr, &pre_roll_probs);
             }
-
-            // Get N-ply cubeless pre-roll probs: flip board, evaluate at N-ply, invert.
-            Board flipped = flip(board);
-            MultiPlyStrategy multipy(base_strat, n_plies, filter);
-            if (bearoff_db && bearoff_db->is_loaded()) {
-                multipy.set_bearoff_db(bearoff_db);
-            }
-            auto post_probs = multipy.evaluate_probs(flipped, flipped);
-            multipy.clear_cache();
-            pre_roll_probs = invert_probs(post_probs);
             cl_eq = cubeless_equity(pre_roll_probs);
         }
 
@@ -3758,17 +3743,15 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 const auto& inp = inputs[i];
                 auto& out = results[i];
 
-                // Pre-roll probs: flip → evaluate → invert
-                Board flipped = flip(inp.board);
-                bool race = is_race(inp.board);
-                auto post_probs = strategy->evaluate_probs(flipped, race);
-                out.probs = invert_probs(post_probs);
+                const bool race = is_race(inp.board);
+                CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver};
+                out.probs = cubeful_probs_nply(
+                    inp.board, ci, strategy->base_strategy(), strategy->n_plies(),
+                    MoveFilters::TINY, 1);
                 out.cubeless_equity = cubeless_equity(out.probs);
 
-                // Cubeful equity via Janowski (unified money/match)
                 auto [_pp, _op] = pip_counts(inp.board);
-                float x = cube_efficiency(out.probs, race, _pp, _op);
-                CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver};
+                const float x = cube_efficiency(out.probs, race, _pp, _op);
                 out.cubeful_equity = cl2cf(out.probs, ci, x);
 
                 // Cube decision
@@ -4120,8 +4103,9 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             inputs[i].board = list_to_board(checkers);
             inputs[i].owner = pos[1].cast<CubeOwner>();
             inputs[i].cube_value = 1;
-            if (py::len(pos) >= 5) {
+            if (py::len(pos) >= 3)
                 inputs[i].cube_value = pos[2].cast<int>();
+            if (py::len(pos) >= 5) {
                 inputs[i].match.away1 = pos[3].cast<int>();
                 inputs[i].match.away2 = pos[4].cast<int>();
                 if (py::len(pos) >= 6)
@@ -4226,8 +4210,9 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             inputs[i].board = list_to_board(checkers);
             inputs[i].owner = pos[1].cast<CubeOwner>();
             inputs[i].cube_value = 1;
-            if (py::len(pos) >= 5) {
+            if (py::len(pos) >= 3)
                 inputs[i].cube_value = pos[2].cast<int>();
+            if (py::len(pos) >= 5) {
                 inputs[i].match.away1 = pos[3].cast<int>();
                 inputs[i].match.away2 = pos[4].cast<int>();
                 if (py::len(pos) >= 6)
@@ -4328,8 +4313,9 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             inputs[i].board = list_to_board(checkers);
             inputs[i].owner = pos[1].cast<CubeOwner>();
             inputs[i].cube_value = 1;
-            if (py::len(pos) >= 5) {
+            if (py::len(pos) >= 3)
                 inputs[i].cube_value = pos[2].cast<int>();
+            if (py::len(pos) >= 5) {
                 inputs[i].match.away1 = pos[3].cast<int>();
                 inputs[i].match.away2 = pos[4].cast<int>();
                 if (py::len(pos) >= 6)
@@ -4357,13 +4343,15 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 const auto& inp = inputs[i];
                 auto& out = results[i];
 
-                bool race = is_race(inp.board);
-                out.probs = strategy->evaluate_probs(inp.board, race);
-                out.cubeless_equity = NeuralNetwork::compute_equity(out.probs);
+                const bool race = is_race(inp.board);
+                CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby};
+                out.probs = invert_probs(cubeful_probs_nply(
+                    flip(inp.board), flip_cube_perspective(ci), strategy->base_strategy(),
+                    strategy->n_plies(), MoveFilters::TINY, 1));
+                out.cubeless_equity = cubeless_equity(out.probs);
 
                 auto [_pp, _op] = pip_counts(inp.board);
-                float x = cube_efficiency(out.probs, race, _pp, _op);
-                CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby};
+                const float x = cube_efficiency(out.probs, race, _pp, _op);
                 out.cubeful_equity = cl2cf(out.probs, ci, x);
             };
 
@@ -4774,278 +4762,13 @@ PYBIND11_MODULE(bgbot_cpp, m) {
        py::arg("jacoby") = true,
        py::arg("beaver") = true);
 
-    // N-ply overload: 1-ply filter + N-ply rescore of survivors
+    // N-ply probabilities and equities share the score-aware tree.
     m.def("batch_checker_play", [](
             py::list inputs,
-            GamePlanStrategy& strategy_1ply,
-            std::shared_ptr<MultiPlyStrategy> strategy_nply,
-            int filter_max_moves,
-            float filter_threshold,
-            int n_threads,
-            bool jacoby,
-            bool beaver) {
-
-        struct CPInput {
-            Board board;
-            int die1, die2;
-            int cube_value;
-            CubeOwner owner;
-            MatchInfo match;
-        };
-        const int n = static_cast<int>(py::len(inputs));
-        std::vector<CPInput> parsed(n);
-        for (int i = 0; i < n; ++i) {
-            py::dict inp = inputs[i].cast<py::dict>();
-            auto checkers = inp["board"].cast<std::vector<int>>();
-            parsed[i].board = list_to_board(checkers);
-            parsed[i].die1 = inp["die1"].cast<int>();
-            parsed[i].die2 = inp["die2"].cast<int>();
-            validate_die(parsed[i].die1);
-            validate_die(parsed[i].die2);
-            parsed[i].cube_value = inp["cube_value"].cast<int>();
-            parsed[i].owner = inp["cube_owner"].cast<CubeOwner>();
-            if (inp.contains("away1")) {
-                parsed[i].match.away1 = inp["away1"].cast<int>();
-                parsed[i].match.away2 = inp["away2"].cast<int>();
-                if (inp.contains("is_crawford"))
-                    parsed[i].match.is_crawford = inp["is_crawford"].cast<bool>();
-            }
-        }
-
-        int n_plies = strategy_nply->n_plies();
-
-        struct MoveResult {
-            Board board;
-            std::array<float, NUM_OUTPUTS> probs;
-            float cubeless_equity;
-            float cubeful_equity;
-            bool is_survivor;
-        };
-        struct CPResult {
-            std::vector<MoveResult> moves;
-        };
-        std::vector<CPResult> results(n);
-
-        MoveFilter filter{filter_max_moves, filter_threshold};
-
-        // Helper: compute cubeful equity for a post-move board.
-        // Matches Python _CubefulAnalyzer._cubeful_equity exactly:
-        // flip board to opponent's pre-roll, evaluate cubeful at N-ply
-        // using the 1-ply strategy, negate.
-        auto compute_cubeful = [&](const Board& post_move_board,
-                                   CubeOwner owner,
-                                   const MatchInfo& match) -> float {
-            Board opp_pre_roll = flip(post_move_board);
-            CubeOwner opp_owner;
-            switch (owner) {
-                case CubeOwner::PLAYER:   opp_owner = CubeOwner::OPPONENT; break;
-                case CubeOwner::OPPONENT: opp_owner = CubeOwner::PLAYER;   break;
-                default:                  opp_owner = CubeOwner::CENTERED;  break;
-            }
-            if (match.is_money()) {
-                CubeInfo opp_ci{1, opp_owner, MatchInfo{}, -1.0f, jacoby, beaver};
-                float opp_eq = cubeful_equity_nply(
-                    opp_pre_roll, opp_ci, strategy_1ply,
-                    n_plies, filter, /*n_threads=*/1);
-                return -opp_eq;
-            } else {
-                // Match play: work in MWC space via CubeInfo overload
-                CubeInfo opp_ci{1, opp_owner, match.flip(), -1.0f, jacoby, beaver};
-                float opp_eq = cubeful_equity_nply(
-                    opp_pre_roll, opp_ci, strategy_1ply,
-                    n_plies, filter, /*n_threads=*/1);
-                return -opp_eq;
-            }
-        };
-
-        {
-            py::gil_scoped_release release;
-
-            if (n_threads <= 0) {
-                n_threads = static_cast<int>(std::thread::hardware_concurrency());
-                if (n_threads <= 0) n_threads = 1;
-            }
-            n_threads = std::min(n_threads, n);
-
-            auto process_position = [&](int i) {
-                const auto& inp = parsed[i];
-                auto& out = results[i];
-
-                auto candidates = possible_boards(inp.board, inp.die1, inp.die2);
-                if (candidates.empty()) return;
-
-                // Score all at 1-ply for filtering
-                struct Scored0 {
-                    Board board;
-                    std::array<float, NUM_OUTPUTS> probs;
-                    float cubeless_equity;
-                    float cubeful_equity;
-                };
-                CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby};
-                std::vector<Scored0> scored(candidates.size());
-                for (size_t j = 0; j < candidates.size(); ++j) {
-                    auto post_probs = strategy_1ply.evaluate_probs(
-                        candidates[j], inp.board);
-                    float cl_eq = NeuralNetwork::compute_equity(post_probs);
-                    bool race = is_race(candidates[j]);
-                    auto [_pp, _op] = pip_counts(candidates[j]);
-                    float x = cube_efficiency(post_probs, race, _pp, _op);
-                    float cf_eq = cl2cf(post_probs, ci, x);
-                    scored[j] = {candidates[j], post_probs, cl_eq, cf_eq};
-                }
-
-                // Sort by cubeful equity desc
-                std::stable_sort(scored.begin(), scored.end(),
-                    [](const Scored0& a, const Scored0& b) {
-                        if (a.cubeful_equity != b.cubeful_equity)
-                            return a.cubeful_equity > b.cubeful_equity;
-                        if (a.cubeless_equity != b.cubeless_equity)
-                            return a.cubeless_equity > b.cubeless_equity;
-                        return a.board < b.board;   // total order: never arbitrary
-                    });
-
-                // Filter
-                float best_eq = scored[0].cubeful_equity;
-                int keep = 0;
-                for (size_t j = 0; j < scored.size() && keep < filter.max_moves; ++j) {
-                    if ((best_eq - scored[j].cubeful_equity) < filter.threshold) {
-                        ++keep;
-                    } else {
-                        break;
-                    }
-                }
-                if (keep == 0) keep = 1;
-
-                // Re-score survivors at N-ply, compute cubeful for all
-                out.moves.resize(scored.size());
-                for (size_t j = 0; j < scored.size(); ++j) {
-                    bool survivor = (int)j < keep;
-                    if (survivor) {
-                        auto nply_probs = strategy_nply->evaluate_probs(
-                            scored[j].board, inp.board);
-                        float cl_eq = NeuralNetwork::compute_equity(nply_probs);
-                        float cf_eq = compute_cubeful(scored[j].board, inp.owner, inp.match);
-                        out.moves[j] = {scored[j].board, nply_probs, cl_eq, cf_eq, true};
-                    } else {
-                        float cf_eq = compute_cubeful(scored[j].board, inp.owner, inp.match);
-                        out.moves[j] = {
-                            scored[j].board, scored[j].probs,
-                            scored[j].cubeless_equity, cf_eq, false
-                        };
-                    }
-                }
-
-                // Sort by cubeful equity desc
-                std::stable_sort(out.moves.begin(), out.moves.end(),
-                    [](const MoveResult& a, const MoveResult& b) {
-                        if (a.cubeful_equity != b.cubeful_equity)
-                            return a.cubeful_equity > b.cubeful_equity;
-                        if (a.cubeless_equity != b.cubeless_equity)
-                            return a.cubeless_equity > b.cubeless_equity;
-                        return a.board < b.board;   // total order: never arbitrary
-                    });
-
-                // No 1-ply value may sit in the top two. A pruned candidate
-                // keeps its 1-ply equity while the survivors are re-scored at
-                // N-ply, and the two scales are not comparable: when the
-                // deeper search lowers every survivor, the pruned move would
-                // otherwise win on a number the search never checked (snake
-                // benchmark, 2026-09-04: 312 of 795 cubeless 2-ply picks).
-                // Promote whichever of #1/#2 is stale, re-sort, repeat.
-                auto stale_top = [&]() -> MoveResult* {
-                    for (size_t k = 0; k < out.moves.size() && k < 2; ++k)
-                        if (!out.moves[k].is_survivor) return &out.moves[k];
-                    return nullptr;
-                };
-                while (MoveResult* stale = stale_top()) {
-                    auto& m = *stale;
-                    auto nply_probs = strategy_nply->evaluate_probs(
-                        m.board, inp.board);
-                    m.probs = nply_probs;
-                    m.cubeless_equity = NeuralNetwork::compute_equity(nply_probs);
-                    m.cubeful_equity = compute_cubeful(m.board, inp.owner, inp.match);
-                    m.is_survivor = true;
-                    std::stable_sort(out.moves.begin(), out.moves.end(),
-                        [](const MoveResult& a, const MoveResult& b) {
-                        if (a.cubeful_equity != b.cubeful_equity)
-                            return a.cubeful_equity > b.cubeful_equity;
-                        if (a.cubeless_equity != b.cubeless_equity)
-                            return a.cubeless_equity > b.cubeless_equity;
-                        return a.board < b.board;   // total order: never arbitrary
-                        });
-                }
-            };
-
-            if (n_threads <= 1) {
-                for (int i = 0; i < n; ++i) process_position(i);
-            } else {
-                std::vector<std::thread> threads;
-                threads.reserve(n_threads);
-                std::atomic<int> next_pos{0};
-                for (int t = 0; t < n_threads; ++t) {
-                    threads.emplace_back([&]() {
-                        while (true) {
-                            int i = next_pos.fetch_add(1);
-                            if (i >= n) break;
-                            process_position(i);
-                        }
-                    });
-                }
-                for (auto& th : threads) th.join();
-            }
-
-            strategy_nply->clear_cache();
-        }
-
-        // Convert to Python
-        std::string nply_label = std::to_string(n_plies) + "-ply";
-        py::list out;
-        for (int i = 0; i < n; ++i) {
-            auto& res = results[i];
-            float best_eq = res.moves.empty() ? 0.0f : res.moves[0].cubeful_equity;
-            py::list moves_list;
-            for (auto& m : res.moves) {
-                py::dict d;
-                d["board"] = board_to_list(m.board);
-                d["equity"] = m.cubeful_equity;
-                d["cubeless_equity"] = m.cubeless_equity;
-                d["probs"] = m.probs;
-                d["equity_diff"] = m.cubeful_equity - best_eq;
-                d["eval_level"] = m.is_survivor ? nply_label : std::string("1-ply");
-                moves_list.append(d);
-            }
-            py::dict pos_result;
-            pos_result["moves"] = moves_list;
-            out.append(pos_result);
-        }
-        return out;
-    }, "Batch checker play at N-ply: 1-ply filter + N-ply rescore.\n"
-       "inputs: list of dicts {board, die1, die2, cube_value, cube_owner}.\n"
-       "strategy_1ply: GamePlanStrategy for filtering.\n"
-       "strategy_nply: MultiPlyStrategy for N-ply rescore of survivors.\n"
-       "Returns list of dicts, each with 'moves' list sorted by equity desc.",
-       py::arg("inputs"),
-       py::arg("strategy_1ply"),
-       py::arg("strategy_nply"),
-       py::arg("filter_max_moves") = 5,
-       py::arg("filter_threshold") = 0.08f,
-       py::arg("n_threads") = 0,
-       py::arg("jacoby") = true,
-       py::arg("beaver") = true);
-
-    // N-ply overload: GamePlanPairStrategy for 1-ply filter + N-ply rescore
-    m.def("batch_checker_play", [](
-            py::list inputs,
-            // Widened from GamePlanPairStrategy& to Strategy&: the body only
-            // calls the virtual evaluate_probs, and BackgameAwarePairStrategy
-            // (Stage 9's 19 NNs / Stage 10's 21) derives from Strategy, NOT from
-            // GamePlanPairStrategy, so it could not bind to the narrower type.
-            // The GamePlanStrategy overloads are registered first and still win
-            // for 5-NN models.
             Strategy& strategy_1ply,
             std::shared_ptr<MultiPlyStrategy> strategy_nply,
-            int filter_max_moves,
-            float filter_threshold,
+            int /*filter_max_moves*/,
+            float /*filter_threshold*/,
             int n_threads,
             bool jacoby,
             bool beaver) {
@@ -5084,39 +4807,11 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             std::array<float, NUM_OUTPUTS> probs;
             float cubeless_equity;
             float cubeful_equity;
-            bool is_survivor;
         };
         struct CPResult {
             std::vector<MoveResult> moves;
         };
         std::vector<CPResult> results(n);
-
-        MoveFilter filter{filter_max_moves, filter_threshold};
-
-        auto compute_cubeful = [&](const Board& post_move_board,
-                                   CubeOwner owner,
-                                   const MatchInfo& match) -> float {
-            Board opp_pre_roll = flip(post_move_board);
-            CubeOwner opp_owner;
-            switch (owner) {
-                case CubeOwner::PLAYER:   opp_owner = CubeOwner::OPPONENT; break;
-                case CubeOwner::OPPONENT: opp_owner = CubeOwner::PLAYER;   break;
-                default:                  opp_owner = CubeOwner::CENTERED;  break;
-            }
-            if (match.is_money()) {
-                CubeInfo opp_ci{1, opp_owner, MatchInfo{}, -1.0f, jacoby, beaver};
-                float opp_eq = cubeful_equity_nply(
-                    opp_pre_roll, opp_ci, strategy_1ply,
-                    n_plies, filter, /*n_threads=*/1);
-                return -opp_eq;
-            } else {
-                CubeInfo opp_ci{1, opp_owner, match.flip(), -1.0f, jacoby, beaver};
-                float opp_eq = cubeful_equity_nply(
-                    opp_pre_roll, opp_ci, strategy_1ply,
-                    n_plies, filter, /*n_threads=*/1);
-                return -opp_eq;
-            }
-        };
 
         {
             py::gil_scoped_release release;
@@ -5131,104 +4826,26 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 const auto& inp = parsed[i];
                 auto& out = results[i];
 
-                auto candidates = possible_boards(inp.board, inp.die1, inp.die2);
-                if (candidates.empty()) return;
-
-                struct Scored0 {
-                    Board board;
-                    std::array<float, NUM_OUTPUTS> probs;
-                    float cubeless_equity;
-                    float cubeful_equity;
-                };
-                CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby};
-                std::vector<Scored0> scored(candidates.size());
+                const auto candidates = possible_boards(inp.board, inp.die1, inp.die2);
+                const CubeInfo cube{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver};
+                const auto values = cubeful_checker_endpoints_nply(
+                    inp.board, candidates, flip_cube_perspective(cube),
+                    strategy_1ply, n_plies, 1);
+                out.moves.reserve(candidates.size());
                 for (size_t j = 0; j < candidates.size(); ++j) {
-                    auto post_probs = strategy_1ply.evaluate_probs(
-                        candidates[j], inp.board);
-                    float cl_eq = NeuralNetwork::compute_equity(post_probs);
-                    bool race = is_race(candidates[j]);
-                    auto [_pp, _op] = pip_counts(candidates[j]);
-                    float x = cube_efficiency(post_probs, race, _pp, _op);
-                    float cf_eq = cl2cf(post_probs, ci, x);
-                    scored[j] = {candidates[j], post_probs, cl_eq, cf_eq};
-                }
-
-                std::stable_sort(scored.begin(), scored.end(),
-                    [](const Scored0& a, const Scored0& b) {
-                        if (a.cubeful_equity != b.cubeful_equity)
-                            return a.cubeful_equity > b.cubeful_equity;
-                        if (a.cubeless_equity != b.cubeless_equity)
-                            return a.cubeless_equity > b.cubeless_equity;
-                        return a.board < b.board;   // total order: never arbitrary
+                    const auto probs = invert_probs(values[j].probs);
+                    out.moves.push_back({
+                        candidates[j], probs, cubeless_equity(probs), -values[j].equity
                     });
-
-                float best_eq = scored[0].cubeful_equity;
-                int keep = 0;
-                for (size_t j = 0; j < scored.size() && keep < filter.max_moves; ++j) {
-                    if ((best_eq - scored[j].cubeful_equity) < filter.threshold) {
-                        ++keep;
-                    } else {
-                        break;
-                    }
                 }
-                if (keep == 0) keep = 1;
-
-                out.moves.resize(scored.size());
-                for (size_t j = 0; j < scored.size(); ++j) {
-                    bool survivor = (int)j < keep;
-                    if (survivor) {
-                        auto nply_probs = strategy_nply->evaluate_probs(
-                            scored[j].board, inp.board);
-                        float cl_eq = NeuralNetwork::compute_equity(nply_probs);
-                        float cf_eq = compute_cubeful(scored[j].board, inp.owner, inp.match);
-                        out.moves[j] = {scored[j].board, nply_probs, cl_eq, cf_eq, true};
-                    } else {
-                        float cf_eq = compute_cubeful(scored[j].board, inp.owner, inp.match);
-                        out.moves[j] = {
-                            scored[j].board, scored[j].probs,
-                            scored[j].cubeless_equity, cf_eq, false
-                        };
-                    }
-                }
-
-                std::stable_sort(out.moves.begin(), out.moves.end(),
+                std::sort(out.moves.begin(), out.moves.end(),
                     [](const MoveResult& a, const MoveResult& b) {
                         if (a.cubeful_equity != b.cubeful_equity)
                             return a.cubeful_equity > b.cubeful_equity;
                         if (a.cubeless_equity != b.cubeless_equity)
                             return a.cubeless_equity > b.cubeless_equity;
-                        return a.board < b.board;   // total order: never arbitrary
+                        return a.board < b.board;
                     });
-
-                // No 1-ply value may sit in the top two. A pruned candidate
-                // keeps its 1-ply equity while the survivors are re-scored at
-                // N-ply, and the two scales are not comparable: when the
-                // deeper search lowers every survivor, the pruned move would
-                // otherwise win on a number the search never checked (snake
-                // benchmark, 2026-09-04: 312 of 795 cubeless 2-ply picks).
-                // Promote whichever of #1/#2 is stale, re-sort, repeat.
-                auto stale_top = [&]() -> MoveResult* {
-                    for (size_t k = 0; k < out.moves.size() && k < 2; ++k)
-                        if (!out.moves[k].is_survivor) return &out.moves[k];
-                    return nullptr;
-                };
-                while (MoveResult* stale = stale_top()) {
-                    auto& m = *stale;
-                    auto nply_probs = strategy_nply->evaluate_probs(
-                        m.board, inp.board);
-                    m.probs = nply_probs;
-                    m.cubeless_equity = NeuralNetwork::compute_equity(nply_probs);
-                    m.cubeful_equity = compute_cubeful(m.board, inp.owner, inp.match);
-                    m.is_survivor = true;
-                    std::stable_sort(out.moves.begin(), out.moves.end(),
-                        [](const MoveResult& a, const MoveResult& b) {
-                        if (a.cubeful_equity != b.cubeful_equity)
-                            return a.cubeful_equity > b.cubeful_equity;
-                        if (a.cubeless_equity != b.cubeless_equity)
-                            return a.cubeless_equity > b.cubeless_equity;
-                        return a.board < b.board;   // total order: never arbitrary
-                        });
-                }
             };
 
             if (n_threads <= 1) {
@@ -5248,8 +4865,6 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 }
                 for (auto& th : threads) th.join();
             }
-
-            strategy_nply->clear_cache();
         }
 
         std::string nply_label = std::to_string(n_plies) + "-ply";
@@ -5265,7 +4880,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 d["cubeless_equity"] = m.cubeless_equity;
                 d["probs"] = m.probs;
                 d["equity_diff"] = m.cubeful_equity - best_eq;
-                d["eval_level"] = m.is_survivor ? nply_label : std::string("1-ply");
+                d["eval_level"] = nply_label;
                 moves_list.append(d);
             }
             py::dict pos_result;
@@ -5273,10 +4888,10 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             out.append(pos_result);
         }
         return out;
-    }, "Batch checker play at N-ply using pair strategy for 1-ply filter.\n"
+    }, "Batch checker play using one score-aware N-ply search per endpoint.\n"
        "inputs: list of dicts {board, die1, die2, cube_value, cube_owner}.\n"
-       "strategy_1ply: GamePlanPairStrategy for filtering.\n"
-       "strategy_nply: MultiPlyStrategy for N-ply rescore of survivors.\n"
+       "strategy_1ply: base evaluator used by the search.\n"
+       "strategy_nply: provides the search depth.\n"
        "Returns list of dicts, each with 'moves' list sorted by equity desc.",
        py::arg("inputs"),
        py::arg("strategy_1ply"),
@@ -5951,7 +5566,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
 
     // --- Unified cubeful_probs_and_equity_nply ---
     // Returns BOTH cube-aware probs and cubeful equity from a single tree
-    // traversal — saves a redundant cubeful_recursive_multi call when callers
+    // traversal — saves a redundant tree walk when callers
     // (e.g. per-candidate checker play analytics) want both values.
     m.def("cubeful_probs_and_equity_nply",
           [](const std::vector<int>& board_vec,
@@ -6137,23 +5752,13 @@ PYBIND11_MODULE(bgbot_cpp, m) {
         static PubEval pubeval_filter;
         {
             py::gil_scoped_release release;
-            MultiPlyStrategy multipy(base_strat, n_plies, filter,
-                                     /*full_depth_opponent=*/false,
-                                     /*parallel_evaluate=*/n_threads > 1,
-                                     /*parallel_threads=*/n_threads);
-            if (bearoff_db && bearoff_db->is_loaded()) {
-                multipy.set_bearoff_db(bearoff_db);
-            }
             if (incl_2ply_details) {
                 cd = cube_decision_nply_with_details(board, ci, *base_strat, n_plies,
-                    filter, n_threads, details, &pubeval_filter);
-                const Board flipped = flip(board);
-                pre_roll_probs = invert_probs(multipy.evaluate_probs(flipped, flipped));
+                    filter, n_threads, details, &pubeval_filter, &pre_roll_probs);
             } else {
-                cd = multipy.cube_decision_with_cubeless_probs(
-                    board, ci, &pubeval_filter, pre_roll_probs);
+                cd = cube_decision_nply(board, ci, *base_strat, n_plies,
+                    filter, n_threads, &pubeval_filter, &pre_roll_probs);
             }
-            multipy.clear_cache();
             cl_eq = cubeless_equity(pre_roll_probs);
         }
         py::dict result;

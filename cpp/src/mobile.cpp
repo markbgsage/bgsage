@@ -130,12 +130,7 @@ extern "C" char* bgsage_mobile_analyze(BgsageMobileEngine* e, int operation,
                 cd=cube_decision_1ply(p,ci,cube_efficiency(p,is_race(board),pp,op));
             } else {
                 PubEval prefilter;
-                cd=cube_decision_nply(board,ci,*e->strategy,r.ply,filter,1,&prefilter);
-                check_budget();
-                MultiPlyStrategy multipy(e->strategy,r.ply,filter,false,false,1);
-                multipy.set_bearoff_db(&e->db);
-                const Board flipped=flip(board);
-                p=invert_probs(multipy.evaluate_probs(flipped,flipped)); multipy.clear_cache();
+                cd=cube_decision_nply(board,ci,*e->strategy,r.ply,filter,1,&prefilter,&p);
             }
             const char* action=!cd.should_double ? "No Double" : cd.is_beaver ? "Double/Beaver" : cd.should_take ? "Double/Take" : "Double/Pass";
             s << "{\"probs\":"; array(s,p);

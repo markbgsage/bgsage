@@ -265,6 +265,13 @@ Given a pre-roll board position and cube information, return cubeful equity
 information for the three cube states (No Double, Double/Take, Double/Pass),
 cubeless equity, and cubeless probabilities.
 
+At 2-4 ply the cubeless probabilities are those of the cube decision's own
+search, which picks every move by cubeful equity at the given cube and score.
+They therefore follow the match score (the same position at 1-away/4-away and
+in an unlimited game reports different gammon rates), and they describe the
+same plays as the equities. An exact bearoff position reports the bearoff
+database's probabilities instead.
+
 **Python** — `BgBotAnalyzer.cube_action()` (`python/bgsage/analyzer.py`):
 ```python
 from bgsage import BgBotAnalyzer
@@ -335,15 +342,17 @@ redouble; per-roll equities reflect the opponent's optimal cube action at the
 doubled cube level, scaled back to per-initial-cube units. The weighted average
 of `cubeful_equity` across all 21 DT player rolls equals `equity_dt`.
 
-Move selection at both captured levels uses 1-ply cubeless equity (this is what
-keeps the ND and DT boards identical — cube state never affects the pick), with
-the same PubEval keep-15 prefilter the recursion applies when a roll has >16
-candidates. Note the recursion's own interior picks below these levels are 1-ply
-CUBEFUL (see "N-Ply Cubeful Algorithm"), so per-roll detail equities can diverge
-slightly from standalone (N-1)-ply evaluations of the same boards. Equities are
-evaluated at (N-1)-ply for player rolls and (N-2)-ply for opponent rolls — so at
-3-ply, player-roll equities are 2-ply accurate and opponent-roll equities use
-1-ply Janowski.
+The details are captured from the cube decision's own search (see "N-Ply
+Cubeful Algorithm"), so a details call returns exactly the headline equities
+and probabilities of a plain call, root routing included. Every move in it is
+picked by 1-ply cubeful equity against the first (No Double) cube state, after
+the PubEval keep-15 prefilter when a roll has >16 candidates; that shared pick
+is what keeps the ND and DT boards identical. It also means a DT per-roll value
+can differ slightly from a standalone (N-1)-ply evaluation at the doubled cube,
+which would pick its moves with the cube on 2. Equities are evaluated at
+(N-1)-ply for player rolls and (N-2)-ply for opponent rolls — so at 3-ply,
+player-roll equities are 2-ply accurate and opponent-roll equities use 1-ply
+Janowski.
 
 **2-ply behavior**: at 2-ply only the player-roll level is captured — the
 opponent-roll level would sit below the 1-ply leaf. Each post-move position is
@@ -1502,7 +1511,7 @@ this array:
    improves equity (`min(rDT, rDP) > rND`), the result is `min(rDT, rDP)`;
    otherwise the result is `rND`.
 
-**Recursion (`cubeful_recursive_multi`):**
+**Recursion (`cubeful_eval_recursive` in `cpp/src/cube_eval.cpp`):**
 
 - **Leaf (plies=0):** Single NN eval -> cubeless probs. Expand via make_cube_pos,
   apply Janowski (`cl2cf`) to each expanded state, collapse via get_ecf3.

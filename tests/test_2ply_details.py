@@ -7,12 +7,14 @@ Verifies that the per-roll details returned by cube_action(incl_2ply_details=Tru
 are consistent with independent checker play and cube action evaluations at the
 corresponding ply levels.
 
-The details path (pick_best_move_for_roll in cpp/src/cube.cpp) selects moves by
-1-ply cubeless equity, after narrowing big candidate sets (>16) to the top 15 by
-PubEval — the same prefilter the cubeful recursion applies at interior nodes
-(cube_decision_nply_unified always passes the PubEval filter). This test mirrors
-that:
-- Board verification: PubEval keep-15 prefilter + 1-ply cubeless checker play
+The details are captured from the same search that produces the headline
+equities (cubeful_eval_recursive in cpp/src/cube_eval.cpp). At every node it
+narrows big candidate sets (>16) to the top 15 by PubEval
+(cube_decision_nply_unified always passes the PubEval filter), then picks the
+best 1-ply cubeful equity against the node's primary cube state, breaking ties
+on cubeless equity. This test mirrors that:
+- Board verification: PubEval keep-15 prefilter + 1-ply cubeful checker play
+  with the cube centred (the No Double state, Jacoby on)
 - Equity verification: cube_action at (n-1)-ply on the resulting board
 
 Run with:
@@ -45,19 +47,18 @@ from bgsage.board import flip_board, check_game_over, is_race, possible_moves
 # Test position: contact/priming position with non-trivial cube dynamics
 BOARD = [0, 0, 0, 2, 3, 0, 4, -2, 2, 0, 0, 0, -4, 2, -3, 0, -1, 0, 0, -3, 2, 0, -2, 0, 0, 0]
 
-# Per-roll equity tolerance, by analysis ply. The details path picks moves at
-# its two captured levels by 1-ply cubeless equity (required so the ND and DT
-# sections share one board per roll), while the standalone cube_action used as
-# the reference picks interior moves by 1-ply cubeful equity (cube_eval.cpp).
-# When the two pick rules choose different moves somewhere in the subtree, the
-# per-roll equities legitimately diverge — more at deeper ply (observed max
-# ~0.013 at 3-ply request depth, ~0.030 at 4-ply on the test position). The
-# headline equity_nd/equity_dt still agree with the plain (no-details) call to
-# within ~0.003. A plumbing bug (wrong perspective, scaling, or roll mapping)
-# produces diffs of 0.1+, so these tolerances still catch real breakage.
-# At 2-ply the reference subtree is a single 1-ply Janowski leaf below the
-# pick, so there is no interior-pick divergence — observed exact agreement.
+# Per-roll equity tolerance, by analysis ply. Each per-roll value is a subtree
+# of the details call's own search, and the reference is a standalone
+# cube_action on that subtree's root at (n-1)-ply. The ND player rolls agree
+# exactly. The search picks every move against its first cube state -- the No
+# Double one -- so inside the DT branch it plays as if the cube were centred,
+# while the DT reference plays with the cube on 2; on the test position that
+# moves a DT roll by up to 0.020 at 3-ply and 0.018 at 4-ply (the headline
+# equity_dt is the same search, so the DT average still matches it exactly).
+# A plumbing bug (wrong perspective, scaling, or roll mapping) produces diffs
+# of 0.1+, so these tolerances still catch real breakage.
 EQUITY_TOL = {2: 0.001, 3: 0.02, 4: 0.05}
+DT_EQUITY_TOL = {2: 0.001, 3: 0.03, 4: 0.05}
 
 # The 21 dice combinations (matching C++ ALL_ROLLS order)
 DICE_ROLLS = [
@@ -70,9 +71,12 @@ DICE_ROLLS = [
 ]
 
 
-# PubEval prefilter constants — mirror pick_best_move_for_roll in cpp/src/cube.cpp.
+# PubEval prefilter constants — mirror MOVE_FILTER_THRESHOLD / MOVE_FILTER_KEEP
+# in cubeful_eval_recursive (cpp/src/cube_eval.cpp).
 PREFILTER_THRESHOLD = 16
 PREFILTER_KEEP = 15
+# pick_best_with_tiebreak (cpp/include/bgbot/cube.h)
+MOVE_TIE_EPSILON = 1e-6
 
 
 def _load_pubeval_weights():
@@ -122,9 +126,19 @@ def _pubeval_score(board, pre_move_is_race):
     return sum(wi * xi for wi, xi in zip(w, x))
 
 
-def best_move_1ply_cubeless(board, d1, d2, post_move_analyzer):
-    """Pick best move mirroring pick_best_move_for_roll in cpp/src/cube.cpp:
-    PubEval keep-15 prefilter for >16 candidates, then 1-ply cubeless argmax."""
+def _post_move_probs(cand, post_move_analyzer):
+    """1-ply post-move probs of `cand` (terminal boards: the game's result)."""
+    go = check_game_over(cand)
+    if go != 0:
+        # A post-move terminal is the mover's win.
+        return [1.0, float(go >= 2), float(go >= 3), 0.0, 0.0]
+    return post_move_analyzer.post_move_analytics(cand).probs.to_list()
+
+
+def best_move_1ply_cubeful(board, d1, d2, post_move_analyzer):
+    """Pick the move the cube search picks: PubEval keep-15 prefilter for >16
+    candidates, then the best 1-ply cubeful equity with the cube centred and
+    Jacoby on, ties broken by cubeless equity."""
     candidates = [list(c) for c in possible_moves(board, d1, d2)]
     if not candidates:
         return board  # no moves: standing pat
@@ -135,17 +149,20 @@ def best_move_1ply_cubeless(board, d1, d2, post_move_analyzer):
             key=lambda i: (-_pubeval_score(candidates[i], pre_race), i),
         )
         candidates = [candidates[i] for i in order[:PREFILTER_KEEP]]
-    best_board = None
-    best_eq = -1e30
+    scored = []
     for cand in candidates:
-        go = check_game_over(cand)
-        if go != 0:
-            eq = float(go)
-        else:
-            eq = post_move_analyzer.post_move_analytics(cand).cubeless_equity
-        if eq > best_eq:
-            best_eq = eq
-            best_board = cand
+        probs = _post_move_probs(cand, post_move_analyzer)
+        pp, op = bgbot_cpp.pip_counts(cand)
+        x = bgbot_cpp.cube_efficiency(probs, is_race(cand), pp, op)
+        cubeful = bgbot_cpp.cl2cf_money(probs, bgbot_cpp.CubeOwner.CENTERED, x,
+                                        jacoby_active=True)
+        cubeless = 2 * probs[0] - 1 + probs[1] - probs[3] + probs[2] - probs[4]
+        scored.append((cand, cubeful, cubeless))
+    best_cubeful = max(s[1] for s in scored)
+    best_board, best_cubeless = None, -1e30
+    for cand, cubeful, cubeless in scored:
+        if cubeful >= best_cubeful - MOVE_TIE_EPSILON and cubeless > best_cubeless:
+            best_board, best_cubeless = cand, cubeless
     return best_board
 
 
@@ -201,10 +218,10 @@ class TestTwoPlyDetailsND(unittest.TestCase):
                     f"Roll {d1}-{d2}: no moves, board should be unchanged",
                 )
             else:
-                best_board = best_move_1ply_cubeless(BOARD, d1, d2, post_move_analyzer)
+                best_board = best_move_1ply_cubeful(BOARD, d1, d2, post_move_analyzer)
                 self.assertEqual(
                     list(pr["checkers"]), list(best_board),
-                    f"Roll {d1}-{d2}: post-move board should match 1-ply cubeless best",
+                    f"Roll {d1}-{d2}: post-move board should match 1-ply cubeful best",
                 )
 
                 game_over = check_game_over(best_board)
@@ -264,7 +281,7 @@ class TestTwoPlyDetailsND(unittest.TestCase):
                     if not opp_candidates:
                         expected_board = flip_board(opp_board)
                     else:
-                        opp_best = best_move_1ply_cubeless(opp_board, od1, od2, post_move_analyzer)
+                        opp_best = best_move_1ply_cubeful(opp_board, od1, od2, post_move_analyzer)
                         expected_board = flip_board(opp_best)
 
                     self.assertEqual(
@@ -317,7 +334,7 @@ class TestTwoPlyDetailsDT(unittest.TestCase):
 
     def _run_dt_test(self, n_plies: int):
         """Core DT test logic for a given ply level."""
-        tol = EQUITY_TOL[n_plies]
+        tol = DT_EQUITY_TOL[n_plies]
         analyzer = BgBotAnalyzer(eval_level=f"{n_plies}ply", cubeful=True)
 
         result = analyzer.cube_action(
@@ -341,7 +358,7 @@ class TestTwoPlyDetailsDT(unittest.TestCase):
             msg=f"DT weighted average ({avg_equity:.6f}) should match equity_dt ({result.equity_dt:.6f})",
         )
 
-        # Boards should match ND (same move selection — cubeless)
+        # Boards should match ND (one pick per roll, against the ND cube state)
         nd_rolls = result.details["nd"]
         for roll_idx in range(21):
             self.assertEqual(
@@ -358,7 +375,7 @@ class TestTwoPlyDetailsDT(unittest.TestCase):
 
             candidates = possible_moves(BOARD, d1, d2)
             if candidates:
-                best_board = best_move_1ply_cubeless(BOARD, d1, d2, post_move_analyzer)
+                best_board = best_move_1ply_cubeful(BOARD, d1, d2, post_move_analyzer)
                 game_over = check_game_over(best_board)
                 if game_over != 0:
                     # Terminal: DT equity should be 2x the cubeless equity
@@ -399,14 +416,13 @@ class TestTwoPlyDetailsDT(unittest.TestCase):
 
 
 class TestDetailsHeadlineMatchesPlain(unittest.TestCase):
-    """The headline equities of a details call must match the plain call.
+    """A details call returns exactly what the plain call returns.
 
-    Regression for the n_plies=2 bug where cube_decision_nply_with_details
-    always ran its two manual recursion levels, so a 2-ply details request
-    silently returned 3-ply-grade headline equities (~0.06 off plain 2-ply on
-    this position) at ~21x the cost. The only legitimate divergence is the
-    interior pick rule (1-ply cubeless in the details path vs 1-ply cubeful in
-    the plain recursion), observed <= ~0.003.
+    Both run the same search; the details are captured from it. Regression for
+    two bugs of the old separate details traversal: at 2-ply it silently
+    returned 3-ply-grade headline equities, and it ignored root routing, so on
+    a snake (sl_s11_bg_snake pins the tree) it reported ND +0.921 / DT +1.095
+    (Double/Pass) where the plain call said ND +0.867 / DT +0.924 (Double/Take).
     """
 
     def _run_headline_test(self, n_plies: int):
@@ -419,11 +435,12 @@ class TestDetailsHeadlineMatchesPlain(unittest.TestCase):
             BOARD, cube_value=1, cube_owner="centered",
             jacoby=True, beaver=True, incl_2ply_details=True,
         )
-        for field in ("equity_nd", "equity_dt", "equity_dp"):
-            self.assertAlmostEqual(
-                getattr(detailed, field), getattr(plain, field), delta=0.005,
-                msg=f"{n_plies}-ply {field}: details {getattr(detailed, field):.6f} "
-                    f"vs plain {getattr(plain, field):.6f}",
+        for field in ("equity_nd", "equity_dt", "equity_dp", "probs",
+                      "cubeless_equity", "optimal_action"):
+            self.assertEqual(
+                getattr(detailed, field), getattr(plain, field),
+                msg=f"{n_plies}-ply {field}: details {getattr(detailed, field)} "
+                    f"vs plain {getattr(plain, field)}",
             )
 
     def test_2ply_headline(self):
@@ -433,6 +450,24 @@ class TestDetailsHeadlineMatchesPlain(unittest.TestCase):
     def test_3ply_headline(self):
         """3-ply details headline == plain 3-ply."""
         self._run_headline_test(3)
+
+    def test_4ply_headline(self):
+        """4-ply details headline == plain 4-ply."""
+        self._run_headline_test(4)
+
+    def test_root_routed_snake_headline(self):
+        """The details call honours root routing (the snake net pins the tree)."""
+        snake = flip_board([0, 0, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                            1, 0, 1, 0, 2, 3, 3, 2, 2, 1, -7, -7, 0])
+        self.assertTrue(bgbot_cpp.snake_category(snake))
+        for n_plies in (3, 4):
+            analyzer = BgBotAnalyzer(eval_level=f"{n_plies}ply", cubeful=True)
+            plain = analyzer.cube_action(snake, cube_value=1, cube_owner="centered")
+            detailed = analyzer.cube_action(snake, cube_value=1, cube_owner="centered",
+                                            incl_2ply_details=True)
+            for field in ("equity_nd", "equity_dt", "probs", "optimal_action"):
+                self.assertEqual(getattr(detailed, field), getattr(plain, field),
+                                 msg=f"{n_plies}-ply {field}")
 
     def test_2ply_headline_dancing(self):
         """2-ply headline equality on a position with dancing rolls.
@@ -455,11 +490,11 @@ class TestDetailsHeadlineMatchesPlain(unittest.TestCase):
             dancing_board, cube_value=1, cube_owner="centered",
             jacoby=True, beaver=True, incl_2ply_details=True,
         )
-        for field in ("equity_nd", "equity_dt"):
-            self.assertAlmostEqual(
-                getattr(detailed, field), getattr(plain, field), delta=0.005,
-                msg=f"dancing {field}: details {getattr(detailed, field):.6f} "
-                    f"vs plain {getattr(plain, field):.6f}",
+        for field in ("equity_nd", "equity_dt", "probs"):
+            self.assertEqual(
+                getattr(detailed, field), getattr(plain, field),
+                msg=f"dancing {field}: details {getattr(detailed, field)} "
+                    f"vs plain {getattr(plain, field)}",
             )
         # A roll without a 1 dances: standing pat, board unchanged.
         for pr in detailed.details["nd"]:

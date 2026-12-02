@@ -25,7 +25,7 @@ The public deterministic levels are `1ply`, `2ply`, `3ply` and `4ply`.
 | Public call at 2P–4P | Position and perspective | Returned probabilities | Reported equity |
 | --- | --- | --- | --- |
 | `checker_play`, cubeful | Pre-move board and known dice. One result per legal endpoint, in the mover's perspective. | One cube-aware tree per endpoint, beginning just before the opponent rolls. | Cubeless equity from the five probabilities and cubeful equity directly from the same tree. |
-| `cube_action` | Pre-roll board, in the player-on-roll perspective. | An independent cubeless search from the same physical position. | Cubeless equity from that probability vector. No-double, double/take, double/pass and optimal equity from the cube decision. |
+| `cube_action` | Pre-roll board, in the player-on-roll perspective. | The cube decision's own tree, so they follow the cube and score; an exact bearoff position reports the database's probabilities. Per-roll details, when requested, are captured from the same tree. | Cubeless equity from that probability vector. No-double, double/take, double/pass and optimal equity from the cube decision. |
 | `post_move_analytics` | Post-move board, in the perspective of the player who just moved. | A cube-aware tree from the opponent's pre-roll position when an owner is supplied. | Cubeless equity from those probabilities. The public cubeful scalar applies Janowski to the resulting mover probabilities on the supplied board. |
 
 All three calls take a 26-element board and the cube context. Ownership is
@@ -299,10 +299,9 @@ The kernel examines each layer of a bearoff-wrapped strategy and passes
 uncovered boards to its base evaluator. Pair-network strategies group live
 candidates by network index. By default they classify each candidate board.
 A configured `root_pin_for` can fix the contact network for the entire search.
-The public cubeful checker call passes the decision's pre-move board. The live
-cube decision uses the roller's pre-roll board. Its independent cubeless pass
-uses the flipped board as its root. The public post-move probability entry
-does not supply a root pin. Race positions retain race routing, and bearoff
+The public cubeful checker call passes the decision's pre-move board. The cube
+decision, with or without per-roll details, uses the roller's pre-roll board.
+The public post-move probability entry does not supply a root pin. Race positions retain race routing, and bearoff
 lookups precede neural routing.
 
 The production `stage11` configuration has a 100-hidden-unit race net

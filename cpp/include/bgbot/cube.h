@@ -265,7 +265,7 @@ struct PlayerRollDetail {
     float cubeful_equity;     // Player's perspective, per-initial-cube,
                               // incorporates opponent's optimal cube decision
     // Cubeless probabilities [W, Gw, Bw, Gl, Bl] in the player's perspective,
-    // averaged over the same N-ply paths as cubeful_equity (cube-independent).
+    // averaged along the checker plays used by the cube search.
     std::array<float, NUM_OUTPUTS> probs{};
     bool is_terminal = false; // Player's move ended the game (no opponent rolls)
     bool opponent_dp = false; // Opponent has Double/Pass (game over, no opponent rolls)
@@ -446,12 +446,14 @@ CubeDecision cube_decision_nply(
     int n_plies,
     const MoveFilter& filter = MoveFilters::TINY,
     int n_threads = 1,
-    const Strategy* move_filter = nullptr);
+    const Strategy* move_filter = nullptr,
+    std::array<float, NUM_OUTPUTS>* probs_out = nullptr);
 
 // Compute full cube decision at N-ply depth, with per-roll details for the
 // first two turns (player + opponent) under the No Double scenario.
-// Requires n_plies >= 3. Populates `details` with 21 player-roll entries,
-// each containing 21 opponent-roll entries (unless terminal or opponent D/P).
+// Requires n_plies >= 2. Populates 21 player-roll entries on nonterminal
+// boards. At 3-ply and above it includes opponent rolls if play continues.
+// Both the details and probs_out come from the decision tree.
 // All equities are per-initial-cube, from the player's perspective.
 CubeDecision cube_decision_nply_with_details(
     const Board& board,
@@ -461,7 +463,8 @@ CubeDecision cube_decision_nply_with_details(
     const MoveFilter& filter,
     int n_threads,
     TwoPlyDetails& details,
-    const Strategy* move_filter = nullptr);
+    const Strategy* move_filter = nullptr,
+    std::array<float, NUM_OUTPUTS>* probs_out = nullptr);
 
 // Compute cube decision from cubeless pre-roll probabilities (Janowski conversion).
 // This is the simplest form of cubeful evaluation from any source of cubeless probs

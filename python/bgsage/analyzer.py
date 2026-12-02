@@ -423,8 +423,8 @@ class _MultiPlyAnalyzer(_CubelessBase):
         if "details" in r:
             result["details"] = r["details"]
 
-        # The C++ binding computes N-ply cubeless probs with parallelism and
-        # bearoff DB. No need to recompute in Python.
+        # The C++ binding reports the cube decision's own probabilities (the
+        # bearoff DB's for an exact bearoff position). No need to recompute.
 
         # Always clear the shared position cache after cube analysis.
         # cube_decision_nply() fills the cache internally; without clearing,
