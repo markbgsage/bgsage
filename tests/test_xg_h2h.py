@@ -41,8 +41,8 @@ def test_xg_uses_standard_game_records_and_fixed_sage_luck(monkeypatch, xg_seat)
                      else {"should_double": False, "should_take": True}) for item in requests]
 
     @contextmanager
-    def session(level, name, executable, template, max_cube):
-        assert (level, name, max_cube) == ("2ply", "My profile", 4)
+    def session(level, name, executable, template, max_cube, match_length=0):
+        assert (level, name, max_cube, match_length) == ("2ply", "My profile", 4, 0)
         yield Batch(), {"profile": {"name": name}}
 
     monkeypatch.setattr(xg_h2h, "_session", session)
@@ -63,9 +63,48 @@ def test_batch_failure_stops_game_streams(monkeypatch):
             raise ValueError("invalid XG response")
 
     @contextmanager
-    def session(*args):
+    def session(*args, **kwargs):
         yield BrokenBatch(), {}
 
     monkeypatch.setattr(xg_h2h, "_session", session)
     with pytest.raises(ValueError, match="invalid XG response"):
         run_head_to_head(bot_b="xg", games=2, workers=2)
+
+
+def test_one_point_matches_reach_xg_as_match_shards(monkeypatch):
+    class Batch:
+        rounds = 0
+        seconds = 0.0
+
+        def analyze(self, requests):
+            self.rounds += 1
+            assert all(item["kind"] == "move" for item in requests)  # no cube play
+            return [{"board": item["post"]} for item in requests]
+
+    @contextmanager
+    def session(level, name, executable, template, max_cube, match_length=0):
+        assert match_length == 1
+        yield Batch(), {"profile": {"name": name}}
+
+    monkeypatch.setattr(xg_h2h, "_session", session)
+    report = run_head_to_head(bot_b="xg", player_b="2P", games=2, seed=3, workers=2,
+                              match_length=1, xg_profile="P")
+    assert report["rules"]["match_length"] == 1
+    assert all(game["raw_points"] in (-1, 1) for game in report["games"])
+
+
+def test_match_shard_header_and_no_cube_items(tmp_path):
+    from bgsage import _xg_shard, xg_file as xf
+    from bgsage.board import STARTING_BOARD, possible_moves
+
+    pos = xg_h2h._position(STARTING_BOARD, 1, "centered", 64)
+    item = xg_h2h._move_item(pos, (6, 4), possible_moves(STARTING_BOARD, 6, 4))
+    out = tmp_path / "m.xg"
+    _xg_shard.write_shard([item], out, xg_h2h._DEFAULT_TEMPLATE, match_length=1)
+    tx = xf.XgArchive.load(out).get("temp.xg")
+    header = xf.parse_header(tx)
+    assert header["match_length"] == 1 and not header["jacoby"] and not header["beaver"]
+    assert tuple(tx[100:104]) == (1, 0, 0, 0)
+    assert all(item["kind"] == "move" for item in xg_h2h._calibration_items(64, 1))
+    with pytest.raises(ValueError, match="checker decisions only"):
+        _xg_shard.write_shard([dict(pos, kind="cube")], out, xg_h2h._DEFAULT_TEMPLATE, match_length=1)

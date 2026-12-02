@@ -26,6 +26,7 @@ cube_owner="player", jacoby=False)`. Boards are mover-relative, with positive
 points for the mover, negative for the opponent, nonnegative bars at 25 and 0.
 The initial mover is player 1 or 2; cube ownership is relative to that mover.
 Explicit boards use ordinary dice, including doubles, on their first turn.
+Use `first_roll=(6, 2)` with an explicit board to fix those first dice.
 `start_board=None` invokes the standard opening contest: reroll ties, winner
 plays both dice, and no opening cube offer. It ignores `player_on_roll`.
 

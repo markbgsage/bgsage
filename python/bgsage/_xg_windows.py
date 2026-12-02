@@ -331,9 +331,14 @@ def run_batch(pid, path, profile, timeout=240):
                     selected += 1
             if kind == "TCheckBox" and label.replace("&", "").strip().lower().startswith(
                     ("save games", "override")):
-                if not _send(control, BM_GETCHECK):
-                    u32.PostMessageW(control, BM_CLICK, 0, 0)
-                    time.sleep(0.03)
+                # A busy desktop can take longer than one short wait to apply the
+                # click, so give it several tries before calling it a failure.
+                for attempt in range(10):
+                    if _send(control, BM_GETCHECK):
+                        break
+                    if attempt % 3 == 0:
+                        u32.PostMessageW(control, BM_CLICK, 0, 0)
+                    time.sleep(0.1)
                 if not _send(control, BM_GETCHECK):
                     raise RuntimeError("Could not enable XG's batch save/override option")
         if not selected:

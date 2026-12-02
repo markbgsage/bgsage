@@ -34,6 +34,7 @@ class GameConfig:
     ``start_board=None`` uses a standard opening contest (reroll ties; no cube
     offer before the opening checker play). An explicit board uses ordinary
     dice including doubles. Cube ownership is relative to that initial mover.
+    ``first_roll`` can fix the first dice of an explicit board.
     Beavers/raccoons, resignations and automatic opening doubles are excluded.
     """
     start_board: tuple[int, ...] | None = None
@@ -47,6 +48,7 @@ class GameConfig:
     score1: int = 0
     score2: int = 0
     is_crawford: bool = False
+    first_roll: tuple[int, int] | None = None
 
     def __post_init__(self):
         _integer('player_on_roll', self.player_on_roll, 1, 2)
@@ -86,6 +88,13 @@ class GameConfig:
                     not (board[0] + sum(max(0, -p) for p in board[1:25])) or
                     check_game_over(list(board))):
                 raise ValueError('start_board must be nonterminal')
+        if self.first_roll is not None:
+            if self.start_board is None:
+                raise ValueError('first_roll requires an explicit start_board')
+            if (not isinstance(self.first_roll, (list, tuple)) or len(self.first_roll) != 2 or
+                    any(type(die) is not int or not 1 <= die <= 6 for die in self.first_roll)):
+                raise ValueError('first_roll must contain two integers between 1 and 6')
+            object.__setattr__(self, 'first_roll', tuple(self.first_roll))
 
 
 def _players(players):
@@ -120,7 +129,7 @@ def simulate_game(*, seed: int = 42, config: GameConfig | None = None,
     active = cfg.player_on_roll
     owner, cube = cfg.cube_owner, cfg.cube_value
     opening = cfg.start_board is None
-    opening_dice = None
+    opening_dice = cfg.first_roll
     if opening:
         while True:
             _check_cancel(cancel)
@@ -170,7 +179,7 @@ def simulate_game(*, seed: int = 42, config: GameConfig | None = None,
                 cube *= 2
                 owner = 'opponent'  # taker owns it; doubler is still on roll
                 context.update(cube_value=cube, cube_owner=owner)
-        dice = opening_dice if opening else [rng.randint(1, 6), rng.randint(1, 6)]
+        dice = opening_dice if number == 0 and opening_dice is not None else [rng.randint(1, 6), rng.randint(1, 6)]
         opening = False
         _check_cancel(cancel)
         legal = possible_moves(board, *dice)

@@ -92,7 +92,9 @@ def _move_item(position, dice, legal):
     return dict(position, kind="move", dice=dice, post=post, half_moves=half_moves)
 
 
-def _calibration_items(max_cube):
+def _calibration_items(max_cube, match_length=0):
+    # A match shard holds checker decisions only (a one-point match has no cube
+    # play) and its opening is not an opening-book unlimited-game position.
     rng = Random(29192026)
     items = []
     for index in range(28):
@@ -105,12 +107,14 @@ def _calibration_items(max_cube):
         cube_value = 2 if index % 4 == 0 else 1
         owner = "player" if cube_value == 2 else "centered"
         position = _position(board, cube_value, owner, max_cube)
-        if cube_value < max_cube:
+        if cube_value < max_cube and not match_length:
             items.append(dict(position, kind="cube"))
         dice = (rng.randrange(1, 7), rng.randrange(1, 7))
         legal = possible_moves(board, *dice)
         if len(legal) > 1:
             items.append(_move_item(position, dice, legal))
+    if match_length:
+        return items
     opening = _move_item(_position(STARTING_BOARD, 1, "centered", max_cube),
                          (6, 4), possible_moves(STARTING_BOARD, 6, 4))
     return items + [opening]
@@ -125,7 +129,7 @@ def _xg_is_running(executable):
 
 
 class _XgBatch:
-    def __init__(self, process, windows, registry, profile, template, path, max_cube):
+    def __init__(self, process, windows, registry, profile, template, path, max_cube, match_length=0):
         self.process = process
         self.windows = windows
         self.registry = registry
@@ -134,6 +138,7 @@ class _XgBatch:
         self.tpl = _xg_shard.templates(template)
         self.path = path
         self.max_cube = max_cube
+        self.match_length = match_length
         self.sentinels = []
         self.rounds = 0
         self.seconds = 0.0
@@ -150,12 +155,13 @@ class _XgBatch:
     def analyze(self, requests):
         items = requests + [item for item, _ in self.sentinels]
         self._verify_profile()
-        _xg_shard.write_shard(items, self.path, self.template, tpl=self.tpl, max_cube=self.max_cube)
+        _xg_shard.write_shard(items, self.path, self.template, tpl=self.tpl, max_cube=self.max_cube,
+                              match_length=self.match_length)
         start = perf_counter()
         self.windows.run_batch(self.process.pid, self.path, self.profile["name"])
         self.seconds += perf_counter() - start
         self.rounds += 1
-        answers = _xg_shard.harvest(self.path, items, self.max_cube)
+        answers = _xg_shard.harvest(self.path, items, self.max_cube, self.match_length)
         self._verify_profile()
         for answer, item in zip(answers, items, strict=True):
             _check_level(answer, item, self.profile["stages"])
@@ -165,22 +171,26 @@ class _XgBatch:
         return answers[:len(requests)]
 
     def calibrate(self):
-        items = _calibration_items(self.max_cube)
+        items = _calibration_items(self.max_cube, self.match_length)
         answers = self.analyze(items)
         for kind, levels in self.profile["stages"].items():
+            if self.match_length and kind == "cube":
+                continue      # a match shard carries no cube decisions
             wanted = max(levels)
             match = next((item for item, answer in zip(items, answers, strict=True)
                           if item["kind"] == kind and answer["level"] == wanted), None)
             if match is None:
                 raise RuntimeError(f"XG calibration did not reach the requested {kind} level {wanted}")
             self.sentinels.append((match, wanted))
+        if self.match_length:
+            return
         if answers[-1]["level"] not in (998, 999):
             raise RuntimeError("XG calibration did not use the opening book")
         self.sentinels.append((items[-1], answers[-1]["level"]))
 
 
 @contextmanager
-def _session(level, profile_name, executable, template, max_cube):
+def _session(level, profile_name, executable, template, max_cube, match_length=0):
     if os.name != "nt":
         raise ValueError("XG head-to-head requires the Windows desktop version of eXtreme Gammon 2")
     import winreg
@@ -217,7 +227,7 @@ def _session(level, profile_name, executable, template, max_cube):
                 process = subprocess.Popen([str(executable)], cwd=executable.parent)
                 windows.ready(process)
                 oracle = _XgBatch(process, windows, registry, profile, template,
-                                  Path(directory) / "positions.xg", max_cube)
+                                  Path(directory) / "positions.xg", max_cube, match_length)
                 oracle.calibrate()
                 info = {"executable": str(executable), "executable_sha256": sha256(executable.read_bytes()).hexdigest(),
                         "template_sha256": sha256(template.read_bytes()).hexdigest(),
@@ -290,23 +300,25 @@ class _QueuedPolicy:
                 return
 
 
-def play_xg_games(seeds, workers, runner_factory, parallel_games, *,
-                  level, profile, executable, template, max_cube):
-    """Play standard games with XG pending requests coalesced into batches."""
-    with _session(level, profile, executable, template, max_cube) as (batch, info):
+def play_xg_games(jobs, workers, runner_factory, parallel_games, *,
+                  level, profile, executable, template, max_cube, match_length=0):
+    """Play games with XG pending requests coalesced into batches; ``match_length``
+    1 plays one-point matches (XG sees every position as double match point)."""
+    with _session(level, profile, executable, template, max_cube,
+                  match_length=match_length) as (batch, info):
         xg = _QueuedPolicy(batch)
         service = Thread(target=xg.serve, name="xg-batch", daemon=True)
         service.start()
         thread = local()
 
-        def play(seed):
+        def play(seed, start_player=None):
             if not hasattr(thread, "runner"):
                 thread.runner = runner_factory(xg)
-            return thread.runner.play(seed)
+            return thread.runner.play(seed, start_player)
 
         try:
             with ThreadPoolExecutor(max_workers=workers) as pool:
-                records = parallel_games(pool, seeds, workers, play=play)
+                records = parallel_games(pool, jobs, workers, play=play)
         finally:
             xg.queue.put(None)
             service.join()

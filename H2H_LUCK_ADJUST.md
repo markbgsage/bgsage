@@ -87,7 +87,8 @@ first roll uses the ordinary 36-outcome baseline, including doubles. Resolve
 any legal cube offer first and apply the same checker-time cube scaling as on
 later rolls. When first-player assignments are fixed by design, estimate the
 standard error from the separate opener groups and weight their means equally
-for a balanced edge.
+for a balanced edge. When the first dice are fixed by the run, that turn has
+a one-outcome dice law and contributes zero luck. Later rolls are scored as usual.
 
 ## Choose the score for a roll
 
@@ -342,7 +343,7 @@ games. GNUbg itself is an optional system installation. [GNU Backgammon manual](
 
 ## Run one-point matches
 
-Use `--match-length 1` (Python API `match_length=1`) with Sage and GNUbg.
+Use `--match-length 1` (Python API `match_length=1`) with Sage, GNUbg and XG.
 Each `--games` unit is an independent match starting at 0–0. It consists of a
 single Crawford game with no doubling. Each win is worth one point, including
 gammons and backgammons, which are still identified by `win_type` in the report.
@@ -354,9 +355,30 @@ python -m bgsage.h2h --match-length 1 --a 2P --bot-b gnubg --b 2P --games 100 --
 
 Sage checker play and luck scoring both use the 1-away/1-away Crawford
 context. GNUbg requests its checker recommendations in a native one-point
-match. The luck score for a roll is the reference's match-win probability
+match. XG receives each checker decision as the first game of a one-point
+match at 0–0 (Crawford rule on, Jacoby and beavers off), so it plays double
+match point; the runner sends it no cube decisions and calibrates checker
+depth only. The luck score for a roll is the reference's match-win probability
 expressed on the same −1 to +1 scale as game settlement. The report lists the
 match length, starting scores and Crawford status under `rules`.
+Under `summary.win_rates`, raw and luck-adjusted rates are fractions. Convert
+an edge $e$ in signed points per match to A's win rate with $(1+e)/2$.
+
+## Start from a position
+
+`--start-board` takes a JSON array of 26 integers from the supplied player's
+perspective. Entries 0 and 25 are the opponent's and player's bars, respectively.
+The supplied player rolls first. A plays that seat in game one. In game two
+the engines swap seats, and the sequence repeats independent of worker count.
+Use `--start-board-perspective off_roll` to reproduce runs with the supplied
+player in the off-roll seat. Reports preserve the supplied orientation and
+list the opener and first dice for each game. The custom board starts with the
+cube centered at 1.
+
+The first turn uses ordinary dice, including doubles. To prescribe the first
+roll, pass `--first-roll 6 2` or use `first_roll=(6, 2)` in the Python API.
+The run uses an equal-weight estimate across the two opener groups. It reports
+standard errors and confidence intervals when both groups have at least two games.
 
 ## Run Sage vs XG
 
@@ -385,8 +407,9 @@ game containing checker and cube records with `--xg-template`. In a source
 checkout the existing `data/money_benchmark/xg/seed_2.xg` is used when available.
 The runner generates separate temporary batch files from that template.
 
-The XG path uses standard unlimited play with Jacoby on, no beavers, a
-standard opening contest and the selected cube cap in both engines. XG makes
+Unless `--match-length 1` is given, the XG path uses standard unlimited play
+with Jacoby on, no beavers, a standard opening contest and the selected cube
+cap in both engines. XG makes
 its own checker and cube decisions. The shared simulator checks and settles
 each game, and Sage scores luck for both players. `--workers` controls game
 streams sharing one XG Batch Analyze instance. The JSON includes the same raw

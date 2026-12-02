@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import argparse
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
+from dataclasses import replace
 from hashlib import sha256
 from itertools import islice
 import json
@@ -14,7 +15,7 @@ from multiprocessing import get_context
 import os
 from pathlib import Path
 from random import Random
-from statistics import NormalDist, covariance, mean, stdev
+from statistics import NormalDist, covariance, mean, stdev, variance
 import sys
 from time import perf_counter, process_time, thread_time
 
@@ -42,6 +43,20 @@ _NORMAL_95 = NormalDist().inv_cdf(0.975)
 def _level_name(level: str) -> str:
     level = level.lower()
     return _LEVEL_ALIASES.get(level, level)
+
+
+def _game_config(*, match_length=0, jacoby=True, max_cube_value=1024, max_turns=1000,
+                 start_board=None, first_roll=None, start_board_perspective="on_roll"):
+    if start_board is not None and not isinstance(start_board, (list, tuple)):
+        raise ValueError("start_board must contain 26 integers")
+    if start_board_perspective not in ("on_roll", "off_roll"):
+        raise ValueError("start_board_perspective must be on_roll or off_roll")
+    config = GameConfig(jacoby=False if match_length else jacoby, max_cube_value=max_cube_value,
+                        max_turns=max_turns, match_length=match_length, is_crawford=bool(match_length),
+                        start_board=start_board, first_roll=first_roll)
+    if config.start_board is not None and start_board_perspective == "off_roll":
+        config = replace(config, start_board=tuple(flip_board(list(config.start_board))))
+    return config
 
 
 class _LuckScorer:
@@ -86,7 +101,9 @@ class _LuckScorer:
     def score(self, game: dict) -> float:
         turns = iter(game["turns"])
         deltas = []
-        if self.config.start_board is None:
+        if self.config.first_roll is not None:
+            next(turns)  # The first roll is fixed by design and contributes zero luck.
+        elif self.config.start_board is None:
             if self.opening is None:
                 self.opening = self._opening_table()
             opening_turn = next(turns)
@@ -121,11 +138,12 @@ class _GameRunner:
         self.beta = beta
         self.cpu_clock = thread_time if xg_policy is not None else process_time
 
-    def play(self, seed: int) -> dict:
+    def play(self, seed: int, start_player: int | None = None) -> dict:
         started = self.cpu_clock()
         wall_start = perf_counter()
+        config = self.config if start_player is None else replace(self.config, player_on_roll=start_player)
         try:
-            game = simulate_game(seed=seed, config=self.config, players=self.players)
+            game = simulate_game(seed=seed, config=config, players=self.players)
         except SimulationLimitExceeded as exc:
             raise SimulationLimitExceeded(f"Seed {seed}: {exc}") from exc
         wall_played = perf_counter()
@@ -133,13 +151,14 @@ class _GameRunner:
         luck = self.scorer.score(game)
         scored = self.cpu_clock()
         wall_scored = perf_counter()
-        points = 1 if self.config.match_length == 1 else game["points"]
+        points = 1 if config.match_length == 1 else game["points"]
         raw = points if game["winner"] == 1 else -points
         return {
             "seed": seed, "start_player": game["start_player"],
             "winner": game["winner"], "win_type": game["win_type"],
             "termination": game["termination"], "cube_at_end": game["cube_at_end"],
             "rolls": sum(turn["dice"] is not None for turn in game["turns"]),
+            **({"first_roll": game["turns"][0]["dice"]} if config.start_board is not None else {}),
             "raw_points": raw, "luck_points": luck, "adjusted_points": raw - self.beta * luck,
             "play_cpu_seconds": played - started, "luck_cpu_seconds": scored - played,
             "play_elapsed_seconds": wall_played - wall_start,
@@ -155,9 +174,9 @@ def _initialize_worker(*args):
     _worker = _GameRunner(*args)
 
 
-def _play_in_worker(seed):
+def _play_in_worker(seed, start_player=None):
     assert _worker is not None
-    return _worker.play(seed)
+    return _worker.play(seed, start_player)
 
 
 def _available_cpus() -> int:
@@ -181,17 +200,19 @@ def _worker_count(workers: int | None, games: int, *, uses_xg: bool = False) -> 
     return min(workers, games)
 
 
-def _parallel_games(pool, seeds, workers, *, play=_play_in_worker):
-    remaining = enumerate(seeds)
-    pending = {pool.submit(play, seed): index
-               for index, seed in islice(remaining, 2 * workers)}
+def _parallel_games(pool, jobs, workers, *, play=_play_in_worker):
+    def submit(job):
+        return pool.submit(play, *job) if isinstance(job, tuple) else pool.submit(play, job)
+
+    remaining = enumerate(jobs)
+    pending = {submit(job): index for index, job in islice(remaining, 2 * workers)}
     results = {}
     while pending:
         finished, _ = wait(pending, return_when=FIRST_COMPLETED)
         for future in finished:
             results[pending.pop(future)] = future.result()
-        for index, seed in islice(remaining, len(finished)):
-            pending[pool.submit(play, seed)] = index
+        for index, job in islice(remaining, len(finished)):
+            pending[submit(job)] = index
     return [results[index] for index in range(len(results))]
 
 
@@ -207,29 +228,49 @@ def _game_seeds(seed: int, games: int):
             yield game_seed
 
 
-def _estimate(values):
+def _game_schedule(seed: int, games: int, *, alternate_openers: bool = False,
+                   start_board_perspective: str = "on_roll"):
+    first = 1 if start_board_perspective == "on_roll" else 2
+    for index, game_seed in enumerate(_game_seeds(seed, games)):
+        opener = first if index % 2 == 0 else 3 - first
+        yield game_seed, (opener if alternate_openers else None)
+
+
+def _estimate(values, groups=None):
     average = mean(values)
     sd = stdev(values)
     se = sd / sqrt(len(values))
+    if groups is not None:
+        strata = [[values[index] for index in group] for group in groups]
+        average = mean(mean(stratum) for stratum in strata)
+        se = (sqrt(fsum(variance(stratum) / len(stratum) for stratum in strata)) / 2
+              if min(map(len, strata)) >= 2 else None)
     return {"mean_ppg": average, "sd_ppg": sd, "se_ppg": se,
-            "ci95_ppg": [average - _NORMAL_95 * se, average + _NORMAL_95 * se]}
+            "ci95_ppg": (None if se is None else
+                         [average - _NORMAL_95 * se, average + _NORMAL_95 * se])}
 
 
-def _summarize(records, *, external_bot=False):
+def _summarize(records, *, external_bot=False, alternate_openers=False, one_point=False):
     raw = [game["raw_points"] for game in records]
     luck = [game["luck_points"] for game in records]
     adjusted = [game["adjusted_points"] for game in records]
-    raw_stats, luck_stats, adjusted_stats = map(_estimate, (raw, luck, adjusted))
+    groups = None
+    if alternate_openers:
+        groups = [[], []]
+        for index, game in enumerate(records):
+            groups[game["start_player"] - 1].append(index)
+    raw_stats, luck_stats, adjusted_stats = (_estimate(values, groups) for values in (raw, luck, adjusted))
     raw_se, adj_se = raw_stats["se_ppg"], adjusted_stats["se_ppg"]
-    variance_ratio = (raw_se / adj_se) ** 2 if adj_se > 0 else None
+    have_se = raw_se is not None and adj_se is not None
+    variance_ratio = (raw_se / adj_se) ** 2 if have_se and adj_se > 0 else None
     play_time = fsum(game["play_cpu_seconds"] for game in records)
     score_time = fsum(game["luck_cpu_seconds"] for game in records)
     total_cpu = play_time + score_time
     summary = {
         "raw": raw_stats, "luck": luck_stats, "adjusted": adjusted_stats,
         "raw_luck_sample_covariance": covariance(raw, luck),
-        "se_reduction_ppg": raw_se - adj_se,
-        "se_reduction_percent": 100 * (1 - adj_se / raw_se) if raw_se > 0 else None,
+        "se_reduction_ppg": raw_se - adj_se if have_se else None,
+        "se_reduction_percent": 100 * (1 - adj_se / raw_se) if have_se and raw_se > 0 else None,
         "variance_ratio": variance_ratio,
         "play_cpu_seconds": play_time, "luck_cpu_seconds": score_time,
         "estimated_cpu_speedup_at_equal_se": (
@@ -237,6 +278,17 @@ def _summarize(records, *, external_bot=False):
             if not external_bot and variance_ratio is not None and total_cpu > 0 else None
         ),
     }
+    if groups is not None:
+        summary["opening_counts"] = {"player_a": len(groups[0]), "player_b": len(groups[1])}
+    if one_point:
+        rates = {}
+        for label, stats in (("raw", raw_stats), ("adjusted", adjusted_stats)):
+            rate = (1 + stats["mean_ppg"]) / 2
+            interval = stats["ci95_ppg"]
+            rates[label] = {"player_a": rate, "player_b": 1 - rate,
+                            "player_a_ci95": ([(1 + limit) / 2 for limit in interval]
+                                              if interval is not None else None)}
+        summary["win_rates"] = rates
     if "play_elapsed_seconds" in records[0]:
         play_elapsed = fsum(game["play_elapsed_seconds"] for game in records)
         luck_elapsed = fsum(game["luck_elapsed_seconds"] for game in records)
@@ -257,6 +309,9 @@ def run_head_to_head(
     max_cube_value: int = 1024, max_turns: int = 1000, bot_a: str = "sage",
     bot_b: str = "sage", gnubg_cli: str | None = None, xg_profile: str | None = None,
     xg_exe: str | None = None, xg_template: str | None = None, match_length: int = 0,
+    start_board: tuple[int, ...] | list[int] | None = None,
+    first_roll: tuple[int, int] | list[int] | None = None,
+    start_board_perspective: str = "on_roll",
 ) -> dict:
     """Run unlimited games (0) or one-point matches (1) in player A's points."""
     if type(match_length) is not int or match_length not in (0, 1):
@@ -277,8 +332,6 @@ def run_head_to_head(
             raise ValueError("XG requires a level from 1P to 4P or 1T to 3T")
         players.append(info)
     uses_xg = "xg" in (bot_a, bot_b)
-    if uses_xg and match_length:
-        raise ValueError("XG head-to-head supports unlimited games only")
     if uses_xg and {bot_a, bot_b} != {"sage", "xg"}:
         raise ValueError("XG head-to-head pairs one XG seat with Sage")
     if uses_xg and not jacoby:
@@ -290,8 +343,10 @@ def run_head_to_head(
     if not isfinite(beta):
         raise ValueError("beta must be finite")
     workers = _worker_count(workers, games, uses_xg=uses_xg)
-    config = GameConfig(jacoby=False if match_length else jacoby, max_cube_value=max_cube_value,
-                        max_turns=max_turns, match_length=match_length, is_crawford=bool(match_length))
+    config = _game_config(jacoby=jacoby, max_cube_value=max_cube_value, max_turns=max_turns,
+                          match_length=match_length, start_board=start_board, first_roll=first_roll,
+                          start_board_perspective=start_board_perspective)
+    alternate_openers = config.start_board is not None
     external_bot = bot_a != "sage" or bot_b != "sage"
     gnubg = None
     if "gnubg" in (bot_a, bot_b):
@@ -300,22 +355,24 @@ def run_head_to_head(
                  "executable_sha256": sha256(Path(gnubg_cli).read_bytes()).hexdigest()}
 
     started = perf_counter()
-    seeds = _game_seeds(seed, games)
+    jobs = _game_schedule(seed, games, alternate_openers=alternate_openers,
+                          start_board_perspective=start_board_perspective)
     args = (player_a, player_b, config, beta, bot_a, bot_b, gnubg_cli)
     xg = None
     if uses_xg:
         records, xg = play_xg_games(
-            seeds, workers, lambda policy: _GameRunner(*args, xg_policy=policy), _parallel_games,
+            jobs, workers, lambda policy: _GameRunner(*args, xg_policy=policy), _parallel_games,
             level=player_a if bot_a == "xg" else player_b,
             profile=xg_profile, executable=xg_exe, template=xg_template, max_cube=max_cube_value,
+            match_length=match_length,
         )
     elif workers == 1:
         runner = _GameRunner(*args)
-        records = [runner.play(game_seed) for game_seed in seeds]
+        records = [runner.play(*job) for job in jobs]
     else:
         with ProcessPoolExecutor(max_workers=workers, mp_context=get_context("spawn"),
                                  initializer=_initialize_worker, initargs=args) as pool:
-            records = _parallel_games(pool, seeds, workers)
+            records = _parallel_games(pool, jobs, workers)
 
     result = {
         "schema_version": 1, "model": PRODUCTION_MODEL,
@@ -324,12 +381,20 @@ def run_head_to_head(
         "reference": "sage_2ply_nd", "beta": beta, "seed": seed, "workers": workers,
         "rules": {"jacoby": config.jacoby, "beaver": False, "max_cube_value": max_cube_value,
                   "max_turns": max_turns},
-        "game_count": games, "summary": _summarize(records, external_bot=external_bot), "games": records,
+        "game_count": games, "games": records,
+        "summary": _summarize(records, external_bot=external_bot, alternate_openers=alternate_openers,
+                              one_point=match_length == 1),
         "wall_seconds": perf_counter() - started,
     }
     if match_length:
         result["rules"].update(match_length=match_length, start_scores=[config.score1, config.score2],
                                is_crawford=config.is_crawford)
+    if alternate_openers:
+        result["rules"].update(start_board=list(start_board),
+                               start_board_perspective=start_board_perspective,
+                               start_player_policy="alternating")
+    if config.first_roll is not None:
+        result["rules"]["first_roll"] = list(config.first_roll)
     if gnubg is not None:
         result["gnubg"] = gnubg
         result["cpu_timing_scope"] = "H2H worker processes only"
@@ -355,6 +420,12 @@ def main():
     parser.add_argument("--games", type=int, default=100, help="number of games or one-point matches")
     parser.add_argument("--match-length", type=int, choices=(0, 1), default=0,
                         help="0 for unlimited games (default), 1 for one-point matches")
+    parser.add_argument("--start-board", type=json.loads, metavar="JSON",
+                        help="26 integers in the supplied player's perspective, including both bars")
+    parser.add_argument("--start-board-perspective", choices=("on_roll", "off_roll"), default="on_roll",
+                        help="whether the supplied player rolls first (default: on_roll)")
+    parser.add_argument("--first-roll", type=int, nargs=2, metavar=("DIE1", "DIE2"),
+                        help="fixed dice for the custom start's first turn")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--workers", type=int,
                         help="concurrent game streams (default: one per available CPU)")

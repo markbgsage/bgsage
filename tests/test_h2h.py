@@ -2,6 +2,7 @@
 
 from math import fsum, sqrt
 from pathlib import Path
+from random import Random
 from statistics import covariance, variance
 from types import SimpleNamespace
 
@@ -115,12 +116,60 @@ def test_one_point_backgammon_is_one_point_for_luck_and_settlement():
     assert game["raw_points"] == game["adjusted_points"] == 1
 
 
+@pytest.mark.parametrize("first_roll", [None, (6, 2), (4, 4)])
+@pytest.mark.parametrize("perspective,openers,rolls", [
+    ("on_roll", [1, 2, 1, 2, 1], 2),
+    ("off_roll", [2, 1, 2, 1, 2], 1),
+])
+def test_custom_start_places_the_supplied_player_in_the_correct_seat(first_roll, perspective, openers, rolls):
+    board = [0] * 26
+    board[18], board[24] = 2, -1
+    args = dict(games=5, seed=42, workers=2, match_length=1, start_board=board,
+                first_roll=first_roll)
+    if perspective == "off_roll":
+        args["start_board_perspective"] = perspective
+    report = h2h.run_head_to_head(**args)
+    assert report["rules"]["start_board"] == board
+    assert report["rules"]["start_board_perspective"] == perspective
+    assert [game["start_player"] for game in report["games"]] == openers
+    # The opponent in the supplied board has one checker on its ace and wins
+    # on its first turn, immediately or after the supplied player's first turn.
+    assert all(game["rolls"] == rolls for game in report["games"])
+    assert [game["raw_points"] for game in report["games"]] == [-1, 1, -1, 1, -1]
+    assert report["summary"]["raw"]["mean_ppg"] == 0
+    assert report["summary"]["win_rates"]["raw"] == {
+        "player_a": 0.5, "player_b": 0.5, "player_a_ci95": [0.5, 0.5],
+    }
+    assert report["summary"]["opening_counts"] == {"player_a": openers.count(1), "player_b": openers.count(2)}
+    for game in report["games"]:
+        rng = Random(game["seed"])
+        assert game["first_roll"] == (list(first_roll) if first_roll else
+                                       [rng.randint(1, 6), rng.randint(1, 6)])
+    if first_roll:
+        assert all(game["luck_points"] == 0 for game in report["games"])
+
+
+def test_forced_roll_only_skips_first_turn_luck():
+    board = [0] * 26
+    board[18], board[24] = 1, -1
+    config = h2h._game_config(match_length=1, start_board=board, first_roll=(6, 2))
+    scorer = h2h._LuckScorer(Reference(), config)
+    turn = {"player": 1, "board": [0], "checker_cube_value": 1, "checker_cube_owner": "centered"}
+    assert scorer.score({"turns": [dict(turn, dice=[6, 2]), dict(turn, dice=[6, 6])]}) == pytest.approx(0.5)
+    assert len(scorer.reference.calls) == 1
+
+
 @pytest.mark.parametrize("match_length,bot_b,error", [
-    (2, "sage", "match length"), (1, "xg", "XG.*unlimited"),
+    (2, "sage", "match length"),
 ])
 def test_unsupported_match_mode_is_rejected(match_length, bot_b, error):
     with pytest.raises(ValueError, match=error):
         h2h.run_head_to_head(match_length=match_length, bot_b=bot_b)
+
+
+def test_forced_roll_requires_a_custom_board():
+    with pytest.raises(ValueError, match="first_roll requires an explicit start_board"):
+        h2h.run_head_to_head(match_length=1, first_roll=(6, 2))
 
 
 def test_automatic_worker_count_respects_cpu_game_and_platform_limits(monkeypatch):
