@@ -344,6 +344,17 @@ class TestStage11Selection(unittest.TestCase):
             self.assertFalse(bgbot_cpp.snake_category(board))
             self.assertEqual(snaked.select_nn_idx(board), phased.select_nn_idx(board))
         self.assertNotEqual(phased.select_nn_idx(snake), 22)
+        # The straggler counts anywhere behind the prime: stepping into the
+        # holder's outer board keeps the snake, escaping past it ends it.
+        outer = list(snake)
+        outer[3], outer[9] = 0, -1
+        escaped = list(snake)
+        escaped[3], escaped[13], escaped[22] = 0, 2, -1
+        self.assertTrue(bgbot_cpp.snake_category(outer))
+        self.assertTrue(bgbot_cpp.snake_category(bgbot_cpp.flip_board(outer)))
+        self.assertEqual(snaked.select_nn_idx(outer), 22)
+        self.assertFalse(bgbot_cpp.snake_category(escaped))
+        self.assertNotEqual(snaked.select_nn_idx(escaped), 22)
 
         # The C++ rule agrees with the Python reference and the benchmark
         # family filter on every snake-folder decision, from both sides, and
@@ -355,6 +366,9 @@ class TestStage11Selection(unittest.TestCase):
         sys.path.insert(0, os.path.join(repo_dir, "scripts"))
         import snake_rule as sr
         from backgame_benchmark import _snake as family_snake
+        for b, want in ((outer, True), (escaped, False)):
+            self.assertEqual(sr.snake(b), want)
+            self.assertEqual(family_snake(tuple(b)), want)
         import json
         n_snake = n_total = 0
         with open(ref, encoding="utf-8") as f:

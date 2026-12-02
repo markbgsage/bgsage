@@ -104,9 +104,12 @@ def main() -> None:
     ap.add_argument("--model", default="stage11")
     ap.add_argument("--engine-cap", type=int, default=4000,
                     help="At most this many parents also contribute the engine-routed best reply when it differs")
+    ap.add_argument("--data", default=HARVEST.name, help="Harvest file under data/ to take exit boards from")
+    ap.add_argument("--out", default=OUT.name, help="Output file name under data/")
     args = ap.parse_args()
+    out_path = DATA / args.out
 
-    harvest = load_boards(HARVEST)
+    harvest = load_boards(DATA / args.data)
     seen = {tuple(b) for b in harvest}
     exclude = benchmark_boards()
     parents = [b for b in harvest if not sr.snake(b) and not bgbot_cpp.is_race(b)
@@ -155,12 +158,13 @@ def main() -> None:
         if (i + 1) % 5000 == 0:
             print(f"  {i + 1}/{len(parents)} parents -> {len(rows)} rows", flush=True)
 
-    with OUT.open("w", encoding="utf-8") as f, OUT.with_suffix(".meta.jsonl").open("w", encoding="utf-8") as m:
+    with out_path.open("w", encoding="utf-8") as f, \
+            out_path.with_name(out_path.name + ".meta.jsonl").open("w", encoding="utf-8") as m:
         for board, meta in rows:
             f.write(" ".join(str(x) for x in board) + "\n")
             m.write(json.dumps(meta) + "\n")
     still_snake = sum(1 for _, meta in rows if meta["snake"])
-    print(f"wrote {len(rows)} boards to {OUT.name} ({n_engine} engine-routed extras; "
+    print(f"wrote {len(rows)} boards to {out_path.name} ({n_engine} engine-routed extras; "
           f"{still_snake} are still snakes after the reply); skipped {stats}")
 
 

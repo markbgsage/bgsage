@@ -2073,6 +2073,8 @@ those sections use — the 20-NN trio, `stage11p` (22), `stage11s` (23),
 `stage11m` (24) — are the history of how it was built and no longer
 resolve; the C++ strategy still accepts 22 or 23 paths for A/B work.
 **`stage11` is the production model** (`PRODUCTION_MODEL` in `weights.py`).
+`stage11r` is S11R2, the same layout with retrained specialists (see "S11R2"
+at the end of the Stage 11 sections); it is not the production model.
 
 #### The categorized backgame trio (the first step)
 
@@ -2312,8 +2314,9 @@ mirrored by `scripts/snake_rule.py`, and the same rule as the benchmark's
 hold all three to — fires when either side holds a run of >=
 `SNAKE_PRIME_MIN_POINTS` (4) consecutive points, each with >= 2 checkers,
 entirely on the opponent's half of the board, the opponent has >= 1
-straggler on the bar or in the holder's home board, and >= `SNAKE_MIN_HOME`
-(10) checkers already in its own home board. It is a priming / containment
+straggler behind the prime (on the bar, or on any point below the prime's
+lowest point), and >= `SNAKE_MIN_HOME` (10) checkers already in its own home
+board. It is a priming / containment
 structure, not a backgame; it reads as one to Stage 9's plan-pair gate only
 because the holder's points sit in the opponent's home board and the holder
 trails in the race, which is why the trio's double and middle nets serve it
@@ -2335,10 +2338,33 @@ prefers structure-keeping moves — and keeps, per decision, the trajectory
 position plus its top-5 candidates and up to 3 region-leaving candidates
 (routing is by the pre-move board, so the snake NN is the one asked to value
 the release moves): 18,557 decisions -> 98,515 distinct boards,
-`data/s11-bg-snake-data` holds 44,000 of them. Note the rule's own edge: a
-straggler that reaches the holder's OUTER board is still trapped behind the
-prime but no longer counts, so trajectories leave the region after ~3-4
-decisions; the benchmark is defined the same way, so the routing matches it.
+`data/s11-bg-snake-data` holds 44,000 of them.
+
+**The straggler counts anywhere behind the prime (2026-12-02).** Until then
+the rule counted it only on the bar or in the holder's home board, so a
+trapped checker that stepped into the holder's outer board -- the same game
+-- left the region and routed to the massive net, which disagrees with the
+snake net by ~0.3 equity there (92% of the crunched side's replies in the
+test position did this). Under root routing the search hid the jump, but
+every tree and rollout rooted at such a position, and every move chosen from
+one, used the massive net. Counting the straggler behind the prime, with the
+nets unchanged (S11R2 carrying an interim snake net trained on S11R2-played
+rollouts under the old rule): against GNUbg at 2-ply from the snake seed,
+1,000 one-point matches on the same seeds, 48.8% -> 52.6% (paired +3.8 +-
+0.6), all of it holding the prime (64.7% -> 72.8%; defending unchanged);
+pinned and per-node routing then agree. Retraining the snake net under the
+rule took it to 57.9% (see "S11R2").
+Reach outside the snake piles is tiny (2 of 1,986 massive-folder decisions,
+0 in money / pasko / containment / the ten backgame folders; 158 of 240,173
+massive-region training rows). Rollouts played under the old rule overrate
+the crunched side (test position, full 3-ply-played rollout: +0.23 old rule,
+-0.11 new), so the snake data and references were re-rolled under it.
+
+**Rollout in-trial filter.** N-ply move choices inside rollout trials screen
+at 1-ply with `{2 moves, 0.03}` (`build_rollout_strategies`). Widening it
+everywhere collapses snake rollouts (the per-node search below a broken snake
+exploits the disagreement of nets never trained there); widening it only for
+snake positions is harmless. Not changed.
 
 **Snake rollouts cost ~6x containment ones.** Measured on ten random
 harvested boards at the reference convention (1,296 paths, 3-ply in-trial
@@ -2678,6 +2704,52 @@ with the cube part alone in the second column:
 
 Cube PR is now monotone in ply on both folders, as it always was on the
 S11-play twins.
+
+### S11R2 (`stage11r`) — the second training iteration (not production)
+
+`stage11` is S11R1: its seven specialists learned from rollouts that Stage 9
+(and GNUbg) played. `stage11r` (S11R2) keeps the 24-NN layout and routing and
+replaces all seven (`models/sl_s11r_bg_*.weights.best`). Six were retrained
+on rollouts Stage 11 played (5,184 paths, 3-ply then 2-ply, never 1-ply: the
+`s11v2` piles, not tracked), each by its installed net's own recipe.
+
+The snake net was retrained once more, after the rule change above, on
+rollouts S11R2 played under the new rule: 79,010 boards (the earlier snake
+and exit-reply boards, 20,000 newly harvested by
+`harvest_snake_positions.py --model stage11r --out s11-bg-snakeb-data`, and
+their 11,118 exit replies, `harvest_snake_exit_replies.py --data
+s11-bg-snakeb-data --out s11-bg-snakeb-exit1-data`), rolled out with S11R2
+playing at 5,184 paths, 3-ply for three half-moves then 2-ply, move 1 at full
+ply, into `data/s11-bg-snake-broad-rollout` (42,000 snake rows) and
+`data/s11-bg-snake-exit1-broad-rollout` (37,010). Same two-round recipe as
+before (`run_s11_containment_sl.py`: S9 `prim_race` -> snake rows, then
+warm -> snake + exit rows); holdout ER 44.80.
+
+Its benchmark is the `snake broad` reference (`backgame_ref_positions/
+benchmark/snake broad rollout.jsonl`, category `snake broad`): the old
+folder's 1,073 decisions plus 500 from the region the new rule added (at
+most 3 per game), 1,573 in all, played by S11R2 with its previous snake net
+under the new rule, every scored pick rollout-graded (1,435 graded
+decisions). PR 1P / 2P / 3P / 1T / 2T:
+
+| S11R2 configuration | snake broad |
+|---|---|
+| previous snake net, old rule | 25.14 / 20.91 / 13.13 / 17.81 / 13.06 |
+| previous snake net, new rule | 19.55 / 18.56 / 14.48 / 12.33 / 6.45 |
+| retrained snake net, new rule (**installed**) | 14.16 / 13.90 / 11.64 / 8.65 / 6.59 |
+| ... paired vs the row above | -5.39 / -4.66 / -2.84 / -3.68 / +0.13 (SE 0.4-0.9) |
+
+Against GNUbg at 2-ply from the snake seed (1,000 luck-adjusted one-point
+matches, the player rolling 6-2, seats alternating, the same seeds as the
+runs in the rule paragraph above): **57.9%** [56.7, 59.1], against 48.8% for
+S11R2 with the interim snake net under the old rule and 52.6% under the new
+one; holding the prime 83.1% (64.7%, 72.8%), defending 32.7% throughout.
+
+The test position is not settled. The retrained net values the crunched side
+at -0.05 to -0.12 cubeless statically (its targets), while a full rollout in
+which it plays both sides (5,184 paths, 3-ply) gives -0.43: it holds the
+prime better than the net whose play produced its targets. Another re-roll
+and retrain round would move the targets further.
 
 ## Glossary
 

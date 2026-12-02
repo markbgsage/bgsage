@@ -338,17 +338,19 @@ def _snake_p1_prime(board) -> bool:
 
     A run of >= 4 consecutive points, each held with >= 2 checkers, entirely
     on the opponent's half of the board (indices 13-24); the opponent has a
-    straggler (on the bar or in player 1's home board) and >= 10 checkers
-    already in its own home board — the crunched side of the Snake and
-    Lamford ch. 41 shapes.
+    straggler behind it (on the bar, or anywhere below the run's lowest point,
+    not only in player 1's home board) and >= 10 checkers already in its own
+    home board — the crunched side of the Snake and Lamford ch. 41 shapes.
     """
     run = best = 0
+    best_lo = 25
     for i in range(13, 25):
         run = run + 1 if board[i] >= 2 else 0
-        best = max(best, run)
+        if run > best:
+            best, best_lo = run, i - run + 1
     if best < 4:
         return False
-    straggler = board[0] + sum(-board[i] for i in range(1, 7) if board[i] < 0)
+    straggler = board[0] + sum(-board[i] for i in range(1, best_lo) if board[i] < 0)
     if straggler < 1:
         return False
     home = sum(-board[i] for i in range(19, 25) if board[i] < 0)

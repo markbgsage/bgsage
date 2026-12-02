@@ -106,8 +106,18 @@ def main() -> None:
     parser.add_argument("--epoch-scale", type=int, default=1,
                         help="Multiply both phases' epoch counts (a schedule is passes over the "
                              "data, so a small set trains in minutes and can afford more)")
+    parser.add_argument("--holdout-every", type=int, default=1,
+                        help="Score checkpoints on every Nth held-out row only (family and general "
+                             "subsampled separately). The check runs every chunk in Python, so on a "
+                             "large holdout it, not the GPU, sets the training time")
+    parser.add_argument("--phases", default=None,
+                        help="Override the schedule as 'phase:epochs:alpha,...' -- e.g. '2:42500:1.0' "
+                             "to finish phase 2 from a checkpoint (pass it as --init-from)")
     args = parser.parse_args()
     phases = [(ph, n * args.epoch_scale, a) for ph, n, a in PHASES]
+    if args.phases:
+        phases = [(int(ph), int(n), float(a)) for ph, n, a in
+                  (item.split(":") for item in args.phases.split(","))]
 
     # Family rows (the containment seeds' fights) and general rows (the rule's
     # slice of the main corpus) are held out separately so each can be weighted.
@@ -129,6 +139,12 @@ def main() -> None:
         print(f"  {name}: {len(boards)} rows ({group})", flush=True)
     w = max(1, args.family_weight)
     fam, gen = groups["family"], groups["general"]
+    k = max(1, args.holdout_every)
+    if k > 1:
+        for g in (fam, gen):
+            g[2][:] = g[2][::k]
+            g[3][:] = g[3][::k]
+        print(f"  checkpoints scored on every {k}th held-out row", flush=True)
     tb = fam[0] * w + gen[0]
     tp = np.array(fam[1] * w + gen[1], dtype=np.float32)
     hb = fam[2] + gen[2]

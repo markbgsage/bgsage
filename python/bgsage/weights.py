@@ -48,6 +48,27 @@ MODELS: dict[str, dict[str, Any]] = {
                            "sl_s11_bg_snake.weights.best",
                            "sl_s11_bg_massive.weights.best"],
     },
+    "stage11r": {
+        # S11R2 (not the production model) — Stage 11 with its seven
+        # specialists retrained on Stage-11-played targets (5,184 paths, 3-ply
+        # then 2-ply, never 1-ply; the "s11v2" piles), each by its installed
+        # net's own recipe. The snake net was retrained again after the snake
+        # rule was widened (straggler anywhere behind the prime, 2026-12-02),
+        # on rollouts S11R2 played under that rule (data/s11-bg-snake-broad-
+        # rollout + s11-bg-snake-exit1-broad-rollout). Same layout and routing
+        # as stage11; only the seven specialist files differ.
+        "hidden": (100,) + (400,) * 23,
+        "pattern": "sl_s9_{plan}.weights.best",
+        "plans": "backgame_pair_phased",
+        "canonical_map": [0,1,2,3,4,5,6,7,8,9,10,12,12,13,14,12,12],
+        "extra_backgame": ["sl_s11r_bg_deep.weights.best",
+                           "sl_s11r_bg_middle.weights.best",
+                           "sl_s11r_bg_double.weights.best",
+                           "sl_s11r_bg_p3.weights.best",
+                           "sl_s11r_bg_containment.weights.best",
+                           "sl_s11r_bg_snake.weights.best",
+                           "sl_s11r_bg_massive.weights.best"],
+    },
     "stage10": {
         # Gated blended backgame hybrid (21 NNs): Stage 9's full 19-NN model
         # carried UNCHANGED (indices 0-18, including sl_s9_player_bg/opponent_bg

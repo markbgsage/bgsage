@@ -137,16 +137,25 @@ def _exit_holdout(board) -> bool:
     return hashlib.md5(key).digest()[0] % 10 == 0
 
 
-def build_sets(target: str):
+def build_sets(target: str, data_tag: str = "", exit_data: list | None = None):
     train_b, train_p, hold_b, hold_p = [], [], [], []
+    t = f"-{data_tag}" if data_tag else ""
+    # Extra rows the target net is asked to value although they are outside its
+    # phase (e.g. one-step exits): no phase filter, the trio's 90/10 exit split.
+    for path in exit_data or []:
+        for b, p in _rows(Path(path)):
+            if _exit_holdout(b):
+                hold_b.append(b); hold_p.append(p)
+            else:
+                train_b.append(b); train_p.append(p)
     for cat in ("deep", "middle", "double"):
-        for b, p in _rows(_DATA / f"s11-bg-{cat}-train-rollout"):
+        for b, p in _rows(_DATA / f"s11-bg-{cat}-train{t}-rollout"):
             if phase(b) == target:
                 train_b.append(b); train_p.append(p)
-        for b, p in _rows(_DATA / f"s11-bg-{cat}-benchmark-rollout"):
+        for b, p in _rows(_DATA / f"s11-bg-{cat}-benchmark{t}-rollout"):
             if phase(b) == target:
                 hold_b.append(b); hold_p.append(p)
-        for b, p in _rows(_DATA / f"s11-bg-{cat}-exit-rollout"):
+        for b, p in _rows(_DATA / f"s11-bg-{cat}-exit{t}-rollout"):
             if phase(b) != target:
                 continue
             if _exit_holdout(b):
@@ -172,15 +181,17 @@ def er(boards, eq: np.ndarray, weights_path: str) -> float:
 # ---------------------------------------------------------------------------
 # Training
 # ---------------------------------------------------------------------------
-def train_specialist(target: str) -> Path:
+def train_specialist(target: str, base: Path = BASE, data_tag: str = "",
+                     out_prefix: str = "phase_", exit_data: list | None = None) -> Path:
     print(f"=== specialist {target} ===", flush=True)
-    tb, tp, hb, hp = build_sets(target)
+    tb, tp, hb, hp = build_sets(target, data_tag, exit_data)
     heq = _eq(hp)
     print(f"  {len(tb)} train rows, {len(hb)} holdout rows", flush=True)
-    wpath = str(_DIAG / f"phase_{target}.weights")
+    wpath = str(_DIAG / f"{out_prefix}{target}.weights")
     best = wpath + ".best"
-    shutil.copy2(BASE, wpath)
-    shutil.copy2(BASE, best)
+    print(f"  init from {base}", flush=True)
+    shutil.copy2(base, wpath)
+    shutil.copy2(base, best)
     inputs = bgbot_cpp.encode_boards_batch(np.array(tb, dtype=np.int32), 244)
     best_er = er(hb, heq, best)
     print(f"  base ER on {target} holdout: {best_er:.2f}", flush=True)
@@ -267,14 +278,28 @@ def score(specialists: dict[str, Path]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--score-only", action="store_true")
+    parser.add_argument("--targets", nargs="+", default=["P2", "P3"])
+    parser.add_argument("--base", type=Path, default=BASE,
+                        help="Warm start (default: the S9-initialised deep net)")
+    parser.add_argument("--data-tag", default="",
+                        help="Read data/s11-bg-<cat>-{train,benchmark,exit}-<tag>-rollout")
+    parser.add_argument("--out-prefix", default="phase_",
+                        help="Writes models/s11_diag/<prefix><target>.weights(.best)")
+    parser.add_argument("--exit-data", action="append", default=[],
+                        help="Rollout file(s) of out-of-phase rows to add, unfiltered "
+                             "(90%% train / 10%% holdout by board hash); repeatable")
+    parser.add_argument("--no-score", action="store_true",
+                        help="Train only; skip the trio-slice scoring")
     args = parser.parse_args()
     specialists = {}
-    for target in ("P2", "P3"):
-        best = _DIAG / f"phase_{target}.weights.best"
+    for target in args.targets:
+        best = _DIAG / f"{args.out_prefix}{target}.weights.best"
         if not args.score_only:
-            best = train_specialist(target)
+            best = train_specialist(target, args.base, args.data_tag, args.out_prefix,
+                                    args.exit_data)
         specialists[target] = best
-    score(specialists)
+    if not args.no_score:
+        score(specialists)
 
 
 if __name__ == "__main__":

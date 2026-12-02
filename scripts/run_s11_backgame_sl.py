@@ -107,8 +107,9 @@ def _is_exit_holdout(board: list[int]) -> bool:
 
 def train_category(category: str, args: argparse.Namespace) -> None:
     print(f"=== S11 backgame SL: {category} ===", flush=True)
-    train_path = _DATA / f"s11-bg-{category}-train-rollout"
-    bench_path = _DATA / f"s11-bg-{category}-benchmark-rollout"
+    dtag = f"-{args.data_tag}" if args.data_tag else ""
+    train_path = _DATA / f"s11-bg-{category}-train{dtag}-rollout"
+    bench_path = _DATA / f"s11-bg-{category}-benchmark{dtag}-rollout"
     for p in (train_path, bench_path):
         if not p.exists():
             raise SystemExit(f"{p} missing - run segregate_s11_backgame_data.py first")
@@ -145,7 +146,8 @@ def train_category(category: str, args: argparse.Namespace) -> None:
         n_r, n_e = len(bench_boards), len(exit_bench_boards)
         return (region * n_r + exit_er * n_e) / (n_r + n_e), region, exit_er
 
-    wpath = str(_MODELS / f"sl_s11_bg_{category}.weights")
+    wpath = str(_MODELS / (args.out.format(cat=category) + ".weights" if args.out
+                           else f"sl_s11_bg_{category}.weights"))
     best_path = wpath + ".best"
 
     init = args.init_from or str(_MODELS / f"td_s11_bg_{category}.weights.best")
@@ -225,6 +227,13 @@ def main() -> None:
                              "data/s11-bg-deep-exit-rollout): 90%% joins the "
                              "training set, a deterministic 10%% is held out "
                              "as a separate exit ER benchmark")
+    parser.add_argument("--data-tag", default="",
+                        help="Read data/s11-bg-<cat>-{train,benchmark}-<tag>-rollout "
+                             "instead of the untagged piles (e.g. a re-rolled set)")
+    parser.add_argument("--out", default=None,
+                        help="Output weights under models/, without extension; "
+                             "'{cat}' is replaced by the category (default "
+                             "sl_s11_bg_{cat}, i.e. the files the stage11 registry loads)")
     parser.add_argument("--smoke", action="store_true",
                         help="Two chunks only - validates the pipeline")
     args = parser.parse_args()

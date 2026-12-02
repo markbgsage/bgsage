@@ -2562,16 +2562,20 @@ bool p2_is_escaper(const Board& b) {
 }
 
 // Player 1 (positive) holds a snake: a far-side prime with a P2 straggler
-// behind it while P2's other checkers are crunched home.
+// behind it while P2's other checkers are crunched home. A straggler counts
+// anywhere behind the prime (on the bar, or on a point below the prime's
+// lowest point), not only in P1's home board: a trapped checker that steps
+// into P1's outer board is still the same game, and routing it to another net
+// cost Sage 8 win-rate points holding the prime against GNUbg (2026-12-01).
 bool p1_holds_snake(const Board& b) {
-    int run = 0, best = 0;
+    int run = 0, best = 0, best_lo = 25;
     for (int i = 13; i <= 24; ++i) {
         run = (b[i] >= 2) ? run + 1 : 0;
-        if (run > best) best = run;
+        if (run > best) { best = run; best_lo = i - run + 1; }
     }
     if (best < SNAKE_PRIME_MIN_POINTS) return false;
-    int straggler = b[0];                  // P2 bar, or P2 checkers in P1's home
-    for (int i = 1; i <= 6; ++i) if (b[i] < 0) straggler -= b[i];
+    int straggler = b[0];                  // P2 bar, or P2 checkers behind the prime
+    for (int i = 1; i < best_lo; ++i) if (b[i] < 0) straggler -= b[i];
     if (straggler < 1) return false;
     int home = 0;
     for (int i = 19; i <= 24; ++i) if (b[i] < 0) home -= b[i];

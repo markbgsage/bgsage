@@ -503,7 +503,8 @@ constexpr int NUM_BACKGAME_PAIR_NNS_PHASED_MASSIVE = 24;
 // A snake: the holder has a run of >= SNAKE_PRIME_MIN_POINTS consecutive
 // points, each held with >= 2 checkers, entirely on the opponent's half of
 // the board (indices 13-24 in the holder's frame); the opponent has >= 1
-// straggler (on the bar or in the holder's home board) and >= SNAKE_MIN_HOME
+// straggler behind the prime (on the bar, or on a point below the prime's
+// lowest point -- not only in the holder's home board) and >= SNAKE_MIN_HOME
 // checkers already in its own home board. Either side may be the holder.
 // Reference implementation: scripts/snake_rule.py (the benchmark family
 // filter in scripts/backgame_benchmark.py is the same rule).

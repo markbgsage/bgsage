@@ -41,12 +41,20 @@ SOURCES = ["s11-bg-deep-train-rollout", "s11-bg-middle-train-rollout", "s11-bg-d
 
 
 def main() -> None:
+    import argparse
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--data-tag", default="",
+                    help="Read and write the <tag> piles: s11-bg-<cat>-train-<tag>-rollout "
+                         "in, s11-bg-massive[-nbhd]-<tag>-rollout out")
+    args = ap.parse_args()
+    t = f"-{args.data_tag}" if args.data_tag else ""
+    sources = [n.replace("-rollout", f"{t}-rollout") for n in SOURCES]
     t0 = time.time()
     seen: set[tuple[int, ...]] = set()
     n_fam = n_nb = n_dup = 0
-    with (_DATA / "s11-bg-massive-rollout").open("w", encoding="utf-8") as fam, \
-            (_DATA / "s11-bg-massive-nbhd-rollout").open("w", encoding="utf-8") as nb:
-        for name in SOURCES:
+    with (_DATA / f"s11-bg-massive{t}-rollout").open("w", encoding="utf-8") as fam, \
+            (_DATA / f"s11-bg-massive-nbhd{t}-rollout").open("w", encoding="utf-8") as nb:
+        for name in sources:
             path = _DATA / name
             if not path.exists():
                 print(f"  (missing: {name})", flush=True)

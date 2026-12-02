@@ -149,18 +149,18 @@ def synthetic_snake(rng: random.Random, snake) -> list[int] | None:
 
 def play_worker(args):
     """Seeds [start, start+count): synthesise, play, harvest. Returns (boards, n_decisions)."""
-    start, count, top, exits = args
+    start, count, top, exits, master_seed, model = args
     from bgsage import BgBotAnalyzer, check_game_over, flip_board, is_race, possible_moves
     from bgsage.weights import WeightConfig
     import snake_rule as sr
 
-    analyzer = BgBotAnalyzer(weights=WeightConfig.from_model(MODEL),
+    analyzer = BgBotAnalyzer(weights=WeightConfig.from_model(model),
                              eval_level=LEVEL, cubeful=True, parallel_threads=4)
     found: list[tuple[int, ...]] = []
     n_dec = 0
 
     for g in range(start, start + count):
-        rng = random.Random(f"{MASTER_SEED}:snake:seed{g}")
+        rng = random.Random(f"{master_seed}:snake:seed{g}")
         board = None
         for _ in range(50):
             board = synthetic_snake(rng, sr.snake)
@@ -216,13 +216,18 @@ def main() -> None:
     parser.add_argument("--exits", type=int, default=3,
                         help="Best-ranked region-leaving candidates kept beyond the top ones")
     parser.add_argument("--limit", type=int, default=44_000)
+    parser.add_argument("--master-seed", type=int, default=MASTER_SEED,
+                        help="Seeds every synthetic snake and game (a new value gives new games)")
+    parser.add_argument("--model", default=MODEL, help="Model both sides play with")
+    parser.add_argument("--out", default="s11-bg-snake-data", help="Output file name under data/")
     args = parser.parse_args()
 
     ex = excluded_boards()
     print(f"exclusion set: {len(ex)} boards", flush=True)
 
     per = args.seeds // args.workers
-    jobs = [(i * per, per, args.top, args.exits) for i in range(args.workers)]
+    jobs = [(i * per, per, args.top, args.exits, args.master_seed, args.model)
+            for i in range(args.workers)]
     fresh: list[tuple[int, ...]] = []
     n_dec = 0
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
@@ -243,10 +248,10 @@ def main() -> None:
     print(f"self-play from {args.seeds} synthetic seeds: {n_dec} snake decisions, {n_raw} boards "
           f"-> {len(fresh)} distinct boards outside the benchmark", flush=True)
 
-    rng = random.Random(MASTER_SEED)
+    rng = random.Random(args.master_seed)
     rng.shuffle(fresh)
     out = fresh[:args.limit]
-    path = _DATA / "s11-bg-snake-data"
+    path = _DATA / args.out
     with path.open("w", encoding="utf-8") as f:
         for b in out:
             f.write(" ".join(str(x) for x in b) + "\n")
