@@ -400,7 +400,12 @@ dialogs. The adapter temporarily selects the profile and enables the opening
 book. It verifies live checker and cube depth, then restores the prior profile
 selections and opening-book setting when the dedicated process closes. Opening
 book decisions and XG's own early exits can report a different per-decision
-depth. The report records the exact profile definition and executable hash.
+depth. The book answers some early checker plays from stored analysis deeper
+than the profile: at 1-ply, about two games in a thousand include a second-roll
+play answered at 3-ply. The runner plays those as XG chose them and counts them
+by analyzed level in the report's `xg.deeper_checker_answers`. Any other depth
+mismatch, including a deeper cube answer, stops the run. The report records the
+exact profile definition and executable hash.
 
 The runner uses a local `.xg` game as a record template. Pass a completed
 game containing checker and cube records with `--xg-template`. In a source

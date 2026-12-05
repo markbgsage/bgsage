@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Mark Higgins
 """Optional XG game policy for the standard recorded simulator."""
 
+from collections import Counter
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
 import csv
@@ -65,6 +66,10 @@ def _select_profile(slots, level, name):
 
 
 def _check_level(answer, item, stages):
+    """Raise unless ``answer`` was analyzed at the profile's level or an admitted
+    exception to it. Returns True for a checker play answered at a deeper N-ply
+    level than requested: with the opening book on, XG answers some early plays
+    from stored deeper analysis (at 1-ply, second-roll replies come back at 3-ply)."""
     configured = stages[item["kind"]]
     wanted = max(configured)
     actual = answer["level"]
@@ -72,10 +77,12 @@ def _check_level(answer, item, stages):
     if actual != wanted and requested not in (*configured, actual):
         raise ValueError("XG returned inconsistent requested and analyzed levels")
     if item["kind"] == "move" and actual in (998, 999):
-        return
+        return False
     depth = 2 if actual == 12 else actual
     if depth == wanted or 0 <= depth <= min(wanted, 3):
-        return
+        return False
+    if item["kind"] == "move" and wanted < depth <= 3:
+        return True
     raise ValueError(f"XG returned level {actual} for a request at level {wanted}")
 
 
@@ -142,6 +149,7 @@ class _XgBatch:
         self.sentinels = []
         self.rounds = 0
         self.seconds = 0.0
+        self.deeper = Counter()    # analyzed level -> checker plays answered deeper than requested
 
     def _verify_profile(self):
         import winreg
@@ -164,7 +172,8 @@ class _XgBatch:
         answers = _xg_shard.harvest(self.path, items, self.max_cube, self.match_length)
         self._verify_profile()
         for answer, item in zip(answers, items, strict=True):
-            _check_level(answer, item, self.profile["stages"])
+            if _check_level(answer, item, self.profile["stages"]):
+                self.deeper[answer["level"]] += 1
         for answer, (_, expected) in zip(answers[len(requests):], self.sentinels, strict=True):
             if answer["level"] != expected:
                 raise RuntimeError("An XG batch calibration position changed level")
@@ -173,6 +182,7 @@ class _XgBatch:
     def calibrate(self):
         items = _calibration_items(self.max_cube, self.match_length)
         answers = self.analyze(items)
+        self.deeper.clear()        # count game decisions only
         for kind, levels in self.profile["stages"].items():
             if self.match_length and kind == "cube":
                 continue      # a match shard carries no cube decisions
@@ -322,5 +332,6 @@ def play_xg_games(jobs, workers, runner_factory, parallel_games, *,
         finally:
             xg.queue.put(None)
             service.join()
-        info.update(batch_count=batch.rounds, batch_seconds=batch.seconds)
+        info.update(batch_count=batch.rounds, batch_seconds=batch.seconds,
+                    deeper_checker_answers={str(level): count for level, count in sorted(batch.deeper.items())})
         return records, info
