@@ -2761,6 +2761,18 @@ which it plays both sides (5,184 paths, 3-ply) gives -0.43: it holds the
 prime better than the net whose play produced its targets. Another re-roll
 and retrain round would move the targets further.
 
+### In progress: retraining net 05 (att_race) on Sage-played rollouts
+
+Head to head against XG 1-ply, net 05 (`sl_s9_att_race`, unchanged since Stage 8) is
+S11R2's worst net by 2-4x, with and without the cube. The retraining data is committed:
+100k in-filter positions from cubeless S11R2 1P self-play (`data/s11-att-race-rollout`),
+40k continuation positions (`-cont-rollout`), a disjoint 20k benchmark
+(`-benchmark-rollout`, never train on it) and the GNUbg corpus's net-05 slice as an
+optional guard (`-general-rollout`), all but the guard rolled out with S11R2 playing.
+**`ATT_RACE_RETRAIN.md` is the hand-off**: how the data was made, S11R2's baseline on
+the benchmark (`scripts/score_att_race_benchmark.py`), the two training rounds on a CUDA
+machine, and how to evaluate and install a winner.
+
 ## Glossary
 
 - **ER**: Error Rate — mean equity loss per decision vs GNUbg best, millipips (x1000)
