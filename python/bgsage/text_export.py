@@ -224,8 +224,10 @@ def _pair_by_board_diff(
                     moves.append((f, t, is_hit))
                     used_from[fi] = used_to[ti] = used_die[di] = True
                     break
-                if used_die[di]:
-                    break
+            # Each die pairs one journey. (This break once sat inside the loop
+            # above, so a die could pair a second journey of its length.)
+            if used_die[di]:
+                break
 
     for fi, f in enumerate(from_pts):
         if used_from[fi]:

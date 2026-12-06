@@ -103,6 +103,18 @@ def test_fallback_for_boards_the_roll_cannot_connect():
     assert _resolve_legal_steps(STARTING, after, 0, 0) is None
 
 
+def test_fallback_pairs_each_die_with_one_journey():
+    # Four journeys on a 2-5 cannot be played. The diff pairing gives the 2 one
+    # journey (6/4) and the 5 one (6/1), then pairs the rest in order. It once
+    # let the 2 pair a second journey of its length too (3/1), writing
+    # "6/4 6/off 3/1 2/off", which other implementations of the same pairing
+    # do not (2026-12-06).
+    before = board({1: 2, 2: 4, 3: 2, 4: 1, 5: 1, 6: 2, 19: -1, 20: -2, 21: -2, 23: -3})
+    after = board({1: 3, 2: 3, 3: 1, 4: 2, 5: 1, 19: -1, 20: -2, 21: -2, 23: -3})
+    assert _resolve_legal_steps(before, after, 2, 5) is None
+    assert compute_move_notation(before, after, 2, 5) == "6/4 6/1 3/off 2/off"
+
+
 # ---------------------------------------------------------------------------
 # Against the engine
 # ---------------------------------------------------------------------------
