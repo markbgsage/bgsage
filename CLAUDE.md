@@ -2772,9 +2772,10 @@ optional guard (`-general-rollout`), all but the guard rolled out with S11R2 pla
 **`ATT_RACE_RETRAIN.md` is the hand-off**: how the data was made, S11R2's baseline on
 the benchmark (`scripts/score_att_race_benchmark.py`), the two training rounds on a CUDA
 machine, and how to evaluate and install a winner. Both rounds are done: round 2's net
-is registered as the experimental **`stage11r3`** (S11R3, S11R2 with only net 05
-replaced; benchmark 1-ply ER 29.89 -> 21.80) and is not the production model until the
-head to head against XG 1-ply confirms it.
+is in the experimental **`stage11r3`** (S11R3: S11R2 with net 05 replaced; benchmark
+1-ply ER 29.89 -> 21.80), which is not the production model until the head to head
+against XG 1-ply confirms it. S11R3 collects every retrained net: the next ones go into
+its `overrides` too, not into new models.
 
 ### In progress: retraining net 00 (purerace) on Sage-played rollouts
 
@@ -2786,7 +2787,8 @@ committed: 250k pure-race candidates from cubeless S11R2 1P self-play
 (`-general-rollout`), the first two rolled out with S11R2 playing.
 **`PURERACE_RETRAIN.md` is the hand-off** (baseline from
 `scripts/score_purerace_benchmark.py`, training commands; the trainer needs
-`--n-hidden 100 --n-inputs 196` for this net).
+`--n-hidden 100 --n-inputs 196` for this net). A winner goes into `stage11r3`'s
+`overrides` beside net 05's.
 
 ## Glossary
 

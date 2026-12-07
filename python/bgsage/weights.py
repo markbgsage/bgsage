@@ -71,13 +71,15 @@ MODELS: dict[str, dict[str, Any]] = {
                            "sl_s11r_bg_massive.weights.best"],
     },
     "stage11r3": {
-        # S11R3 (EXPERIMENTAL, not production) — S11R2 with only net 05
-        # (att_race) replaced. The new net is the Stage 8 one retrained on
-        # rollouts S11R2 played (ATT_RACE_RETRAIN.md): round 1 on the 100k
-        # in-filter positions, round 2 adding the 40k continuation positions.
-        # att_race benchmark, 1-ply ER: 29.89 -> 21.80 (pre-move routing),
-        # 24.38 -> 21.46 (own routing). Promote only after the head to head
-        # against XG 1-ply confirms the gain.
+        # S11R3 (EXPERIMENTAL, not production) — S11R2 with its nets that
+        # were retrained on rollouts S11R2 played swapped in. Every such
+        # retraining goes into this entry's overrides, not into a new model.
+        # So far: net 05 (att_race), the Stage 8 net retrained per
+        # ATT_RACE_RETRAIN.md, round 1 on the 100k in-filter positions,
+        # round 2 adding the 40k continuation positions; att_race benchmark,
+        # 1-ply ER 29.89 -> 21.80 (pre-move routing), 24.38 -> 21.46 (own
+        # routing). Next: net 00 (purerace, PURERACE_RETRAIN.md). Promote
+        # only after the head to head against XG 1-ply confirms the gain.
         "hidden": (100,) + (400,) * 23,
         "pattern": "sl_s9_{plan}.weights.best",
         "plans": "backgame_pair_phased",

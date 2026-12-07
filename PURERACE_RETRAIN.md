@@ -2,8 +2,8 @@
 
 Hand-off notes for training a replacement pure-race net on a GPU machine. Everything
 needed is in this repo: the data and its rollouts, the current weights, and the scripts.
-It follows `ATT_RACE_RETRAIN.md` (net 05, which became S11R3) step for step; read that
-first if anything here is unclear.
+It follows `ATT_RACE_RETRAIN.md` (net 05, the first net in S11R3) step for step; read
+that first if anything here is unclear. The winner joins net 05 in S11R3.
 
 ## Why net 00
 
@@ -183,16 +183,24 @@ is), and the guarded run's `gen=` ER for the races the benchmark does not cover.
 
 ### Installing a winner
 
-1. Copy the chosen `.best` to `models/sl_s11r4_purerace.weights.best`.
-2. Register it on top of S11R3, so the head to head can pair its games with S11R3's
-   existing 20k cohorts (seed 2026120501) and measure net 00 alone:
+S11R3 (`stage11r3`) is the experimental model that collects every retrained net, so the
+new net goes into it, not into a new model:
+
+1. Copy the chosen `.best` to `models/sl_s11r3_purerace.weights.best`.
+2. Add it to `stage11r3`'s overrides in `python/bgsage/weights.py`, beside net 05's:
 
    ```python
-   MODELS["stage11r4"] = {**MODELS["stage11r3"],
-                          "overrides": {**MODELS["stage11r3"]["overrides"],
-                                        "purerace": "sl_s11r4_purerace.weights.best"}}
+   "overrides": {"att_race": "sl_s11r3_att_race.weights.best",
+                 "purerace": "sl_s11r3_purerace.weights.best"},
    ```
 
-   For a 200-unit net also set `"hidden": (200,) + (400,) * 23`.
-3. Do NOT change `PRODUCTION_MODEL`. Push, and the head to head against XG 1-ply runs on
-   the PC that has XG.
+   and add net 00 to the entry's comment (its benchmark ER and decision loss). For a
+   200-unit net also change the entry's `"hidden"` to `(200,) + (400,) * 23`.
+3. Do NOT change `PRODUCTION_MODEL`. Commit the weights, the registry change and the
+   benchmark JSONs, and push.
+
+The head to head against XG 1-ply then runs on the PC that has XG, on seed 2026120501
+under new cohort names. Paired with the 2026-12-06 S11R3 cohorts, which played S11R3
+with net 05 alone, the difference is net 00 alone; paired with S11R2's, it is both nets.
+The harness reads a model's nets from the registry whenever it judges a cohort, so the
+judging of those earlier cohorts must be finished before this change is pulled there.

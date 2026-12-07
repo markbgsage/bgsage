@@ -243,6 +243,10 @@ with the existing S11R2 runs). Push the winning weights so that PC can run it.
 
 ## Result: S11R3 (`stage11r3`, 2026-12-06, experimental)
 
+S11R3 is the experimental model that collects every retrained net. It started as the net
+below alone; later retrainings (net 00, `PURERACE_RETRAIN.md`) go into its `overrides`
+too, so "S11R3" in the head-to-head results that follow means S11R2 with net 05 replaced.
+
 Both rounds ran as written above, unguarded (no `--extra-data`), on an RTX 4070 SUPER:
 round 1 in 10 minutes (holdout ER 29.35 -> 20.69), round 2 in 14 (holdout, which now
 includes continuation rows, 26.43 -> 22.75). Round 2's net is installed as
