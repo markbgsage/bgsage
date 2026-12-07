@@ -78,13 +78,17 @@ MODELS: dict[str, dict[str, Any]] = {
         # ATT_RACE_RETRAIN.md, round 1 on the 100k in-filter positions,
         # round 2 adding the 40k continuation positions; att_race benchmark,
         # 1-ply ER 29.89 -> 21.80 (pre-move routing), 24.38 -> 21.46 (own
-        # routing). Next: net 00 (purerace, PURERACE_RETRAIN.md). Promote
-        # only after the head to head against XG 1-ply confirms the gain.
+        # routing). Net 00 (purerace), the Stage 6 net (100 hidden) retrained
+        # per PURERACE_RETRAIN.md on the 250k Sage-played race candidates
+        # only (no GNUbg rows); purerace benchmark, 1-ply ER 12.67 -> 9.29,
+        # decision loss 0.89 -> 0.82 x1000. Promote only after the head to
+        # head against XG 1-ply confirms the gain.
         "hidden": (100,) + (400,) * 23,
         "pattern": "sl_s9_{plan}.weights.best",
         "plans": "backgame_pair_phased",
         "canonical_map": [0,1,2,3,4,5,6,7,8,9,10,12,12,13,14,12,12],
-        "overrides": {"att_race": "sl_s11r3_att_race.weights.best"},
+        "overrides": {"att_race": "sl_s11r3_att_race.weights.best",
+                      "purerace": "sl_s11r3_purerace.weights.best"},
         "extra_backgame": ["sl_s11r_bg_deep.weights.best",
                            "sl_s11r_bg_middle.weights.best",
                            "sl_s11r_bg_double.weights.best",

@@ -2787,8 +2787,10 @@ committed: 250k pure-race candidates from cubeless S11R2 1P self-play
 (`-general-rollout`), the first two rolled out with S11R2 playing.
 **`PURERACE_RETRAIN.md` is the hand-off** (baseline from
 `scripts/score_purerace_benchmark.py`, training commands; the trainer needs
-`--n-hidden 100 --n-inputs 196` for this net). A winner goes into `stage11r3`'s
-`overrides` beside net 05's.
+`--n-hidden 100 --n-inputs 196` for this net). Done: the 100-hidden net retrained on
+the new rows alone (no GNUbg rows) is in `stage11r3`'s `overrides` beside net 05's
+(benchmark 1-ply ER 12.67 -> 9.29, decision loss 0.89 -> 0.82); results and the
+200-hidden alternative are in the hand-off's last section.
 
 ## Glossary
 

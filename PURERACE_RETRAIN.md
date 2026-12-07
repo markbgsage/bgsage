@@ -204,3 +204,43 @@ under new cohort names. Paired with the 2026-12-06 S11R3 cohorts, which played S
 with net 05 alone, the difference is net 00 alone; paired with S11R2's, it is both nets.
 The harness reads a model's nets from the registry whenever it judges a cohort, so the
 judging of those earlier cohorts must be finished before this change is pulled there.
+
+## Result: net 00 in S11R3 (2026-12-07, experimental)
+
+Two candidates were trained on an RTX 4070 SUPER (both at once, ~45 and ~40 minutes),
+both on the new rows alone. The guarded run and every other use of the GNUbg race rows
+were dropped on purpose: net 00's replacement learns from Sage-played rollouts only.
+
+* **r1**: the shipped net 00 (100 hidden), holdout ER 11.87 -> 8.55.
+* **h200**: Stage 5's pure-race net (200 hidden), holdout ER 10.56 -> 8.23.
+
+The benchmark, all 20,000 positions, each candidate in net 00's slot of S11R3:
+
+| Measure | S11R2 / S11R3 before | r1 (100h) | h200 (200h) |
+|---|---:|---:|---:|
+| **ER, 1-ply** | **12.67** | **9.29** | **8.81** |
+| mean abs prob error W / Gw / Gl / Bl | 0.0019 / 0.0022 / 0.0058 / 0.0012 | 0.0017 / 0.0017 / 0.0040 / 0.0005 | 0.0015 / 0.0016 / 0.0038 / 0.0004 |
+| gammons in play / no gammons | 14.66 / 10.76 | 11.46 / 7.20 | 10.95 / 6.75 |
+| decision loss, x1000 per decision | 0.89 | 0.82 | 0.78 |
+| 1-ply pick not the rollout-best | 20.2% | 20.3% | 18.9% |
+
+By the side to move's pip count before the move (ER, then decision loss x1000):
+
+| Pips | before | r1 | h200 |
+|---|---|---|---|
+| 1-30 | 14.87 / 0.53 | 11.36 / 0.83 | 11.17 / 0.49 |
+| 31-60 | 15.49 / 0.68 | 10.21 / 0.54 | 9.78 / 0.54 |
+| 61-90 | 10.44 / 0.89 | 8.39 / 0.78 | 7.67 / 0.76 |
+| 91+ | 12.31 / 1.16 | 8.68 / 1.04 | 8.31 / 1.07 |
+
+Both cut the ER by about a third in every pip bucket, most of it in the gammon-loss
+estimate. Decision loss falls less, and the long-race pick rate does not move. r1 is
+worse than the shipped net at picking moves in 1-30 pip races (0.83 vs 0.53); h200 is
+not. **r1 is installed** as `models/sl_s11r3_purerace.weights.best` in `stage11r3`'s
+overrides (Mark's call: h200 doubles the cost of every race evaluation, and short races
+are mostly valued by the bearoff database in practice; note the benchmark's 1-30 bucket
+already excludes positions the database covers). `PRODUCTION_MODEL` stays `stage11r`;
+`stage11r3` now differs from it in nets 00 and 05 only. h200 stays on disk, untracked, at
+`models/s11_diag/sl_purerace_h200.weights.best`.
+
+Next: the head to head against XG 1-ply on seed 2026120501, under new cohort names.
