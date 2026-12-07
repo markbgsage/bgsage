@@ -2776,6 +2776,18 @@ is registered as the experimental **`stage11r3`** (S11R3, S11R2 with only net 05
 replaced; benchmark 1-ply ER 29.89 -> 21.80) and is not the production model until the
 head to head against XG 1-ply confirms it.
 
+### In progress: retraining net 00 (purerace) on Sage-played rollouts
+
+Net 00 (`sl_s9_purerace`, the Stage 6 net: 100 hidden, 196 Tesauro inputs, GNUbg race
+targets) is the next net by head-to-head loss against XG 1-ply. The retraining data is
+committed: 250k pure-race candidates from cubeless S11R2 1P self-play
+(`data/s11-purerace-rollout`, weighted to long races), a disjoint 20k benchmark
+(`-benchmark-rollout`) and a 20% sample of the GNUbg race corpus as a guard
+(`-general-rollout`), the first two rolled out with S11R2 playing.
+**`PURERACE_RETRAIN.md` is the hand-off** (baseline from
+`scripts/score_purerace_benchmark.py`, training commands; the trainer needs
+`--n-hidden 100 --n-inputs 196` for this net).
+
 ## Glossary
 
 - **ER**: Error Rate — mean equity loss per decision vs GNUbg best, millipips (x1000)

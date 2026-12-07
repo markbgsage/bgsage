@@ -86,6 +86,7 @@ def er(boards, eq, weights_path: str, row_weights=None) -> float:
 
 
 def main() -> None:
+    global N_HIDDEN, N_INPUTS
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--init-from", required=True)
     parser.add_argument("--tag", required=True)
@@ -113,7 +114,14 @@ def main() -> None:
     parser.add_argument("--phases", default=None,
                         help="Override the schedule as 'phase:epochs:alpha,...' -- e.g. '2:42500:1.0' "
                              "to finish phase 2 from a checkpoint (pass it as --init-from)")
+    parser.add_argument("--n-hidden", type=int, default=N_HIDDEN,
+                        help="Hidden units of the net being trained (default 400, every contact "
+                             "net; the pure-race net 00 is 100)")
+    parser.add_argument("--n-inputs", type=int, default=N_INPUTS,
+                        help="Input encoding: 244 (extended, contact nets) or 196 (Tesauro, the "
+                             "pure-race net)")
     args = parser.parse_args()
+    N_HIDDEN, N_INPUTS = args.n_hidden, args.n_inputs
     phases = [(ph, n * args.epoch_scale, a) for ph, n, a in PHASES]
     if args.phases:
         phases = [(int(ph), int(n), float(a)) for ph, n, a in
