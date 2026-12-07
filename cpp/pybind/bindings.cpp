@@ -135,7 +135,7 @@ static std::vector<int> board_to_list(const Board& b) {
 static bool branch_post_search(const Board& endpoint, const CubeInfo& cube,
                                const Strategy& strategy, std::array<float, NUM_OUTPUTS>& probs,
                                float& equity) {
-    if (strategy.cube_vig_model() != CubeVigModel::BranchNet || cube.max_cube_value)
+    if (strategy.cube_vig_model() != CubeVigModel::BranchNet || cube.max_cube_value == 1)
         return false;
     const auto* search = dynamic_cast<const MultiPlyStrategy*>(&strategy);
     if (!search) return false;
@@ -2584,14 +2584,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                     static_cast<float>(cfr.dt_se), dt_m, a1, a2, cv, craw);
             } else {
                 equity_dp = 1.0f;
-                float actual_dt = static_cast<float>(cfr.dt_equity);
                 equity_nd = static_cast<float>(cfr.nd_equity);
-
-                if (ci.beaver && actual_dt < 0.0f) {
-                    equity_dt = 2.0f * actual_dt;
-                } else {
-                    equity_dt = actual_dt;
-                }
+                equity_dt = static_cast<float>(cfr.effective_dt(ci));
 
                 if (!sp_can_double) {
                     should_double = false;
@@ -2606,14 +2600,10 @@ PYBIND11_MODULE(bgbot_cpp, m) {
 
                 // Money-game SE is already in equity-per-basis-cube units.
                 equity_nd_se = static_cast<float>(cfr.nd_se);
-                equity_dt_se = static_cast<float>(cfr.dt_se);
+                equity_dt_se = static_cast<float>(cfr.effective_dt_se(ci));
             }
 
-            bool is_beaver_result = false;
-            if (ci.is_money() && ci.beaver && sp_can_double) {
-                float actual_dt_check = static_cast<float>(cfr.dt_equity);
-                is_beaver_result = (actual_dt_check < 0.0f);
-            }
+            const bool is_beaver_result = sp_can_double && cfr.is_beaver(ci);
 
             py::dict result;
             result["probs"] = pre_roll_probs;
@@ -3636,17 +3626,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
         } else {
             // Money game: existing logic
             equity_dp = 1.0f;
-            float actual_dt = static_cast<float>(cfr.dt_equity);
             equity_nd = static_cast<float>(cfr.nd_equity);
-
-            // Beaver: if enabled and DT < 0, opponent beavers (DB = 2*DT)
-            bool is_beaver_flag = false;
-            if (ci.beaver && actual_dt < 0.0f) {
-                equity_dt = 2.0f * actual_dt;  // DB equity
-                is_beaver_flag = true;
-            } else {
-                equity_dt = actual_dt;
-            }
+            equity_dt = static_cast<float>(cfr.effective_dt(ci));
 
             if (!sp_can_double) {
                 should_double = false;
@@ -3661,15 +3642,10 @@ PYBIND11_MODULE(bgbot_cpp, m) {
 
             // Money-game SE is already in equity-per-basis-cube units.
             equity_nd_se = static_cast<float>(cfr.nd_se);
-            equity_dt_se = static_cast<float>(cfr.dt_se);
+            equity_dt_se = static_cast<float>(cfr.effective_dt_se(ci));
         }
 
-        // Determine is_beaver for non-money path (always false for match play)
-        bool is_beaver_result = false;
-        if (ci.is_money() && ci.beaver && sp_can_double) {
-            float actual_dt_check = static_cast<float>(cfr.dt_equity);
-            is_beaver_result = (actual_dt_check < 0.0f);
-        }
+        const bool is_beaver_result = sp_can_double && cfr.is_beaver(ci);
 
         py::dict result;
         result["probs"] = pre_roll_probs;
@@ -3797,7 +3773,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
 
                 const bool race = is_race(inp.board);
                 CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver, inp.max_cube_value};
-                if (strategy->cube_vig_model() == CubeVigModel::BranchNet && ci.max_cube_value == 0) {
+                if (strategy->cube_vig_model() == CubeVigModel::BranchNet && ci.max_cube_value != 1) {
                     static PubEval prefilter;
                     out.cube_decision = cube_decision_nply(inp.board, ci, strategy->base_strategy(),
                         strategy->n_plies(), MoveFilters::TINY, 1, &prefilter, &out.probs);
@@ -4161,6 +4137,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             CubeOwner owner;
             int cube_value;
             MatchInfo match;
+            int max_cube_value;
         };
         const int n = static_cast<int>(py::len(positions));
         std::vector<PosInput> inputs(n);
@@ -4169,6 +4146,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             auto checkers = pos[0].cast<std::vector<int>>();
             inputs[i].board = list_to_board(checkers);
             inputs[i].owner = pos[1].cast<CubeOwner>();
+            inputs[i].max_cube_value = py::len(pos) >= 7 ? pos[6].cast<int>() : max_cube_value;
             inputs[i].cube_value = 1;
             if (py::len(pos) >= 3)
                 inputs[i].cube_value = pos[2].cast<int>();
@@ -4203,7 +4181,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 // Post-move: evaluate directly (NN returns mover's perspective probs)
                 bool race = is_race(inp.board);
                 out.probs = strategy.evaluate_probs(inp.board, race);
-                CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver, max_cube_value};
+                CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver, inp.max_cube_value};
                 out.cubeful_equity = evaluate_checker_vig_1ply(inp.board, out.probs, ci, strategy);
                 out.cubeless_equity = cube_vig_cubeless(out.probs, ci, strategy.cube_vig_model());
             };
@@ -4264,6 +4242,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             CubeOwner owner;
             int cube_value;
             MatchInfo match;
+            int max_cube_value;
         };
         const int n = static_cast<int>(py::len(positions));
         std::vector<PosInput> inputs(n);
@@ -4272,6 +4251,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             auto checkers = pos[0].cast<std::vector<int>>();
             inputs[i].board = list_to_board(checkers);
             inputs[i].owner = pos[1].cast<CubeOwner>();
+            inputs[i].max_cube_value = py::len(pos) >= 7 ? pos[6].cast<int>() : max_cube_value;
             inputs[i].cube_value = 1;
             if (py::len(pos) >= 3)
                 inputs[i].cube_value = pos[2].cast<int>();
@@ -4304,7 +4284,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 auto& out = results[i];
 
                 bool race = is_race(inp.board);
-                CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver, max_cube_value};
+                CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver, inp.max_cube_value};
                 if (!branch_post_search(inp.board, ci, strategy, out.probs, out.cubeful_equity)) {
                     out.probs = strategy.evaluate_probs(inp.board, race);
                     out.cubeful_equity = evaluate_checker_vig_1ply(inp.board, out.probs, ci, strategy);
@@ -4366,6 +4346,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             CubeOwner owner;
             int cube_value;
             MatchInfo match;
+            int max_cube_value;
         };
         const int n = static_cast<int>(py::len(positions));
         std::vector<PosInput> inputs(n);
@@ -4374,6 +4355,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             auto checkers = pos[0].cast<std::vector<int>>();
             inputs[i].board = list_to_board(checkers);
             inputs[i].owner = pos[1].cast<CubeOwner>();
+            inputs[i].max_cube_value = py::len(pos) >= 7 ? pos[6].cast<int>() : max_cube_value;
             inputs[i].cube_value = 1;
             if (py::len(pos) >= 3)
                 inputs[i].cube_value = pos[2].cast<int>();
@@ -4405,7 +4387,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 const auto& inp = inputs[i];
                 auto& out = results[i];
 
-                CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver, max_cube_value};
+                CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver, inp.max_cube_value};
                 if (branch_post_search(inp.board, ci, *strategy, out.probs, out.cubeful_equity)) {
                     out.cubeless_equity = cube_vig_cubeless(out.probs, ci);
                     return;
@@ -4503,6 +4485,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             int cube_value;
             CubeOwner owner;
             MatchInfo match;
+            int max_cube_value;
         };
         const int n = static_cast<int>(py::len(inputs));
         std::vector<CPInput> parsed(n);
@@ -4515,6 +4498,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             validate_die(parsed[i].die1);
             validate_die(parsed[i].die2);
             parsed[i].cube_value = inp["cube_value"].cast<int>();
+            parsed[i].max_cube_value = inp.contains("max_cube_value")
+                ? inp["max_cube_value"].cast<int>() : max_cube_value;
             parsed[i].owner = inp["cube_owner"].cast<CubeOwner>();
             if (inp.contains("away1")) {
                 parsed[i].match.away1 = inp["away1"].cast<int>();
@@ -4560,7 +4545,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                     float cubeful_equity;
                 };
                 std::vector<Scored> scored(candidates.size());
-                CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver, max_cube_value};
+                CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver, inp.max_cube_value};
                 for (size_t j = 0; j < candidates.size(); ++j) {
                     auto post_probs = strategy_1ply.evaluate_probs(
                         candidates[j], inp.board);
@@ -4674,6 +4659,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             int cube_value;
             CubeOwner owner;
             MatchInfo match;
+            int max_cube_value;
         };
         const int n = static_cast<int>(py::len(inputs));
         std::vector<CPInput> parsed(n);
@@ -4686,6 +4672,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             validate_die(parsed[i].die1);
             validate_die(parsed[i].die2);
             parsed[i].cube_value = inp["cube_value"].cast<int>();
+            parsed[i].max_cube_value = inp.contains("max_cube_value")
+                ? inp["max_cube_value"].cast<int>() : max_cube_value;
             parsed[i].owner = inp["cube_owner"].cast<CubeOwner>();
             if (inp.contains("away1")) {
                 parsed[i].match.away1 = inp["away1"].cast<int>();
@@ -4731,7 +4719,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                     float cubeful_equity;
                 };
                 std::vector<Scored> scored(candidates.size());
-                CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver, max_cube_value};
+                CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver, inp.max_cube_value};
                 for (size_t j = 0; j < candidates.size(); ++j) {
                     auto post_probs = strategy_1ply.evaluate_probs(
                         candidates[j], inp.board);
@@ -4836,6 +4824,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             int cube_value;
             CubeOwner owner;
             MatchInfo match;
+            int max_cube_value;
         };
         const int n = static_cast<int>(py::len(inputs));
         std::vector<CPInput> parsed(n);
@@ -4848,6 +4837,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             validate_die(parsed[i].die1);
             validate_die(parsed[i].die2);
             parsed[i].cube_value = inp["cube_value"].cast<int>();
+            parsed[i].max_cube_value = inp.contains("max_cube_value")
+                ? inp["max_cube_value"].cast<int>() : max_cube_value;
             parsed[i].owner = inp["cube_owner"].cast<CubeOwner>();
             if (inp.contains("away1")) {
                 parsed[i].match.away1 = inp["away1"].cast<int>();
@@ -4884,7 +4875,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 auto& out = results[i];
 
                 const auto candidates = possible_boards(inp.board, inp.die1, inp.die2);
-                const CubeInfo cube{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver, max_cube_value};
+                const CubeInfo cube{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver, inp.max_cube_value};
                 const auto values = cubeful_checker_endpoints_nply(
                     inp.board, candidates, flip_cube_perspective(cube),
                     strategy_1ply, n_plies, 1);

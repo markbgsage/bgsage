@@ -13,9 +13,9 @@ result = fitted.cube_action(board, cube_value=1, cube_owner="centered")
 vig = result.optimal_equity - result.cubeless_equity
 ```
 
-Both fits were trained with S11R2 (`stage11r`) in uncapped unlimited games with Jacoby and beavers. Other S11 weight sets can use the same fitted parameters. Ridge applies to these reference rules. The branch network also supports other Jacoby/beaver combinations and match scores. Explicit cube caps and manual cube-life overrides use the engine's existing cube calculation. The selector reaches board-aware 1P evaluations inside deeper searches and rollouts. The C constructor `bgsage_mobile_create_with_cube_vig` accepts the same three names. The original C constructor uses Janowski.
+Both reference fits were trained with S11R2 (`stage11r`) in uncapped unlimited games with Jacoby and beavers. Other S11 weight sets can use the same parameters. Ridge applies to these reference rules. The branch network also supports other Jacoby/beaver combinations, match scores and finite maximum cubes. An explicit cube-life override selects the engine’s Janowski calculation. The selector reaches board-aware 1P evaluations inside deeper searches and rollouts. The C constructor `bgsage_mobile_create_with_cube_vig` accepts the same three names. The original C constructor uses Janowski.
 
-For an uncapped match, the branch network reports its one-ply cubeless anchor on the same score-normalized scale as its cubeful equity. A rollout reports its cubeless equity and standard error in ordinary cubeless points. To compare that rollout's cubeless probabilities with its match cube decision, convert the probabilities with `cubeless_mwc` and then `mwc2eq` at the starting score and stake. The cube-vig benchmark uses separate fixed-stake cubeless rollouts at that score.
+For match play, the branch network reports its one-ply cubeless anchor on the same score-normalized scale as its cubeful equity. A rollout reports its cubeless equity and standard error in ordinary cubeless points. To compare that rollout's cubeless probabilities with its match cube decision, convert the probabilities with `cubeless_mwc` and then `mwc2eq` at the starting score and stake. The cube-vig benchmark uses separate fixed-stake cubeless rollouts at that score.
 
 ## How the fitted estimators price a pre-roll position
 
@@ -41,6 +41,18 @@ In matches, S11 estimates the 21-roll correction directly from the current posit
 On the same 4,000 held-out boards, this model scored 0.02147 vig RMSE with both unlimited rules on, 0.02261 with both off, 0.03826 at 2-away/4-away, 0.02929 at 5-away/3-away, and 0.03246 at 3-away/7-away. The first away count belongs to the roller. The exhaustive 21-roll model supplied training targets and is available in engine revision `b640d97`. [Match model, scores and timings](experiments/cube_vig/MATCH_FAST.md) · [Rollout protocol](experiments/cube_vig/RULE_TRANSFER.md)
 
 The native S11 option reproduced all 4,000 held-out double, take and beaver decisions from the frozen research model. The largest difference in optimal pre-roll equity was 0.00000016. The same replay checked flipped post-move positions and compared scalar and batch scores for 69,520 legal checker moves. [Public API parity](experiments/cube_vig/artifacts/cube_vig_population_bounded_refresh/native_branch/public_parity.json) · [Replay script](experiments/cube_vig/verify_native_branch.py)
+
+#### Maximum cube
+
+Pass `max_cube_value` on the analysis call. Zero selects uncapped play. Positive limits are powers of two starting at 2, and must be at least the current cube. The standalone C API accepts the cap through `bgsage_mobile_analyze_with_cube_limit`.
+
+For a live capped branch, start with the ordinary learned `branch_net` value for its board, owner, stake and score. Add the change in Janowski's estimate when future redoubles end at the specified cap, then enforce payout and ownership bounds. The last permitted double gives the taker a fixed stake. The correction uses the existing weights and carries the cap through search and rollouts.
+
+For example, with the cube at 2 and a cap of 4, an accepted double freezes the cube at 4 and a beaver is unavailable. With a cap of 8, an ordinary take gives the receiver a 4-cube with one potential redouble. A beaver instead gives them a frozen 8-cube. Each response is priced at its own stake. At the cap, both 1P cubeful and cubeless equity equal the fixed-stake value, giving zero vig. In a match this settlement uses the match equity table. The published rollout RMSEs above are for uncapped play.
+
+```python
+result = fitted.cube_action(board, cube_value=2, cube_owner="player", max_cube_value=4)
+```
 
 ## Ridge parameters and positional variation
 

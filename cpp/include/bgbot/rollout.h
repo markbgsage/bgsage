@@ -213,6 +213,23 @@ public:
         double nd_se = 0.0;         // Standard error of ND
         double dt_equity = 0.0;     // DT cubeful equity (basis cube units)
         double dt_se = 0.0;         // Standard error of DT
+        double db_equity = 0.0;     // Independently priced fourfold branch for a finite cap.
+        double db_se = 0.0;
+
+        bool prefers_beaver_to_take(const CubeInfo& cube) const {
+            return can_beaver(cube) && (cube.max_cube_value ? db_equity < dt_equity : dt_equity < 0.0);
+        }
+        bool is_beaver(const CubeInfo& cube) const {
+            return prefers_beaver_to_take(cube) && (!cube.max_cube_value || db_equity <= 1.0);
+        }
+        double effective_dt(const CubeInfo& cube) const {
+            if (!prefers_beaver_to_take(cube)) return dt_equity;
+            return cube.max_cube_value ? db_equity : 2.0 * dt_equity;
+        }
+        double effective_dt_se(const CubeInfo& cube) const {
+            // Uncapped rollouts report the standard error of the ordinary take.
+            return cube.max_cube_value && prefers_beaver_to_take(cube) ? db_se : dt_se;
+        }
 
         // Cubeless pre-roll rollout (from player-on-roll's perspective)
         RolloutResult cubeless;
@@ -223,9 +240,9 @@ public:
         bool se_converged = true;     // false if max_batches hit before target_se
     };
 
-    // Cubeful rollout for cube decisions. Rolls out two branches (ND and DT)
-    // simultaneously with the same dice sequences. Cube decisions (double/take/pass)
-    // are simulated at each half-move using the configured cube strategy + Janowski.
+    // Cubeful rollout for cube decisions. Common dice price no double,
+    // ordinary take, and, for a finite cap that permits it, a separate beaver.
+    // Cube decisions at subsequent half-moves use the configured cube strategy.
     // `pre_roll_board` is from the player-on-roll's perspective (before rolling).
     CubefulRolloutResult cubeful_cube_decision(
         const Board& pre_roll_board,
@@ -348,8 +365,8 @@ public:
     // full rollout with VR, cube-aware trial moves and no ply drop-off
     // (truncation_depth == 0, ultra_late_threshold >= 200, cubeful_late_threshold
     // in {0, >= 200}), n_trials a multiple of 36, N-ply (not truncated-rollout)
-    // checker and cube evaluators, a live cube (and max_cube_value == 0 in
-    // match play). Throws std::invalid_argument otherwise.
+    // checker and cube evaluators, and a starting cube below any configured
+    // maximum. Throws std::invalid_argument otherwise.
     RecordedPaths record_paths(
         const Board& pre_roll_board,
         const CubeInfo& branch_cube,
@@ -524,6 +541,11 @@ private:
         bool finished;
         double final_equity;     // Result (basis cube units, SP perspective)
     };
+
+    // Build ND, ordinary take and (only when needed) a finite-cube beaver.
+    // Keep the first branch as the shared trajectory's checker-play policy.
+    static int cube_decision_branches(const CubeInfo& cube,
+                                      std::array<CubefulBranch, 3>& branches);
 
     // Unified trial function for both cubeless and cubeful rollout.
     //

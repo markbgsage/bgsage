@@ -23,6 +23,7 @@ CERTAIN_GAMMON = [0,1,0,0,0,0,0,0,0,0,0,-1,-5,0,-1,0,0,-2,0,-2,0,0,-1,0,-3,0]
 GAMMON_PARENT = [0,3,0,1,0,0,2,0,2,0,0,0,0,4,2,1,0,0,0,0,0,0,0,0,-1,0]
 PARENT_CHANGED_ROUTE = [0,-2,2,2,2,-3,3,4,0,0,0,0,-2,0,0,0,1,-2,0,-3,-2,-1,0,0,0,1]
 NEXT_ROLLER = [0,0,0,0,1,2,3,0,2,-2,0,0,0,2,0,0,0,0,-4,-3,3,-2,-2,-2,2,0]
+BEAVER_BOARD = [0,0,-1,0,0,2,5,2,0,0,0,0,-3,3,0,0,0,-2,0,-2,-2,-3,-2,1,2,0]
 
 
 @pytest.fixture(scope="module")
@@ -145,10 +146,278 @@ def test_ridge_retains_original_rule_fallback(engines, settings):
 
 
 @pytest.mark.parametrize("rules", [dict(), dict(jacoby=False, beaver=False), dict(away1=3, away2=7)])
-def test_branch_explicit_cube_limit_uses_existing_capped_model(engines, branch, rules):
+def test_live_capped_branch_uses_selected_model(engines, branch, rules):
     janowski, _ = engines
-    assert branch.cube_action(CONTACT, max_cube_value=2, **rules) == janowski.cube_action(
-        CONTACT, max_cube_value=2, **rules)
+    old = janowski.cube_action(CONTACT, max_cube_value=4, **rules)
+    new = branch.cube_action(CONTACT, max_cube_value=4, **rules)
+    assert old.probs == new.probs
+    assert abs(new.equity_nd - old.equity_nd) > 1e-4
+
+
+def fixed_stake_payout(probs, stake, away, root, crawford=False):
+    """Settle the six exclusive outcomes, then normalize at the original stake."""
+    import bgbot_cpp as native
+
+    win, gw, bw, gl, bl = probs.to_list()
+    outcomes = [(1, win - gw), (2, gw - bw), (3, bw), (-1, 1 - win - gl), (-2, gl - bl), (-3, bl)]
+    if away == (0, 0):
+        return sum(award * probability for award, probability in outcomes) * stake / root
+    def after(points):
+        return native.get_met_after(*away, abs(points), points > 0, crawford)
+    mwc = sum(probability * after(award * stake) for award, probability in outcomes)
+    won, lost = after(root), after(-root)
+    return (2 * mwc - won - lost) / (won - lost)
+
+
+@pytest.mark.parametrize("away,crawford", [((0, 0), False), ((5, 3), False), ((3, 7), False),
+                                             ((1, 5), True)])
+def test_frozen_cube_and_final_accepted_double_settle_six_outcomes(branch, away, crawford):
+    weights = WeightConfig.from_model("stage11r")
+    rules = dict(away1=away[0], away2=away[1], is_crawford=crawford)
+    cases = [dict(board=CONTACT, cube_value=2, cube_owner="player", max_cube_value=2, **rules),
+             dict(board=CONTACT, cube_value=1, cube_owner="centered", max_cube_value=2, **rules)]
+    batch = batch_cube_action(cases, weights=weights, cube_vig="branch_net")
+    for case, bulk in zip(cases, batch, strict=True):
+        root = case['cube_value']
+        for result in (branch.cube_action(**case), bulk):
+            cl = fixed_stake_payout(result.probs, root, away, root, crawford)
+            assert result.cubeless_equity == pytest.approx(cl, abs=3e-6)
+            assert result.equity_dp == pytest.approx(1., abs=2e-6)
+            assert not result.is_beaver
+            if root == case['max_cube_value']:
+                assert not result.should_double and result.should_take
+                assert (result.equity_nd, result.equity_dt, result.optimal_equity) == pytest.approx((cl,) * 3, abs=3e-6)
+            elif not crawford:
+                # The taken cube is dead. Its gammon prices use the doubled
+                # stake; the public equity still uses the single original stake.
+                dt = fixed_stake_payout(result.probs, 2 * root, away, root)
+                assert result.equity_dt == pytest.approx(dt, abs=3e-6)
+                assert result.optimal_equity == pytest.approx(max(result.equity_nd, min(dt, 1.)), abs=3e-6)
+            else:
+                assert not result.should_double
+                assert result.optimal_equity == pytest.approx(cl, abs=3e-6)
+
+
+def test_internal_cubeless_cap_still_counts_gammons():
+    import bgbot_cpp as native
+
+    weights = WeightConfig.from_model('stage11r')
+    engine = BgBotAnalyzer(eval_level='1ply', weights=weights, cubeful=False, cube_vig='branch_net')
+    r = native.evaluate_cube_decision_unified(CERTAIN_GAMMON, 1, native.CubeOwner.CENTERED,
+        weights.strategy_type, weights.weight_paths_list, weights.hidden_sizes_list,
+        max_cube_value=1, jacoby=True, beaver=True, loaded_strategy=engine._analyzer._strategy_1ply)
+    # This internal rollout convention disables the cube from the outset.
+    p, gw, bw, gl, bl = r['probs']
+    eq = 2*p - 1 + gw + bw - gl - bl
+    assert eq > 1.9
+    assert not r['is_beaver'] and not r['should_double']
+    assert (r['equity_nd'], r['equity_dt'], r['optimal_equity']) == pytest.approx((eq,) * 3, abs=3e-6)
+
+
+@pytest.mark.parametrize("jacoby", [True, False])
+@pytest.mark.parametrize("accept_beaver", [True, False])
+def test_final_stake_beaver_compares_ordinary_take_and_cubeless_award(branch, jacoby, accept_beaver):
+    board = BEAVER_BOARD if accept_beaver else flip_board(CONTACT)
+    root = 2
+    state = dict(board=board, cube_value=root, cube_owner="player", jacoby=jacoby)
+    for cap in (2 * root, 4 * root):
+        take = branch.cube_action(**state, max_cube_value=cap, beaver=False)
+        response = branch.cube_action(**state, max_cube_value=cap, beaver=True)
+        assert not take.is_beaver
+        assert response.equity_nd == pytest.approx(take.equity_nd, abs=2e-6)
+        if cap == 2 * root:
+            assert not response.is_beaver
+            assert response.equity_dt == pytest.approx(2 * take.cubeless_equity, abs=2e-6)
+        else:
+            dead_beaver = fixed_stake_payout(take.probs, cap, (0, 0), root)
+            assert (dead_beaver < take.equity_dt) == accept_beaver
+            assert response.is_beaver == accept_beaver
+            assert response.equity_dt == pytest.approx(min(take.equity_dt, dead_beaver), abs=2e-6)
+
+
+@pytest.mark.parametrize("jacoby", [True, False])
+def test_certain_gammon_under_capped_centered_jacoby(branch, jacoby):
+    cube = branch.cube_action(CERTAIN_GAMMON, max_cube_value=2, jacoby=jacoby, beaver=True)
+    assert (cube.cubeless_equity, cube.equity_nd, cube.equity_dt, cube.optimal_equity) == pytest.approx(
+        (2., 1. if jacoby else 2., 4., 1. if jacoby else 2.), abs=2e-6)
+    assert not cube.is_beaver
+
+
+@pytest.mark.parametrize('owner', ['centered', 'player', 'opponent'])
+@pytest.mark.parametrize('jacoby', [False, True])
+def test_last_turn_no_double_uses_dead_take_cash_points(branch, owner, jacoby):
+    # At one remaining double, a live-cube cash occurs when two times
+    # ordinary cubeless equity equals the pass award of one root stake.
+    root = 1 if owner == 'centered' else 2
+    position = dict(board=CONTACT, cube_value=root, cube_owner=owner, jacoby=jacoby, beaver=False)
+    base = branch.cube_action(**position)
+    limited = branch.cube_action(**position, max_cube_value=2 * root)
+    win, gw, bw, gl, bl = base.probs.to_list()
+    w, loss = 1 + (gw + bw) / win, 1 + (gl + bl) / (1 - win)
+    take, cash = (loss - .5) / (w + loss), (loss + .5) / (w + loss)
+    forever_take, forever_cash = (loss - .5) / (w + loss + .5), (loss + 1.) / (w + loss + .5)
+    def live(take, cash):
+        points = [(0., -loss)]
+        if owner != 'player': points.append((take, -1.))
+        if owner != 'opponent': points.append((cash, 1.))
+        points.append((1., w))
+        for (left, low), (right, high) in zip(points, points[1:]):
+            if win <= right:
+                value = low + (high - low) * (win - left) / (right - left)
+                return min(1., max(-1., value)) if owner == 'centered' and jacoby else value
+    # CONTACT has contact cube life .68; dead equity is the same under both caps.
+    expected = base.equity_nd + .68 * (live(take, cash) - live(forever_take, forever_cash))
+    if owner == 'player': expected = max(base.cubeless_equity, expected)
+    if owner == 'opponent': expected = min(base.cubeless_equity, expected)
+    if owner == 'centered' and jacoby: expected = min(1., max(-1., expected))
+    assert limited.equity_nd == pytest.approx(expected, abs=3e-6)
+
+
+def test_irrelevant_match_cap_and_distant_unlimited_cap(branch):
+    for settings, cap in [(dict(away1=3, away2=7), 8), (dict(jacoby=False, beaver=True), 1 << 20)]:
+        unbounded = branch.cube_action(CONTACT, **settings)
+        limited = branch.cube_action(CONTACT, **settings, max_cube_value=cap)
+        assert (limited.equity_nd, limited.equity_dt, limited.optimal_equity) == pytest.approx(
+            (unbounded.equity_nd, unbounded.equity_dt, unbounded.optimal_equity), abs=4e-6)
+        assert limited.optimal_action == unbounded.optimal_action
+
+
+def test_mixed_cube_caps_are_evaluated_per_batch_row(branch):
+    rows = [dict(board=CONTACT, cube_value=2, cube_owner='player', max_cube_value=cap)
+            for cap in (2, 4, 8, 0)]
+    weights = WeightConfig.from_model('stage11r')
+    batch = batch_cube_action(rows, weights=weights, cube_vig='branch_net', max_cube_value=16, n_threads=2)
+    for row, actual in zip(rows, batch, strict=True):
+        expected = branch.cube_action(**row)
+        assert (actual.equity_nd, actual.equity_dt, actual.optimal_equity) == pytest.approx(
+            (expected.equity_nd, expected.equity_dt, expected.optimal_equity), abs=3e-6)
+    assert branch.cube_action(**rows[0]).optimal_equity != pytest.approx(batch[-1].optimal_equity, abs=1e-4)
+    post = [dict(board=flip_board(CONTACT), cube_value=2, cube_owner='opponent', max_cube_value=cap)
+            for cap in (2, 4, 8, 0)]
+    parents = [dict(board=PARENT_CHANGED_ROUTE, cube_value=2, cube_owner='opponent', die1=3, die2=6,
+                    max_cube_value=r['max_cube_value']) for r in post]
+    common = dict(weights=weights, cube_vig='branch_net', max_cube_value=16, n_threads=2)
+    for r, result in zip(post, batch_post_move_evaluate(post, **common), strict=True):
+        scalar = branch.post_move_analytics(**r)
+        assert result.cubeful_equity == pytest.approx(scalar.cubeful_equity, abs=3e-6)
+    for r, result in zip(parents, batch_checker_play(parents, **common), strict=True):
+        scalar = {tuple(m.board): m.equity for m in branch.checker_play(**r).moves}
+        assert {tuple(m.board): m.equity for m in result.moves} == pytest.approx(scalar, abs=3e-6)
+
+
+@pytest.mark.parametrize('away', [(2, 4), (4, 2), (3, 7)])
+def test_match_last_double_prices_capped_live_chances_from_settlements(engines, branch, away):
+    import bgbot_cpp as native
+
+    janowski, _ = engines
+    settings = dict(away1=away[0], away2=away[1])
+    base = branch.cube_action(CONTACT, **settings)
+    plain = janowski.cube_action(CONTACT, **settings)
+    limited = branch.cube_action(CONTACT, max_cube_value=2, **settings)
+    p, gw, bw, gl, bl = base.probs.to_list()
+    wins = ((p-gw)/p, (gw-bw)/p, bw/p)
+    losses = ((1-p-gl)/(1-p), (gl-bl)/(1-p), bl/(1-p))
+
+    def payoff(n):
+        return native.get_met_after(*away, abs(n), n > 0, False)
+    def average(n, probabilities):
+        return sum(q * payoff(k*n) for k,q in enumerate(probabilities, 1))
+
+    # At the limit after a take, MWC is linear in win probability. Its
+    # crossings with the two pass MWCs give both cash/take thresholds.
+    w2, l2 = average(2, wins), average(-2, losses)
+    tp = (payoff(-1)-l2)/(w2-l2)
+    cp = (payoff(1)-l2)/(w2-l2)
+    points = [(0., average(-1, losses)), (tp, payoff(-1)), (cp, payoff(1)), (1., average(1, wins))]
+    for (left, low), (right, high) in zip(points, points[1:]):
+        if p <= right:
+            live_mwc = low + (high-low)*(p-left)/(right-left)
+            break
+    cl = fixed_stake_payout(base.probs, 1, away, 1)
+    live = (2 * live_mwc - payoff(1) - payoff(-1)) / (payoff(1) - payoff(-1))
+    expected = base.equity_nd + (.32 * cl + .68 * live) - plain.equity_nd
+    assert limited.equity_nd == pytest.approx(expected, abs=4e-6)
+
+
+def test_finite_cap_reaches_two_ply_and_rollout_leaves():
+    options = dict(weights=WeightConfig.from_model('stage11r'), cube_vig='branch_net', parallel_threads=1)
+    pos = dict(board=RACE, cube_value=2, cube_owner='opponent', away1=5, away2=3, max_cube_value=4)
+    tree = BgBotAnalyzer(eval_level='2ply', **options).cube_action(**pos)
+    rollout = BgBotAnalyzer(eval_level='rollout', n_trials=36, truncation_depth=1,
+                            decision_ply=1, truncation_ply=1, **options).cube_action(**pos)
+    assert (rollout.equity_nd, rollout.equity_dt) == pytest.approx((tree.equity_nd, tree.equity_dt), abs=3e-5)
+
+
+@pytest.mark.parametrize('board,stake,owner,cap,beavers', [
+    (BEAVER_BOARD, 2, 'player', 8, True),
+    (BEAVER_BOARD, 2, 'player', 4, False),
+    (CERTAIN_GAMMON, 1, 'centered', 2, False),
+])
+def test_rollout_settles_final_stake_beaver_and_gammon(board, stake, owner, cap, beavers):
+    options = dict(weights=WeightConfig.from_model('stage11r'), cube_vig='branch_net', parallel_threads=1)
+    rules = dict(board=board, cube_value=stake, cube_owner=owner, max_cube_value=cap)
+    tree = BgBotAnalyzer(eval_level='2ply', **options).cube_action(**rules)
+    rollout = BgBotAnalyzer(eval_level='rollout', n_trials=36, truncation_depth=1,
+                            decision_ply=1, truncation_ply=1, **options).cube_action(**rules)
+    for result in (tree, rollout):
+        assert result.is_beaver == beavers
+        if board == CERTAIN_GAMMON:
+            assert (result.equity_nd, result.equity_dt) == pytest.approx((1., 4.), abs=3e-5)
+        else:
+            assert result.equity_dt == pytest.approx((cap / stake) * result.cubeless_equity, abs=3e-5)
+    assert (rollout.equity_nd, rollout.equity_dt) == pytest.approx((tree.equity_nd, tree.equity_dt), abs=3e-5)
+
+
+def test_last_double_settles_each_searches_selected_checker_plays(branch):
+    # The public checker API uses the parent's NN. On this unpinned contact
+    # position 2P search ranks each candidate with the endpoint's NN. Ten of
+    # the 21 rolls then choose a different play under the shared ND-first policy.
+    rules = dict(cube_value=1, cube_owner='centered', max_cube_value=2, jacoby=True)
+    options = dict(weights=WeightConfig.from_model('stage11r'), cube_vig='branch_net', parallel_threads=1)
+    tree = BgBotAnalyzer(eval_level='2ply', **options).cube_action(BEAVER_BOARD, **rules, incl_2ply_details=True)
+    rollout = BgBotAnalyzer(eval_level='rollout', n_trials=36, truncation_depth=1,
+                            decision_ply=1, truncation_ply=1, **options).cube_action(BEAVER_BOARD, **rules)
+    recorded = {tuple(sorted([r['die1'], r['die2']])): r['checkers'] for r in tree.details['nd']}
+    sums = [0., 0.]
+    differences = 0
+    for d1 in range(1, 7):
+        for d2 in range(d1, 7):
+            moves = branch.checker_play(BEAVER_BOARD, d1, d2, **rules).moves
+            endpoints = [branch.post_move_analytics(m.board, **rules) for m in moves]
+            boards = []
+            for index, equity in enumerate(([e.cubeful_equity for e in endpoints], [m.equity for m in moves])):
+                best = max(equity)
+                choices = [i for i, cf in enumerate(equity) if cf >= best - 1e-6]
+                chosen = max(choices, key=lambda i: (endpoints if index == 0 else moves)[i].cubeless_equity)
+                boards.append(moves[chosen].board)
+                # Ordinary accept reaches the cap; score the six outcomes on
+                # the selected board at twice the current stake.
+                payout = fixed_stake_payout(endpoints[chosen].probs, 2, (0, 0), 1)
+                sums[index] += payout * (1 if d1 == d2 else 2) / 36
+            assert boards[0] == recorded[d1, d2]
+            differences += boards[0] != boards[1]
+    assert differences > 0
+    assert (tree.equity_dt, rollout.equity_dt) == pytest.approx(sums, abs=3e-5)
+
+
+def test_capped_checker_vig_changes_sign_and_preserves_parent_network(branch):
+    options = dict(weights=WeightConfig.from_model("stage11r"), cube_vig="branch_net")
+    cap = 4
+    pre = dict(board=NEXT_ROLLER, cube_value=2, cube_owner="player", away1=5, away2=3)
+    post = dict(board=flip_board(NEXT_ROLLER), cube_value=2, cube_owner="opponent", away1=3, away2=5)
+    parent = dict(post, board=PARENT_CHANGED_ROUTE, die1=3, die2=6)
+    cube = branch.cube_action(**pre, max_cube_value=cap)
+    vig = cube.optimal_equity - cube.cubeless_equity
+    for result in (branch.post_move_analytics(**post, max_cube_value=cap),
+                   batch_post_move_evaluate([post], **options, max_cube_value=cap)[0]):
+        assert (result.cubeless_equity, result.cubeful_equity) == pytest.approx(
+            (-cube.cubeless_equity, -cube.optimal_equity), abs=3e-6)
+    for result in (branch.checker_play(**parent, max_cube_value=cap),
+                   batch_checker_play([parent], **options, max_cube_value=cap)[0]):
+        move = next(m for m in result.moves if m.board == post['board'])
+        anchor = fixed_stake_payout(move.probs, 2, (3, 5), 2)
+        assert abs(anchor + cube.cubeless_equity) > 1e-3
+        assert (move.cubeless_equity, move.equity) == pytest.approx((anchor, anchor - vig), abs=3e-6)
 
 
 def test_explicit_cube_life_overrides_branch_net_at_a_match_score():

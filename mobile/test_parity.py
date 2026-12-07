@@ -24,6 +24,7 @@ def main():
     parser.add_argument("--build", type=Path, required=True)
     parser.add_argument("--cube-vig", choices=("janowski", "ridge", "branch_net"), default="janowski")
     parser.add_argument("--ply", type=int, choices=(1, 2), help="Verify a single depth (defaults to both)")
+    parser.add_argument("--max-cube-value", type=int, help="Exercise the cube-limit ABI (0 = uncapped)")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     build = args.build.resolve()
@@ -38,6 +39,9 @@ def main():
     lib.bgsage_mobile_create.restype = C.c_void_p
     lib.bgsage_mobile_analyze.argtypes = [C.c_void_p, C.c_int, C.POINTER(Request)]
     lib.bgsage_mobile_analyze.restype = C.c_void_p
+    if args.max_cube_value is not None:
+        lib.bgsage_mobile_analyze_with_cube_limit.argtypes = [*lib.bgsage_mobile_analyze.argtypes, C.c_int]
+        lib.bgsage_mobile_analyze_with_cube_limit.restype = C.c_void_p
     lib.bgsage_mobile_free.argtypes = [C.c_void_p]
     lib.bgsage_mobile_destroy.argtypes = [C.c_void_p]
     lib.bgsage_mobile_last_error.restype = C.c_char_p
@@ -78,15 +82,25 @@ def main():
                     jacoby=not match and index % 2 == 0, beaver=not match and index % 2 == 0)
                 if index == 1: settings.update(cube_value=1,away1=1,away2=3,is_crawford=True)
                 if index == 4: settings.update(away1=5,away2=1)
+                if args.max_cube_value is not None:
+                    settings['max_cube_value'] = args.max_cube_value
                 request = Request((C.c_int * 26)(*board), 3, 1, ply, settings["cube_value"], index % 3,
                     settings["away1"], settings["away2"], int(settings["is_crawford"]), int(settings["jacoby"]), int(settings["beaver"]), 1000)
                 for operation in (0, 1):
                     started = time.perf_counter()
-                    value = lib.bgsage_mobile_analyze(handle, operation, C.byref(request))
+                    if args.max_cube_value is None:
+                        value = lib.bgsage_mobile_analyze(handle, operation, C.byref(request))
+                    else:
+                        value = lib.bgsage_mobile_analyze_with_cube_limit(handle, operation, C.byref(request), args.max_cube_value)
                     timings.append((time.perf_counter() - started) * 1000)
                     assert value, (index, ply, operation, lib.bgsage_mobile_last_error())
                     try: actual = json.loads(C.string_at(value))
                     finally: lib.bgsage_mobile_free(value)
+                    if args.max_cube_value == 0:
+                        old = lib.bgsage_mobile_analyze(handle, operation, C.byref(request))
+                        assert old, lib.bgsage_mobile_last_error()
+                        try: assert actual == json.loads(C.string_at(old))
+                        finally: lib.bgsage_mobile_free(old)
                     if operation == 0:
                         expected = reference._analyzer.checker_play_analytics(board, 3, 1, **settings)
                         actual_moves = {tuple(m["board"]): m for m in actual["moves"]}

@@ -869,7 +869,7 @@ class _CubefulAnalyzer:
             for endpoint, p, equity in raw_moves:
                 probs = [1.0 - p[0], p[3], p[4], p[1], p[2]]
                 cubeless = 2.0 * probs[0] - 1.0 + probs[1] - probs[3] + probs[2] - probs[4]
-                if away1 and not max_cube_value and inner._cube_vig_kwargs.get("cube_vig") == "branch_net":
+                if away1 and inner._cube_vig_kwargs.get("cube_vig") == "branch_net":
                     cubeless = _match_cubeless_equity(probs, away1, away2, cube_value, is_crawford)
                 results.append({
                     "board": endpoint, "probs": probs, "cubeless_equity": cubeless,
@@ -1120,8 +1120,10 @@ class BgBotAnalyzer:
             16-unit neural network. It applies a static Janowski adjustment for
             other unlimited rules. In matches, a second network estimates the
             21-roll adjustment from the current position. Match equities use
-            the score and stake of each branch. Known settlements use their exact payouts. Explicit cube
-            caps use Janowski, as do rules outside the ridge fit.
+            the score and stake of each branch. A cube cap limits future turns
+            and the stake of a beaver. At the cap both branches settle at the
+            fixed stake. Known settlements use their exact payouts. Ridge uses
+            Janowski outside its fit.
         filter_max_moves: Candidate-selection filter width for
             ``eval_level='rollout'`` checker play — how many of the top
             scored moves are rolled out (default 5; the rest keep their
@@ -1556,7 +1558,7 @@ class BgBotAnalyzer:
                     jacoby=jacoby, beaver=beaver, **_cube_limit_kwargs(max_cube_value),
                     bearoff_db=getattr(inner, '_bearoff_db', None),
                 )
-                if inner._cube_vig_kwargs.get("cube_vig") == "branch_net" and not max_cube_value:
+                if inner._cube_vig_kwargs.get("cube_vig") == "branch_net":
                     value = bgbot_cpp.cubeful_probs_and_equity_nply(
                         opp_pre_roll, opp_owner, inner._strategy_1ply, n_plies, **tree_kwargs)
                     opp_probs = value["probs"]
@@ -1743,8 +1745,9 @@ class BgBotAnalyzer:
                 ``cube_value``). Money values are points per basis cube.
             away1, away2, is_crawford: match score from SP's perspective
                 (0, 0 = unlimited game; jacoby/beaver are then disabled).
-            jacoby, beaver, max_cube_value: rules (money only for the first
-                two; ``max_cube_value`` must be 0 in match play).
+            jacoby, beaver: Cube rules for unlimited play.
+            max_cube_value: Maximum cube in unlimited or match play, or 0 for
+                an uncapped cube. The recorded branch starts below this limit.
             progress_callback: optional ``callback(completed, total)``.
 
         Indexing: N = trials, S = total steps, C = total candidates. Trial t's

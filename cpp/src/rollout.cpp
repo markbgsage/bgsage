@@ -1245,13 +1245,13 @@ RolloutStrategy::TrialResult RolloutStrategy::run_trial_unified(
     CubeInfo rec_cube_before;
     std::vector<MultiPlyStrategy::ScoredCandidate> rec_scores;  // stays empty unless recording
 
-    // Determine if ANY branch has an active (non-dead) cube.
-    // When cube_active=false, ALL cubeful overhead is skipped.
-    bool cube_active = false;
+    // Even with a fixed stake, match checker play, VR and settlements need
+    // the score. The internal cubeless money trial retains its fast path.
+    const bool is_match = n_branches > 0 && !branches[0].cube.is_money();
+    bool cube_active = is_match;
     for (int b = 0; b < n_branches; ++b) {
         if (!cube_is_dead(branches[b].cube)) { cube_active = true; break; }
     }
-    const bool is_match = cube_active && n_branches > 0 && !branches[0].cube.is_money();
 
     // The first active branch drives cube-aware checker selection. Prefill
     // uses the opening cubes, and later VR picks use the current cubes.
@@ -1527,7 +1527,7 @@ RolloutStrategy::TrialResult RolloutStrategy::run_trial_unified(
                 // For the truncated-rollout cube evaluator (cube_rollout != null)
                 // we keep the per-branch loop because each inner rollout has
                 // its own dice sequence and state; batching is not trivial.
-                CubeDecision cds[8];                // n_branches is small (2)
+                CubeDecision cds[8];
                 int cd_branch[8];
                 int n_cd = 0;
 
@@ -1716,15 +1716,10 @@ RolloutStrategy::TrialResult RolloutStrategy::run_trial_unified(
                             board, branches[b].cube);
                         if (branches[b].cube.is_money()) {
                             float nd_eq = static_cast<float>(cfr.nd_equity);
-                            float dt_eq = static_cast<float>(cfr.dt_equity);
                             cd.equity_nd = nd_eq;
                             cd.equity_dp = 1.0f;
-                            if (branches[b].cube.beaver && dt_eq < 0.0f) {
-                                cd.equity_dt = 2.0f * dt_eq;
-                                cd.is_beaver = true;
-                            } else {
-                                cd.equity_dt = dt_eq;
-                            }
+                            cd.equity_dt = static_cast<float>(cfr.effective_dt(branches[b].cube));
+                            cd.is_beaver = cfr.is_beaver(branches[b].cube);
                             float best = std::min(cd.equity_dt, cd.equity_dp);
                             cd.should_double = (best > cd.equity_nd);
                             cd.should_take = (cd.equity_dt <= cd.equity_dp);
@@ -1915,7 +1910,7 @@ RolloutStrategy::TrialResult RolloutStrategy::run_trial_unified(
         }
 
         // Per-branch cubeful VR mean (only when cube_active)
-        double mean_cf_branch[2] = {0.0, 0.0};
+        double mean_cf_branch[3]{};
         // Cubeless VR mean
         std::array<double, NUM_OUTPUTS> cl_mean_probs = {0, 0, 0, 0, 0};
         double cl_mean_eq = 0.0;
@@ -2055,7 +2050,7 @@ RolloutStrategy::TrialResult RolloutStrategy::run_trial_unified(
             } else {
                 // No cache or move > 1: fresh cubeful BMI per the original
                 // shared-board MVP — gather active cubes and dispatch.
-                std::array<CubeInfo, 2> active_cubes;
+                std::array<CubeInfo, 3> active_cubes;
                 int n_active = 0;
                 for (int b = 0; b < n_branches; ++b) {
                     if (!branches[b].finished) {
@@ -2066,7 +2061,7 @@ RolloutStrategy::TrialResult RolloutStrategy::run_trial_unified(
                     chosen = candidates[cubeless_best_move_index(
                         current_strat, candidates, board)];
                 } else {
-                    std::array<int, 2> picks{0, 0};
+                    std::array<int, 3> picks{};
                     const MultiPlyStrategy* scored_strat = rec_on
                         ? dynamic_cast<const MultiPlyStrategy*>(&current_strat) : nullptr;
                     if (scored_strat) {
@@ -2343,12 +2338,7 @@ RolloutStrategy::TrialResult RolloutStrategy::run_trial_unified(
                     if (branches[b].finished) continue;
                     double sp_val;
                     if (is_match) {
-                        float mwc = cubeless_mwc(
-                            t_probs,
-                            branches[b].cube.match.away1,
-                            branches[b].cube.match.away2,
-                            branches[b].cube.cube_value,
-                            branches[b].cube.match.is_crawford);
+                        float mwc = cubeless_value(t_probs, branches[b].cube);
                         sp_val = is_sp_turn ? static_cast<double>(mwc)
                                             : (1.0 - static_cast<double>(mwc));
                     } else {
@@ -2836,7 +2826,7 @@ void RolloutStrategy::run_cubeful_trials(
 
     // One trial: fresh copies of the branch templates, results by index.
     auto run_trial = [&](int t) {
-        CubefulBranch branches[2] = {};
+        CubefulBranch branches[3] = {};
         for (int b = 0; b < n_templates; ++b) branches[b] = templates[b];
         cubeless[t] = run_trial_unified(
             pre_roll_board, false, branches, n_templates,
@@ -2990,6 +2980,22 @@ static void bound_rollout_probs(RolloutResult& result, const Board& board, const
     }
 }
 
+int RolloutStrategy::cube_decision_branches(const CubeInfo& cube,
+                                           std::array<CubefulBranch, 3>& branches) {
+    branches[0].cube = cube;
+    branches[0].basis_cube = cube.cube_value;
+    if (cube_is_dead(cube)) return 1;
+    branches[1] = branches[0];
+    branches[1].cube.cube_value *= 2;
+    branches[1].cube.owner = CubeOwner::OPPONENT;
+    // With no cap an ordinary take and a beaver are scale-equivalent.
+    // A cap breaks that symmetry since a beaver uses another available turn.
+    if (!cube.max_cube_value || !can_beaver(cube)) return 2;
+    branches[2] = branches[1];
+    branches[2].cube.cube_value *= 2;
+    return 3;
+}
+
 RolloutStrategy::CubefulRolloutResult RolloutStrategy::cubeful_cube_decision(
     const Board& pre_roll_board,
     const CubeInfo& cube,
@@ -2998,48 +3004,42 @@ RolloutStrategy::CubefulRolloutResult RolloutStrategy::cubeful_cube_decision(
     const int n_trials = config_.n_trials;
 
     // Branch templates
-    CubefulBranch templates[2] = {};
-    CubefulBranch& nd_template = templates[0];
-    nd_template.cube = cube;
-    nd_template.basis_cube = cube.cube_value;
+    std::array<CubefulBranch, 3> templates{};
+    const int n_branches = cube_decision_branches(cube, templates);
 
-    CubefulBranch& dt_template = templates[1];
-    dt_template.cube = cube;
-    dt_template.cube.cube_value = 2 * cube.cube_value;
-    dt_template.cube.owner = CubeOwner::OPPONENT;
-    dt_template.basis_cube = cube.cube_value;
-
-    // Cube-aware cache stamping: when cubeful_trial_moves is on, prefill the
-    // caches by calling the SAME multi-cube BMI the trial loop calls (both ND
-    // and DT cubes) so cache values are byte-identical to per-trial
-    // recomputation. chosen[] stores the result for cubes[0] (ND) — that's
-    // what the shared-board MVP applies in the trial.
-    std::array<CubeInfo, 2> select_cubes_for_cache{nd_template.cube, dt_template.cube};
+    // Prefill with the same cube states as the trial loop. The ND branch
+    // controls checker play while its shared trajectory remains active.
+    std::array<CubeInfo, 3> select_cubes_for_cache{templates[0].cube, templates[1].cube, templates[2].cube};
     const CubeInfo* select_cubes_ptr = nullptr;
     int n_select_cubes = 0;
     if (config_.cubeful_trial_moves) {
         select_cubes_ptr = select_cubes_for_cache.data();
-        n_select_cubes = 2;
+        n_select_cubes = n_branches;
     }
 
     // Per-trial results: ND/DT cubeful equities and the VR-corrected
     // cubeless probs from the same game.
-    std::vector<double> branch_equity(static_cast<size_t>(n_trials) * 2);
+    std::vector<double> branch_equity(static_cast<size_t>(n_trials) * n_branches);
     std::vector<TrialResult> trial_cubeless(n_trials);
-    run_cubeful_trials(pre_roll_board, templates, 2, select_cubes_ptr, n_select_cubes,
+    run_cubeful_trials(pre_roll_board, templates.data(), n_branches, select_cubes_ptr, n_select_cubes,
                        branch_equity.data(), trial_cubeless.data(),
                        nullptr, nullptr, std::move(progress));
 
     // Aggregate results: cubeful equities + cubeless probs (all from same trials)
     double sum_nd = 0, sum_nd_sq = 0;
     double sum_dt = 0, sum_dt_sq = 0;
+    double sum_db = 0, sum_db_sq = 0;
     std::array<double, NUM_OUTPUTS> sum_probs = {0,0,0,0,0};
     std::array<double, NUM_OUTPUTS> sum_probs_sq = {0,0,0,0,0};
     double sum_cl_eq = 0, sum_cl_eq_sq = 0;
 
     for (int t = 0; t < n_trials; ++t) {
-        double nd = branch_equity[2 * t];
-        double dt = branch_equity[2 * t + 1];
+        double nd = branch_equity[n_branches * t];
+        double dt = n_branches > 1 ? branch_equity[n_branches * t + 1] : nd;
+        if (n_branches == 3) {
+            double db = branch_equity[n_branches * t + 2];
+            sum_db += db; sum_db_sq += db * db;
+        }
         sum_nd += nd; sum_nd_sq += nd * nd;
         sum_dt += dt; sum_dt_sq += dt * dt;
 
@@ -3063,6 +3063,8 @@ RolloutStrategy::CubefulRolloutResult RolloutStrategy::cubeful_cube_decision(
     double var_dt = (sum_dt_sq / n_trials) - (result.dt_equity * result.dt_equity);
     if (var_dt < 0) var_dt = 0;
     result.dt_se = std::sqrt(var_dt / n_trials);
+    result.db_equity = sum_db / n_trials;
+    result.db_se = std::sqrt(std::max(0., sum_db_sq/n_trials - result.db_equity*result.db_equity)/n_trials);
 
     // Cubeless: mean probs and SEs from the same trial games
     for (int k = 0; k < NUM_OUTPUTS; ++k) {
@@ -3113,8 +3115,6 @@ RolloutStrategy::RecordedPaths RolloutStrategy::record_paths(
         fail("requires N-ply (not truncated-rollout) checker and cube evaluators");
     if (basis_cube <= 0) fail("requires basis_cube > 0");
     if (cube_is_dead(branch_cube)) fail("requires a live cube (below max_cube_value)");
-    if (!branch_cube.is_money() && branch_cube.max_cube_value != 0)
-        fail("requires max_cube_value == 0 in match play");
     if (check_game_over(pre_roll_board) != GameResult::NOT_OVER)
         fail("the position is already over");
 
@@ -3194,18 +3194,13 @@ RolloutStrategy::CubefulRolloutResult RolloutStrategy::cubeful_cube_decision_bat
     const int max_batches = config_.max_batches > 0 ? config_.max_batches : 1;
 
     // Branch templates (identical to cubeful_cube_decision).
-    CubefulBranch nd_template{};
-    nd_template.cube = cube;
-    nd_template.basis_cube = cube.cube_value;
-    CubefulBranch dt_template{};
-    dt_template.cube = cube;
-    dt_template.cube.cube_value = 2 * cube.cube_value;
-    dt_template.cube.owner = CubeOwner::OPPONENT;
-    dt_template.basis_cube = cube.cube_value;
+    std::array<CubefulBranch, 3> templates{};
+    const int n_branches = cube_decision_branches(cube, templates);
 
     struct CubefulTrialResult {
         double nd_equity;
         double dt_equity;
+        double db_equity;
         TrialResult cubeless;
     };
     std::vector<CubefulTrialResult> trial_results(n_trials);
@@ -3215,12 +3210,12 @@ RolloutStrategy::CubefulRolloutResult RolloutStrategy::cubeful_cube_decision_bat
     const bool uses_move1_cache =
         (config_.truncation_depth == 0) || (config_.truncation_depth > 1);
 
-    std::array<CubeInfo, 2> select_cubes_for_cache{nd_template.cube, dt_template.cube};
+    std::array<CubeInfo, 3> select_cubes_for_cache{templates[0].cube, templates[1].cube, templates[2].cube};
     const CubeInfo* select_cubes_ptr = nullptr;
     int n_select_cubes = 0;
     if (config_.cubeful_trial_moves) {
         select_cubes_ptr = select_cubes_for_cache.data();
-        n_select_cubes = 2;
+        n_select_cubes = n_branches;
     }
 
     // Move0/Move1 caches are prefilled ONCE and reused across every batch: they
@@ -3308,6 +3303,7 @@ RolloutStrategy::CubefulRolloutResult RolloutStrategy::cubeful_cube_decision_bat
     //      seed so the trial paths are independent; the caches above are reused. ----
     double sum_nd = 0, sum_nd_sq = 0;
     double sum_dt = 0, sum_dt_sq = 0;
+    double sum_db = 0, sum_db_sq = 0;
     std::array<double, NUM_OUTPUTS> sum_probs = {0, 0, 0, 0, 0};
     std::array<double, NUM_OUTPUTS> sum_probs_sq = {0, 0, 0, 0, 0};
     double sum_cl_eq = 0, sum_cl_eq_sq = 0;
@@ -3330,12 +3326,13 @@ RolloutStrategy::CubefulRolloutResult RolloutStrategy::cubeful_cube_decision_bat
 
         if (n_threads == 1) {
             for (int t = 0; t < n_trials; ++t) {
-                CubefulBranch branches[2] = {nd_template, dt_template};
+                auto branches = templates;
                 trial_results[t].cubeless = run_trial_unified(
-                    pre_roll_board, false, branches, 2,
+                    pre_roll_board, false, branches.data(), n_branches,
                     batch_dice[t].data(), max_moves, &move0_cache, &move1_cache);
                 trial_results[t].nd_equity = branches[0].final_equity;
-                trial_results[t].dt_equity = branches[1].final_equity;
+                trial_results[t].dt_equity = n_branches > 1 ? branches[1].final_equity : branches[0].final_equity;
+                trial_results[t].db_equity = branches[2].final_equity;
                 if (report_interval && ((t + 1) % report_interval == 0 || t + 1 == n_trials)) {
                     progress(t + 1, n_trials);
                 }
@@ -3356,12 +3353,13 @@ RolloutStrategy::CubefulRolloutResult RolloutStrategy::cubeful_cube_decision_bat
                     }
                     int end = std::min(start + chunk_size, n_trials);
                     for (int t = start; t < end; ++t) {
-                        CubefulBranch branches[2] = {nd_template, dt_template};
+                        auto branches = templates;
                         trial_results[t].cubeless = run_trial_unified(
-                            pre_roll_board, false, branches, 2,
+                            pre_roll_board, false, branches.data(), n_branches,
                             batch_dice[t].data(), max_moves, &move0_cache, &move1_cache);
                         trial_results[t].nd_equity = branches[0].final_equity;
-                        trial_results[t].dt_equity = branches[1].final_equity;
+                        trial_results[t].dt_equity = n_branches > 1 ? branches[1].final_equity : branches[0].final_equity;
+                        trial_results[t].db_equity = branches[2].final_equity;
                     }
                     if (report_interval) {
                         int done = completed_trials.fetch_add(end - start, std::memory_order_relaxed) + (end - start);
@@ -3382,6 +3380,8 @@ RolloutStrategy::CubefulRolloutResult RolloutStrategy::cubeful_cube_decision_bat
             double dt = trial_results[t].dt_equity;
             sum_nd += nd; sum_nd_sq += nd * nd;
             sum_dt += dt; sum_dt_sq += dt * dt;
+            double db = trial_results[t].db_equity;
+            sum_db += db; sum_db_sq += db * db;
             for (int k = 0; k < NUM_OUTPUTS; ++k) {
                 double v = trial_results[t].cubeless.probs[k];
                 sum_probs[k] += v;
@@ -3417,6 +3417,8 @@ RolloutStrategy::CubefulRolloutResult RolloutStrategy::cubeful_cube_decision_bat
     double var_dt = (sum_dt_sq / total_n) - (result.dt_equity * result.dt_equity);
     if (var_dt < 0) var_dt = 0;
     result.dt_se = std::sqrt(var_dt / total_n);
+    result.db_equity = sum_db / total_n;
+    result.db_se = std::sqrt(std::max(0., sum_db_sq/total_n - result.db_equity*result.db_equity)/total_n);
 
     for (int k = 0; k < NUM_OUTPUTS; ++k) {
         double mean_k = sum_probs[k] / total_n;
@@ -3501,12 +3503,11 @@ RolloutStrategy::CubefulPositionResult RolloutStrategy::cubeful_rollout_position
             auto t_probs = terminal_probs(gr_term);
             CubefulPositionResult tr;
             if (cube.is_money()) {
-                tr.cubeful_equity = cube.jacoby_active()
+                tr.cubeful_equity = cube.jacoby_active() && !cube_is_dead(cube)
                     ? (2.0 * static_cast<double>(t_probs[0]) - 1.0)
                     : static_cast<double>(cubeless_equity(t_probs));
             } else {
-                float mwc = cubeless_mwc(t_probs, cube.match.away1, cube.match.away2,
-                                         cube.cube_value, cube.match.is_crawford);
+                float mwc = cubeless_value(t_probs, cube);
                 tr.cubeful_equity = static_cast<double>(
                     mwc2eq(mwc, cube.match.away1, cube.match.away2,
                            cube.cube_value, cube.match.is_crawford));
@@ -3552,11 +3553,8 @@ RolloutStrategy::CubefulPositionResult RolloutStrategy::cubeful_rollout_position
     bool should_double, should_take;
     if (opp_cube.is_money()) {
         float equity_nd = static_cast<float>(cfr.nd_equity);
-        float actual_dt = static_cast<float>(cfr.dt_equity);
         float equity_dp = 1.0f;
-        float equity_dt = (opp_cube.beaver && actual_dt < 0.0f)
-            ? 2.0f * actual_dt  // Double/Beaver
-            : actual_dt;
+        float equity_dt = static_cast<float>(cfr.effective_dt(opp_cube));
         if (opp_can_double) {
             float best_double = std::min(equity_dt, equity_dp);
             should_double = (best_double > equity_nd);
@@ -3573,7 +3571,7 @@ RolloutStrategy::CubefulPositionResult RolloutStrategy::cubeful_rollout_position
         if (should_double && !should_take) {
             opt_se = 0.0;
         } else if (should_double) {
-            opt_se = cfr.dt_se;
+            opt_se = cfr.effective_dt_se(opp_cube);
         } else {
             opt_se = cfr.nd_se;
         }

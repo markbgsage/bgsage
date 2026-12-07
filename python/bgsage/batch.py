@@ -248,7 +248,8 @@ def batch_post_move_evaluate(
         jacoby: If True, gammons/backgammons don't count when cube is
             centered (money games only). Auto-disabled for match play.
         beaver: Allow a beaver in unlimited play.
-        max_cube_value: Maximum cube value, or 0 for an unlimited cube.
+        max_cube_value: Maximum cube, or 0 for uncapped play. Each position
+            can override this value using its own ``max_cube_value`` field.
 
     Returns:
         List of :class:`~bgsage.types.PostMoveAnalysis`, one per input position.
@@ -258,7 +259,7 @@ def batch_post_move_evaluate(
     vig_kwargs = _cube_vig_kwargs(weights, cube_vig)
 
     db = _load_bearoff_db(cube_vig == "branch_net")
-    # Build (board, CubeOwner[, cube_value, away1, away2, is_crawford]) tuples for C++
+    _validate_cube_limit(1, max_cube_value)
     cpp_positions = []
     for p in positions:
         board = list(p["board"])
@@ -267,12 +268,9 @@ def batch_post_move_evaluate(
         away2 = p.get("away2", 0)
         is_crawford = p.get("is_crawford", False)
         cube_value = p.get("cube_value", 1)
-        _validate_cube_limit(cube_value, max_cube_value)
-        if away1 > 0 or away2 > 0:
-            cpp_positions.append((board, cube_owner, cube_value,
-                                  away1, away2, is_crawford))
-        else:
-            cpp_positions.append((board, cube_owner, cube_value))
+        cap = p.get("max_cube_value", max_cube_value)
+        _validate_cube_limit(cube_value, cap)
+        cpp_positions.append((board, cube_owner, cube_value, away1, away2, is_crawford, cap))
 
     # Auto-disable Jacoby for match play positions
     has_match = any(p.get("away1", 0) > 0 or p.get("away2", 0) > 0 for p in positions)
@@ -452,7 +450,8 @@ def batch_checker_play(
         filter_threshold: Equity threshold for N-ply move filter.
         jacoby: Apply the Jacoby rule in unlimited play.
         beaver: Allow a beaver in unlimited play.
-        max_cube_value: Maximum cube value, or 0 for an unlimited cube.
+        max_cube_value: Maximum cube, or 0 for uncapped play. Each position
+            can override this value using its own ``max_cube_value`` field.
 
     Returns:
         List of :class:`~bgsage.types.CheckerPlayResult`, one per input
@@ -467,6 +466,7 @@ def batch_checker_play(
     is_pair = isinstance(weights, WeightConfigPair)
 
     # Build input dicts with CubeOwner enum for C++
+    _validate_cube_limit(1, max_cube_value)
     cpp_inputs = []
     for p in positions:
         d = {
@@ -475,8 +475,9 @@ def batch_checker_play(
             "die2": p["die2"],
             "cube_value": p.get("cube_value", 1),
             "cube_owner": resolve_owner(p.get("cube_owner", "centered")),
+            "max_cube_value": p.get("max_cube_value", max_cube_value),
         }
-        _validate_cube_limit(d["cube_value"], max_cube_value)
+        _validate_cube_limit(d["cube_value"], d["max_cube_value"])
         away1 = p.get("away1", 0)
         away2 = p.get("away2", 0)
         is_crawford = p.get("is_crawford", False)

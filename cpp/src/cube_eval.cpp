@@ -38,6 +38,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <memory>
 #include <mutex>
 #include <type_traits>
 #include <unordered_map>
@@ -48,6 +49,20 @@ namespace bgbot {
 namespace {
 
 constexpr int EVAL_MAX_CCI = 64;   // matches MAX_CCI in cube.cpp
+
+// Common searches fit on the stack. A wide batch or a deep tree with an
+// explicit four-cube branch can expand beyond the ordinary ND/DT pairs.
+template<class T, int N>
+class CubeScratch {
+    T local_[N];
+    std::unique_ptr<T[]> wide_;
+public:
+    T* storage(int count) {
+        if (count <= N) return local_;
+        wide_ = std::make_unique<T[]>(count);
+        return wide_.get();
+    }
+};
 
 // ======================== Cube-state helpers ========================
 
@@ -60,10 +75,11 @@ float resolve_cube_x_local(
     return cube_efficiency(probs, race, pp, op);
 }
 
-void make_cube_pos_local(
+int make_cube_pos_local(
     const CubeInfo input[], int cci, bool fTop,
     CubeInfo output[], bool fInvert)
 {
+    int count = 2 * cci;
     for (int ici = 0, i = 0; ici < cci; ici++) {
         if (input[ici].cube_value > 0) {
             output[i] = fInvert ? flip_cube_perspective(input[ici]) : input[ici];
@@ -77,11 +93,16 @@ void make_cube_pos_local(
             dt.cube_value = 2 * input[ici].cube_value;
             dt.owner = CubeOwner::OPPONENT;
             output[i] = fInvert ? flip_cube_perspective(dt) : dt;
+            if (dt.max_cube_value > 0 && can_beaver(input[ici])) {
+                dt.cube_value *= 2;
+                output[count++] = fInvert ? flip_cube_perspective(dt) : dt;
+            }
         } else {
             output[i].cube_value = -1;
         }
         i++;
     }
+    return count;
 }
 
 enum class CubeReply { PlayOn, Take, Pass };
@@ -90,37 +111,51 @@ struct CubeChoice {
     CubeReply reply;
     float equity;
     float take_scale;
+    int branch;
 };
 
-CubeChoice choose_cube_reply(float nd, float dt, const CubeInfo* pair)
+CubeChoice choose_cube_reply(int nd_index, int beaver_index, const float* values, const CubeInfo* cubes)
 {
-    if (pair[1].cube_value <= 0) return {CubeReply::PlayOn, nd, 1.0f};
-    const CubeInfo& cube = pair[0];
+    const float nd = values[nd_index];
+    int branch = nd_index + 1;
+    if (cubes[branch].cube_value <= 0) return {CubeReply::PlayOn, nd, 1.0f, nd_index};
+    const CubeInfo& cube = cubes[nd_index];
+    float dt = values[branch];
     float scale = 1.0f;
     float dp;
     if (cube.is_money()) {
-        scale = cube.beaver && dt < 0.0f ? 4.0f : 2.0f;
+        scale = cube.max_cube_value == 0 && can_beaver(cube) && dt < 0.0f ? 4.0f : 2.0f;
         dt *= scale;
+        if (beaver_index >= 0 && 4.0f * values[beaver_index] < dt) {
+            branch = beaver_index;
+            scale = 4.0f;
+            dt = scale * values[branch];
+        }
         dp = 1.0f;
     } else {
         dp = dp_mwc(cube.match.away1, cube.match.away2, cube.cube_value,
                     cube.match.is_crawford);
     }
     if (dt >= nd && dp >= nd) {
-        if (dt > dp) return {CubeReply::Pass, dp, scale};
-        return {CubeReply::Take, dt, scale};
+        if (dt > dp) return {CubeReply::Pass, dp, scale, branch};
+        return {CubeReply::Take, dt, scale, branch};
     }
-    return {CubeReply::PlayOn, nd, 1.0f};
+    return {CubeReply::PlayOn, nd, 1.0f, nd_index};
+}
+
+bool expanded_beaver(const CubeInfo* pair) {
+    return pair[1].cube_value > 0 && pair[0].max_cube_value > 0 && can_beaver(pair[0]);
 }
 
 void get_ecf3_local(
     float arCubeful[], int cci,
     const float arCf[], const CubeInfo aci[])
 {
+    int next_beaver = 2 * cci;
     for (int i = 0; i < cci; ++i) {
         const int nd = 2 * i;
-        const float dt = aci[nd + 1].cube_value > 0 ? arCf[nd + 1] : 0.0f;
-        arCubeful[i] = choose_cube_reply(arCf[nd], dt, &aci[nd]).equity;
+        const int beaver = expanded_beaver(&aci[nd]) ? next_beaver++ : -1;
+        arCubeful[i] = choose_cube_reply(nd, beaver, arCf, aci).equity;
     }
 }
 
@@ -463,8 +498,8 @@ std::array<float, NUM_OUTPUTS> pinned_post_probs(
 
 // A bearoff position reports the database's exact probabilities, as the
 // multi-ply search always has (MultiPlyStrategy::evaluate_probs); the tree
-// would average its leaf values instead. Equities still come from the tree.
-void exact_bearoff_pre_roll(const Strategy& strategy, const Board& board,
+// would average its leaf values instead.
+bool exact_bearoff_pre_roll(const Strategy& strategy, const Board& board,
                             std::array<float, NUM_OUTPUTS>& pre_roll_probs)
 {
     const Board flipped = flip(board);
@@ -474,10 +509,11 @@ void exact_bearoff_pre_roll(const Strategy& strategy, const Board& board,
             auto probs = bs->db().lookup_probs(flipped, /*post_move=*/true);
             clamp_probs_to_board(probs, flipped);
             pre_roll_probs = invert_probs(probs);
-            return;
+            return true;
         }
         s = &bs->base();
     }
+    return false;
 }
 
 // Compute leaf values from precomputed post-move probs of the previous
@@ -501,23 +537,30 @@ void leaf_from_post_probs(
         (cci > 0 && aci_in[0].cube_value > 0) ? aci_in[0] : CubeInfo{},
         board, race);
 
-    CubeInfo aci[EVAL_MAX_CCI * 2];
-    make_cube_pos_local(aci_in, cci, fTop, aci, false);
-
-    float arCf[EVAL_MAX_CCI * 2];
+    CubeScratch<CubeInfo, EVAL_MAX_CCI * 2> cube_scratch;
+    auto* aci = cube_scratch.storage(3 * cci);
+    const int expanded_cci = make_cube_pos_local(aci_in, cci, fTop, aci, false);
+    CubeScratch<float, EVAL_MAX_CCI * 2> value_scratch;
+    auto* arCf = value_scratch.storage(expanded_cci);
     // All expanded states share the canonical board evaluation. Only the
     // reference unlimited rules let us reuse a price across stakes by owner.
     std::array<float, NUM_OUTPUTS> canonical{};
     bool have_canonical = false;
     int exact_outcome = 0;
+    bool checked_fixed_award = false;
     std::array<bool, 3> priced{};
     std::array<float, 3> continuation{};
-    for (int i = 0; i < 2 * cci; i++) {
+    for (int i = 0; i < expanded_cci; i++) {
         if (aci[i].cube_value <= 0) {
             arCf[i] = 0.0f;
             continue;
         }
         if (cube_is_dead(aci[i])) {
+            if (!checked_fixed_award && fitted_cube_vig_supported(aci[i], strategy.cube_vig_model())) {
+                exact_outcome = ridge_detail::certain_next_award(board, player_borne_off(board));
+                if (exact_outcome) pre_roll_probs = terminal_probs(static_cast<GameResult>(exact_outcome));
+                checked_fixed_award = true;
+            }
             arCf[i] = cubeless_value(pre_roll_probs, aci[i]);
             continue;
         }
@@ -604,19 +647,24 @@ constexpr std::array<DiceRoll21, 21> ALL_ROLLS_21 = {{
 // Finish an opponent-roll breakdown using the branch chosen before the roll.
 void settle_opponent_rolls(
     PlayerRollDetail& detail, int nd, int initial_cube, const CubeInfo* cubes,
-    const float* averages, const float roll_cf[][EVAL_MAX_CCI * 2])
+    const float* averages, const float* roll_cf, int cci, int stride)
 {
-    const auto choice = choose_cube_reply(averages[nd], averages[nd + 1], &cubes[nd]);
+    int beaver = -1;
+    if (expanded_beaver(&cubes[nd])) {
+        beaver = 2 * cci;
+        for (int branch = 0; branch < nd; branch += 2)
+            beaver += expanded_beaver(&cubes[branch]);
+    }
+    const auto choice = choose_cube_reply(nd, beaver, averages, cubes);
     if (choice.reply == CubeReply::Pass) {
         detail.opponent_dp = true;
         detail.opponent_rolls.clear();
         return;
     }
-    const bool took = choice.reply == CubeReply::Take;
-    const int branch = nd + took;
+    const int branch = choice.branch;
     const auto& cube = cubes[nd];
     for (int r = 0; r < 21; ++r) {
-        const float raw = roll_cf[r][branch] / ALL_ROLLS_21[r].weight;
+        const float raw = roll_cf[r * stride + branch] / ALL_ROLLS_21[r].weight;
         detail.opponent_rolls[r].cubeful_equity = cube.is_money()
             ? raw * choice.take_scale * cube.cube_value / initial_cube
             : mwc2eq(raw, cube.match.away2, cube.match.away1,
@@ -767,11 +815,13 @@ void cubeful_eval_recursive(
     }
 
     // Internal node: expand cube states, iterate 21 rolls.
-    CubeInfo aci[EVAL_MAX_CCI * 2];
-    make_cube_pos_local(aciCubePos, cci, fTop, aci, true);
-    const int expanded_cci = 2 * cci;
+    CubeScratch<CubeInfo, EVAL_MAX_CCI * 2> cube_scratch;
+    auto* aci = cube_scratch.storage(3 * cci);
+    const int expanded_cci = make_cube_pos_local(aciCubePos, cci, fTop, aci, true);
 
-    float arCf[EVAL_MAX_CCI * 2] = {};
+    CubeScratch<float, EVAL_MAX_CCI * 2> value_scratch;
+    auto* arCf = value_scratch.storage(expanded_cci);
+    std::fill_n(arCf, expanded_cci, 0.0f);
     std::array<float, NUM_OUTPUTS> probsAccum = {};
 
     static constexpr int MOVE_FILTER_THRESHOLD = 16;
@@ -841,7 +891,8 @@ void cubeful_eval_recursive(
 
         const auto& roll = ALL_ROLLS_21[r];
         const float w = static_cast<float>(roll.weight);
-        float arCfLocal[EVAL_MAX_CCI * 2];
+        CubeScratch<float, EVAL_MAX_CCI * 2> local_scratch;
+        auto* arCfLocal = local_scratch.storage(expanded_cci);
         auto record_roll = [&](const Board& chosen, bool terminal,
                                const std::array<float, NUM_OUTPUTS>& next_probs) {
             if (capture_player_rolls) {
@@ -1000,34 +1051,35 @@ void cubeful_eval_recursive(
     // claim rolls starting with the expensive doubles and reduce in fixed
     // dice order. Keep the existing chunk dispatch for small or nested jobs.
     std::array<std::array<float, NUM_OUTPUTS>, 21> roll_probs{};
-    float roll_cf[21][EVAL_MAX_CCI * 2];
+    CubeScratch<float, 21 * EVAL_MAX_CCI * 2> roll_scratch;
+    float* roll_cf = roll_scratch.storage(21 * expanded_cci);
 
     if (ctx.checker && allow_parallel && ctx.n_threads >= 2 && ctx.n_threads <= 21) {
         // Each checker endpoint owns this many lanes. Its caller may already
         // occupy a pool worker, so it must be able to finish its own rolls.
         multipy_cooperative_for(21, ctx.n_threads, [&](int r) {
-            eval_roll(r, roll_cf[r], roll_probs[r]);
+            eval_roll(r, roll_cf + r * expanded_cci, roll_probs[r]);
         });
     } else if (allow_parallel && ctx.n_threads >= 4 && ctx.n_threads <= 21) {
         std::atomic<int> next_roll{0};
         multipy_parallel_run(ctx.n_threads, [&] {
             for (int r = next_roll.fetch_add(1, std::memory_order_relaxed); r < 21;
                  r = next_roll.fetch_add(1, std::memory_order_relaxed)) {
-                eval_roll(r, roll_cf[r], roll_probs[r]);
+                eval_roll(r, roll_cf + r * expanded_cci, roll_probs[r]);
             }
         });
     } else if (allow_parallel && ctx.n_threads > 1) {
         multipy_parallel_for(21, std::min(ctx.n_threads, 21), [&](int r) {
-            eval_roll(r, roll_cf[r], roll_probs[r]);
+            eval_roll(r, roll_cf + r * expanded_cci, roll_probs[r]);
         });
     } else {
         for (int r = 0; r < 21; ++r) {
-            eval_roll(r, roll_cf[r], roll_probs[r]);
+            eval_roll(r, roll_cf + r * expanded_cci, roll_probs[r]);
         }
     }
 
     for (int r = 0; r < 21; ++r) {
-        for (int i = 0; i < expanded_cci; i++) arCf[i] += roll_cf[r][i];
+        for (int i = 0; i < expanded_cci; i++) arCf[i] += roll_cf[r * expanded_cci + i];
         for (int k = 0; k < NUM_OUTPUTS; k++) probsAccum[k] += roll_probs[r][k];
     }
 
@@ -1061,21 +1113,21 @@ void cubeful_eval_recursive(
         const auto& cube = aciCubePos[0];
         for (int r = 0; r < 21; ++r) {
             const int weight = ALL_ROLLS_21[r].weight;
-            const float nd = roll_cf[r][0] / weight;
-            const float dt = roll_cf[r][2] / weight;
+            const float nd = roll_cf[r * expanded_cci] / weight;
+            const float dt = roll_cf[r * expanded_cci + 2] / weight;
             details->nd_player_rolls[r].cubeful_equity = is_money ? -nd
                 : mwc2eq(1.0f - nd, cube.match.away1, cube.match.away2,
                          cube.cube_value, cube.match.is_crawford);
             details->dt_player_rolls[r].cubeful_equity = is_money ? -2.0f * dt
                 : mwc2eq(1.0f - dt, cube.match.away1, cube.match.away2,
-                         2 * cube.cube_value, cube.match.is_crawford);
+                         aciCubePos[1].cube_value, cube.match.is_crawford);
         }
     } else if (details) {
         const int initial_cube = aciCubePos[0].cube_value;
         settle_opponent_rolls(details->nd_player_rolls[first_roll], 0,
-                              initial_cube, aci, arCf, roll_cf);
+                              initial_cube, aci, arCf, roll_cf, cci, expanded_cci);
         settle_opponent_rolls(details->dt_player_rolls[first_roll], 4,
-                              initial_cube, aci, arCf, roll_cf);
+                              initial_cube, aci, arCf, roll_cf, cci, expanded_cci);
     }
     if (all_dead) {
         // Derive dead-node equities from the node probs so the value is
@@ -1312,25 +1364,45 @@ static void cube_decision_nply_multi_impl(
         return;
     }
 
-    const int n_states = 2 * n_cubes;
-    CubeInfo aciCubePos[EVAL_MAX_CCI];
+    int n_states = 2 * n_cubes;
+    CubeInfo aciCubePos[3 * EVAL_MAX_CCI / 2];
     for (int i = 0; i < n_cubes; ++i) {
         aciCubePos[2 * i]     = cubes[i];
         aciCubePos[2 * i + 1] = cubes[i];
-        aciCubePos[2 * i + 1].cube_value = 2 * cubes[i].cube_value;
-        aciCubePos[2 * i + 1].owner      = CubeOwner::OPPONENT;
+        if (cubes[i].max_cube_value > 1 && cube_is_dead(cubes[i])) continue;
+        CubeInfo& take = aciCubePos[2 * i + 1];
+        take.cube_value *= 2;
+        take.owner = CubeOwner::OPPONENT;
+        if (cubes[i].max_cube_value > 0 && can_beaver(cubes[i])) {
+            aciCubePos[n_states] = take;
+            aciCubePos[n_states++].cube_value *= 2;
+        }
     }
 
     n_threads = root_roll_threads(board, n_plies, n_threads);
     EvalCtx ctx{&strategy, move_filter, n_plies, n_threads, deep_prefilter};
     ctx.pinned_nn = pinned;
     const bool allow_parallel = n_threads > 1 && n_plies >= 2;
-    float arCubeful[EVAL_MAX_CCI];
+    float arCubeful[3 * EVAL_MAX_CCI / 2];
     cubeful_eval_recursive(board, aciCubePos, n_states, ctx, n_plies, /*fTop=*/true,
                    arCubeful, probs_out, allow_parallel, details);
-    if (probs_out) exact_bearoff_pre_roll(strategy, board, *probs_out);
+    // A frozen branch is a fixed-stake wager on the six outcomes. An exact
+    // bearoff lookup supplies those probabilities whenever it is available.
+    const bool has_frozen_branch = std::any_of(aciCubePos, aciCubePos + n_states,
+        [](const CubeInfo& ci) { return ci.max_cube_value > 1 && cube_is_dead(ci); });
+    std::array<float, NUM_OUTPUTS> fixed_probs;
+    auto& reported = probs_out ? *probs_out : fixed_probs;
+    if ((probs_out || has_frozen_branch) && exact_bearoff_pre_roll(strategy, board, reported)
+            && has_frozen_branch) {
+        for (int i = 0; i < n_states; ++i) {
+            const auto& ci = aciCubePos[i];
+            if (ci.max_cube_value > 1 && cube_is_dead(ci))
+                arCubeful[i] = cubeless_value(reported, ci);
+        }
+    }
 
     // Unpack per-branch decisions — identical to cube_decision_nply_multi.
+    int next_beaver = 2 * n_cubes;
     for (int i = 0; i < n_cubes; ++i) {
         const CubeInfo& cube = cubes[i];
         float nd_raw = arCubeful[2 * i];
@@ -1344,11 +1416,14 @@ static void cube_decision_nply_multi_impl(
             float actual_dt = 2.0f * dt_raw;
             result.equity_dp = 1.0f;
 
-            if (cube.beaver && actual_dt < 0.0f) {
-                result.equity_dt = 2.0f * actual_dt;
-                result.is_beaver = true;
-            } else {
-                result.equity_dt = actual_dt;
+            result.equity_dt = actual_dt;
+            if (can_beaver(cube)) {
+                const float beaver = cube.max_cube_value > 0
+                    ? 4.0f * arCubeful[next_beaver++] : 2.0f * actual_dt;
+                if (beaver < actual_dt) {
+                    result.equity_dt = beaver;
+                    result.is_beaver = beaver <= result.equity_dp;
+                }
             }
         } else {
             int away1 = cube.match.away1;
@@ -1370,6 +1445,10 @@ static void cube_decision_nply_multi_impl(
             result.should_double = false;
             result.should_take = true;
             result.optimal_equity = result.equity_nd;
+            if (cube.max_cube_value > 1 && cube_is_dead(cube)) {
+                result.equity_dt = result.equity_nd;
+                if (details) details->dt_player_rolls = details->nd_player_rolls;
+            }
         } else if (is_money) {
             float best_double = std::min(result.equity_dt, result.equity_dp);
             result.should_double = (best_double > result.equity_nd);

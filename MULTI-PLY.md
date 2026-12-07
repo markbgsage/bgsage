@@ -156,9 +156,11 @@ current state and allows the next roller to decide whether to double.
    valid cube state. At 1P, evaluate the flipped post-move board once, invert
    and clamp the probabilities, then compute all leaf equities.
 2. Expand each state into a no-double branch and, when permitted, a
-   double/take branch at twice the cube with the opponent owning it. An
-   unavailable state has `cube_value = −1`. At the root of a cube decision
-   the ND/DT pair already exists, so the root suppresses another double.
+   double/take branch at twice the cube with the opponent owning it. With a
+   finite cap, a legal beaver adds a separate continuation at four times the
+   cube, still owned by the receiver. An unavailable state has
+   `cube_value = −1`. The opening branches already specify the offer, so the
+   root suppresses another double.
 3. For each of the 21 unordered rolls, generate legal endpoints and choose
    one move by the rule in section 6. All active cube states share that
    endpoint. The cube states swap owners and away scores when the turn changes.

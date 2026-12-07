@@ -71,19 +71,20 @@ inline bool can_double(const CubeInfo& ci) {
     return ci.owner == CubeOwner::CENTERED || ci.owner == CubeOwner::PLAYER;
 }
 
+// Availability of an immediate beaver in the hypothetical offered branch.
+// The comparison avoids multiplying the current stake by four.
+inline bool can_beaver(const CubeInfo& ci) {
+    return ci.is_money() && ci.beaver &&
+           (ci.max_cube_value == 0 || ci.cube_value <= ci.max_cube_value / 4);
+}
+
 // True when the cube can never be turned again.
 // Used to skip all cubeful overhead (Janowski, cubeful VR, cube checks).
 // Typical use: max_cube_value=1 makes the entire game cubeless.
 inline bool cube_is_dead(const CubeInfo& ci) {
-    // STRUCTURAL cap only (max_cube_value=1 makes the whole game cubeless).
-    //
-    // Deliberately NOT match-aware. Widening this to cover match-dead cubes is
-    // correct in principle but flips cube_active off in the rollout trial loop,
-    // and is_match is derived from cube_active (rollout.cpp), so a match
-    // position starts being treated with money conventions -- and it made a 2T
-    // checker play on a match-dead cube 20x slower (0.59s -> 11.9s). The
-    // match-aware rule lives in is_dead_cube() in cube.cpp, which is what the
-    // Janowski conversion consults; see that function.
+    // A rule cap is independent of match-score cube ownership. Score-based
+    // dead cubes are handled by is_dead_cube() during conversion. A fixed
+    // match stake still uses the MET for checker play and settlement.
     return ci.max_cube_value > 0 && ci.cube_value >= ci.max_cube_value;
 }
 
@@ -184,7 +185,7 @@ inline float cube_vig_cubeless(const std::array<float, NUM_OUTPUTS>& probs,
 
 inline float cube_vig_cubeless(const std::array<float, NUM_OUTPUTS>& probs,
                                const CubeInfo& ci, CubeVigModel mode) {
-    return mode == CubeVigModel::BranchNet && ci.max_cube_value == 0 && ci.cube_x_override < 0.f
+    return mode == CubeVigModel::BranchNet && ci.max_cube_value != 1 && ci.cube_x_override < 0.f
            ? cube_vig_cubeless(probs, ci) : cubeless_equity(probs);
 }
 

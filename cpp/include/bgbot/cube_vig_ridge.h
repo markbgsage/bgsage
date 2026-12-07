@@ -34,7 +34,7 @@ inline bool fitted_cube_vig_supported(const CubeInfo& cube) {
 inline bool fitted_cube_vig_supported(const CubeInfo& cube, CubeVigModel mode) {
     if (mode == CubeVigModel::Ridge) return ridge_cube_vig_supported(cube);
     return mode == CubeVigModel::BranchNet && cube.cube_value > 0 &&
-           cube.max_cube_value == 0 && cube.cube_x_override < 0.0f;
+           cube.max_cube_value != 1 && cube.cube_x_override < 0.0f;
 }
 
 namespace ridge_detail {

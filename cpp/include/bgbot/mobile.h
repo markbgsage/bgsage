@@ -30,6 +30,9 @@ void bgsage_mobile_destroy(BgsageMobileEngine* engine);
 // native caller falls back to the cloud. Does not produce a partial result.
 char* bgsage_mobile_analyze(BgsageMobileEngine* engine, int operation,
     const BgsageMobileRequest* request);
+// Set an explicit maximum cube (power of two >= 2). Zero selects uncapped play.
+char* bgsage_mobile_analyze_with_cube_limit(BgsageMobileEngine* engine, int operation,
+    const BgsageMobileRequest* request, int max_cube_value);
 void bgsage_mobile_free(char* text);
 const char* bgsage_mobile_last_error(void);
 

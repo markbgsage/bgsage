@@ -87,13 +87,20 @@ extern "C" const char* bgsage_mobile_last_error() { return last_error.c_str(); }
 
 extern "C" char* bgsage_mobile_analyze(BgsageMobileEngine* e, int operation,
     const BgsageMobileRequest* request) {
+    return bgsage_mobile_analyze_with_cube_limit(e, operation, request, 0);
+}
+extern "C" char* bgsage_mobile_analyze_with_cube_limit(BgsageMobileEngine* e, int operation,
+    const BgsageMobileRequest* request, int max_cube_value) {
     try {
         if(!e || !request) throw std::invalid_argument("engine unavailable");
         const auto& r=*request; validate(r,operation);
+        if(max_cube_value && (max_cube_value<2 || (max_cube_value & (max_cube_value-1)) ||
+                             r.cube_value>max_cube_value))
+            throw std::invalid_argument("invalid maximum cube value");
         Board board{}; std::copy(r.board,r.board+26,board.begin());
         CubeInfo ci{r.cube_value,static_cast<CubeOwner>(r.cube_owner),
             {r.away1,r.away2,r.is_crawford!=0},-1.0f,
-            r.away1==0 && r.jacoby!=0,r.away1==0 && r.beaver!=0};
+            r.away1==0 && r.jacoby!=0,r.away1==0 && r.beaver!=0,max_cube_value};
         const auto deadline=std::chrono::steady_clock::now()+std::chrono::milliseconds(r.budget_ms);
         const auto check_budget=[&] { if(std::chrono::steady_clock::now()>deadline) throw std::runtime_error("native budget exceeded"); };
         std::ostringstream s; s.imbue(std::locale::classic()); s << std::setprecision(17) << std::boolalpha;

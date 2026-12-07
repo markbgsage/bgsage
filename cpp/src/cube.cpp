@@ -231,12 +231,12 @@ static int get_cube_prime_value(int away_i, int away_j, int cv) {
 //
 // Parameters use 1-indexed away values. Gammon ratios are from the player's
 // perspective: rG0/rBG0 for player's wins, rG1/rBG1 for player's losses.
-void get_match_points(
+static void match_points_with_limit(
     int away1, int away2, int cv, bool craw,
     float rG0, float rBG0,        // gammon/bg ratios for player's wins
     float rG1, float rBG1,        // gammon/bg ratios for player's losses
     float& player_cp,             // out: player's cash point
-    float& opp_cp)                // out: opponent's cash point
+    float& opp_cp, int cap)       // cap=0 uses the score's natural cube limit
 {
     // 0-indexed away values (GNUbg convention)
     int idx0 = away1 - 1;
@@ -249,7 +249,7 @@ void get_match_points(
     // Find the dead cube level: highest cube where both can survive a recube
     int nDead = cv;
     int nMax = 0;
-    while (idx0 >= 2 * nDead && idx1 >= 2 * nDead) {
+    while (idx0 >= 2 * nDead && idx1 >= 2 * nDead && (!cap || nDead < cap/2)) {
         nMax++;
         nDead *= 2;
     }
@@ -262,9 +262,10 @@ void get_match_points(
          nCubeValue >>= 1, n--) {
         // Auto-redouble primes at this cube level (0-indexed comparisons)
         int prime[2];
-        prime[0] = (idx0 < 2*nCubeValue && idx1 >= 2*nCubeValue)
+        const bool auto_redouble = !cap || nCubeValue <= cap/4;
+        prime[0] = (auto_redouble && idx0 < 2*nCubeValue && idx1 >= 2*nCubeValue)
                    ? 2*nCubeValue : nCubeValue;
-        prime[1] = (idx1 < 2*nCubeValue && idx0 >= 2*nCubeValue)
+        prime[1] = (auto_redouble && idx1 < 2*nCubeValue && idx0 >= 2*nCubeValue)
                    ? 2*nCubeValue : nCubeValue;
 
         for (int k = 0; k < 2; k++) {
@@ -277,7 +278,7 @@ void get_match_points(
             float gW = arG[k], bgW = arBG[k];       // doubler's wins
             float gL = arG[1-k], bgL = arBG[1-k];   // doubler's losses
 
-            if (id < 2*nCubeValue || it < 2*nCubeValue) {
+            if (id < 2*nCubeValue || it < 2*nCubeValue || (cap && nCubeValue >= cap/2)) {
                 // Dead cube: at least one player can't survive a recube.
                 // Use doubler's own prime for BOTH DTW and DTL.
                 // The effective cube after DT (with possible auto-redouble) is
@@ -333,10 +334,17 @@ void get_match_points(
     opp_cp = arCPLive[1][0];
 }
 
+void get_match_points(int away1, int away2, int cv, bool craw,
+                      float rG0, float rBG0, float rG1, float rBG1,
+                      float& player_cp, float& opp_cp) {
+    match_points_with_limit(away1, away2, cv, craw, rG0, rBG0, rG1, rBG1,
+                            player_cp, opp_cp, 0);
+}
+
 static float cl2cf_match_centered(
     const std::array<float, NUM_OUTPUTS>& probs,
     const CubeInfo& cube,
-    float cube_x)
+    float cube_x, int cap)
 {
     int away1 = cube.match.away1;
     int away2 = cube.match.away2;
@@ -386,8 +394,8 @@ static float cl2cf_match_centered(
 
     // Compute live-cube cash points using recursive algorithm (GNUbg GetPoints).
     float player_cp, opp_cp;
-    get_match_points(away1, away2, cv, craw, rG0, rBG0, rG1, rBG1,
-                     player_cp, opp_cp);
+    match_points_with_limit(away1, away2, cv, craw, rG0, rBG0, rG1, rBG1,
+                            player_cp, opp_cp, cap);
 
     // Convert to the thresholds used in the piecewise interpolation
     float opp_tg = 1.0f - opp_cp;   // Below this P(win), opponent is too good
@@ -435,7 +443,7 @@ static float cl2cf_match_centered(
 static float cl2cf_match_owned(
     const std::array<float, NUM_OUTPUTS>& probs,
     const CubeInfo& cube,
-    float cube_x)
+    float cube_x, int cap)
 {
     int away1 = cube.match.away1;
     int away2 = cube.match.away2;
@@ -482,8 +490,8 @@ static float cl2cf_match_owned(
 
     // Player's cash point using recursive algorithm (GNUbg GetPoints)
     float player_cp_val, opp_cp_val;
-    get_match_points(away1, away2, cv, craw, rG0, rBG0, rG1, rBG1,
-                     player_cp_val, opp_cp_val);
+    match_points_with_limit(away1, away2, cv, craw, rG0, rBG0, rG1, rBG1,
+                            player_cp_val, opp_cp_val, cap);
     float player_tg = player_cp_val;
 
     float mwc_live;
@@ -516,7 +524,7 @@ static float cl2cf_match_owned(
 static float cl2cf_match_unavailable(
     const std::array<float, NUM_OUTPUTS>& probs,
     const CubeInfo& cube,
-    float cube_x)
+    float cube_x, int cap)
 {
     int away1 = cube.match.away1;
     int away2 = cube.match.away2;
@@ -563,8 +571,8 @@ static float cl2cf_match_unavailable(
 
     // Opponent's cash point using recursive algorithm (GNUbg GetPoints)
     float player_cp_val, opp_cp_val;
-    get_match_points(away1, away2, cv, craw, rG0, rBG0, rG1, rBG1,
-                     player_cp_val, opp_cp_val);
+    match_points_with_limit(away1, away2, cv, craw, rG0, rBG0, rG1, rBG1,
+                            player_cp_val, opp_cp_val, cap);
     float opp_tg = 1.0f - opp_cp_val;
 
     float mwc_live;
@@ -590,25 +598,29 @@ static float cl2cf_match_unavailable(
     return mwc_dead * (1.0f - cube_x) + mwc_live * cube_x;
 }
 
-float cl2cf_match(const std::array<float, NUM_OUTPUTS>& probs,
-                  const CubeInfo& cube, float cube_x)
+static float match_mwc_with_limit(const std::array<float, NUM_OUTPUTS>& probs,
+                                  const CubeInfo& cube, float cube_x, int cap)
 {
     // Dead cube: return cubeless MWC directly
     if (is_dead_cube(cube)) {
-        return cubeless_mwc(probs, cube.match.away1, cube.match.away2,
-                            cube.cube_value, cube.match.is_crawford);
+        return cubeless_value(probs, cube);
     }
 
     // Dispatch by cube ownership
     switch (cube.owner) {
         case CubeOwner::CENTERED:
-            return cl2cf_match_centered(probs, cube, cube_x);
+            return cl2cf_match_centered(probs, cube, cube_x, cap);
         case CubeOwner::PLAYER:
-            return cl2cf_match_owned(probs, cube, cube_x);
+            return cl2cf_match_owned(probs, cube, cube_x, cap);
         case CubeOwner::OPPONENT:
-            return cl2cf_match_unavailable(probs, cube, cube_x);
+            return cl2cf_match_unavailable(probs, cube, cube_x, cap);
     }
     return 0.0f;  // unreachable
+}
+
+float cl2cf_match(const std::array<float, NUM_OUTPUTS>& probs,
+                  const CubeInfo& cube, float cube_x) {
+    return match_mwc_with_limit(probs, cube, cube_x, 0);
 }
 
 float cl2cf(const std::array<float, NUM_OUTPUTS>& probs,
@@ -620,8 +632,7 @@ float cl2cf(const std::array<float, NUM_OUTPUTS>& probs,
             return cubeless_equity(probs);
         }
         // Match play: return cubeless MWC converted to equity
-        float mwc = cubeless_mwc(probs, cube.match.away1, cube.match.away2,
-                                  cube.cube_value, cube.match.is_crawford);
+        float mwc = cubeless_value(probs, cube);
         return mwc2eq(mwc, cube.match.away1, cube.match.away2,
                       cube.cube_value, cube.match.is_crawford);
     }
@@ -749,7 +760,7 @@ static CubeDecision cube_decision_1ply_match(
 
     // When cube is dead via max_cube_value, return cubeless MWC as equity.
     if (cube_is_dead(cube)) {
-        float mwc = cubeless_mwc(probs, away1, away2, cv, craw);
+        float mwc = cubeless_value(probs, cube);
         float eq = mwc2eq(mwc, away1, away2, cv, craw);
         result.equity_nd = eq;
         result.equity_dt = eq;
@@ -847,13 +858,15 @@ using Probabilities = std::array<float, NUM_OUTPUTS>;
 float award_equity(int award, const CubeInfo& cube) {
     if (cube.is_money()) return static_cast<float>(award);
     const auto& m = cube.match;
-    float mwc = get_met_after(m.away1, m.away2, std::abs(award) * cube.cube_value,
-                              award > 0, m.is_crawford);
+    const int points = static_cast<int>(std::min<int64_t>(
+        std::max(m.away1, m.away2), int64_t(std::abs(award)) * cube.cube_value));
+    float mwc = get_met_after(m.away1, m.away2, points, award > 0, m.is_crawford);
     return mwc2eq(mwc, m.away1, m.away2, cube.cube_value, m.is_crawford);
 }
 
 ridge_detail::EquityBounds rule_bounds(const ridge_detail::OutcomeLimits& limits,
                                        const CubeInfo& cube, float cubeless) {
+    if (cube_is_dead(cube)) return {cubeless, cubeless};
     if (cube.jacoby_active()) return {-1.f, 1.f};
     float low = award_equity(-static_cast<int>(limits.max_loss), cube);
     float high = award_equity(static_cast<int>(limits.max_win), cube);
@@ -865,23 +878,31 @@ ridge_detail::EquityBounds rule_bounds(const ridge_detail::OutcomeLimits& limits
 }
 
 CubeInfo accepted_cube(CubeInfo cube) {
-    cube.cube_value *= 2;
+    if (cube.cube_value <= std::numeric_limits<int>::max()/2) cube.cube_value *= 2;
+    else cube.cube_value = std::numeric_limits<int>::max();
     cube.owner = CubeOwner::OPPONENT;
     return cube;
 }
 
 // Keep both continuations in their own stake's normalized units until the
 // response to an offer is priced. In match play the two scales depend on MET.
-CubeDecision transferred_decision(float nd, float take, const CubeInfo& cube) {
+CubeDecision transferred_decision(float nd, float take, const CubeInfo& cube,
+                                  float beaver_price = std::numeric_limits<float>::infinity()) {
     CubeDecision result{};
     result.equity_nd = nd;
     result.equity_dp = 1.f;
-    result.is_beaver = cube.is_money() && cube.beaver && take < 0.f;
     if (cube.is_money()) {
-        result.equity_dt = (result.is_beaver ? 4.f : 2.f) * take;
+        result.equity_dt = 2.f * take;
+        if (can_beaver(cube)) {
+            if (!cube.max_cube_value) beaver_price = 4.f * take;
+            if (beaver_price < result.equity_dt) {
+                result.equity_dt = beaver_price;
+                result.is_beaver = beaver_price <= result.equity_dp;
+            }
+        }
     } else {
         const auto& m = cube.match;
-        const float mwc = eq2mwc(take, m.away1, m.away2, 2 * cube.cube_value, m.is_crawford);
+        const float mwc = eq2mwc(take, m.away1, m.away2, accepted_cube(cube).cube_value, m.is_crawford);
         result.equity_dt = mwc2eq(mwc, m.away1, m.away2, cube.cube_value, m.is_crawford);
     }
     const bool legal = can_double(cube);
@@ -894,10 +915,103 @@ CubeDecision transferred_decision(float nd, float take, const CubeInfo& cube) {
 }
 
 #include "cube_vig_match_fast.inc"
+
+// Truncate the live-cube recursion at the last permitted double. Its take
+// buys no recube, so its cash point is the dead doubled game's break-even
+// probability against a one-point pass. One level down, interpolate between
+// a win and passing the receiver's future redouble at their cash point.
+float finite_money_delta(const Probabilities& p, const CubeInfo& ci, float life) {
+    float W, L;
+    compute_WL(p, W, L);
+    float cp = (L + 0.5f) / (W + L);
+    float opp_cp = (W + 0.5f) / (W + L);
+    for (int stake = ci.max_cube_value / 2; stake > ci.cube_value; stake /= 2) {
+        float next_cp = 1.f - opp_cp * (W - 0.5f) / (W + 1.f);
+        opp_cp = 1.f - cp * (L - 0.5f) / (L + 1.f);
+        cp = next_cp;
+    }
+    const float tp = 1.f - opp_cp;
+    const float win = p[0];
+    float limited;
+    if (ci.owner == CubeOwner::PLAYER && win < cp)
+        limited = -L + (1.f + L) * win / cp;
+    else if (ci.owner == CubeOwner::OPPONENT && win >= tp)
+        limited = -1.f + (W + 1.f) * (win - tp) / (1.f - tp);
+    else if (win < tp)
+        limited = ci.jacoby_active() ? -1.f : -L + (L - 1.f) * win / tp;
+    else if (win >= cp)
+        limited = ci.jacoby_active() ? 1.f : 1.f + (W - 1.f) * (win - cp) / (1.f - cp);
+    else
+        limited = -1.f + 2.f * (win - tp) / (cp - tp);
+    return life * (limited - money_live(W, L, p[0], ci.owner, ci.jacoby_active()));
+}
+
+float finite_branch(const Probabilities& p, const CubeInfo& ci, float unlimited,
+                    const ridge_detail::OutcomeLimits& limits, float life) {
+    const float cl = cube_vig_cubeless(p, ci);
+    if (is_dead_cube(ci)) return cl;
+    float delta;
+    if (ci.is_money()) {
+        delta = finite_money_delta(p, ci, life);
+    } else {
+        const auto& m = ci.match;
+        const float limited = match_mwc_with_limit(p, ci, life, ci.max_cube_value);
+        const float open = match_mwc_with_limit(p, ci, life, 0);
+        delta = mwc2eq(limited, m.away1, m.away2, ci.cube_value, m.is_crawford)
+              - mwc2eq(open, m.away1, m.away2, ci.cube_value, m.is_crawford);
+    }
+    return rule_bounds(limits, ci, cl).apply(unlimited + delta);
+}
+
+FittedCubeVig fitted_finite_cube(const Board& board, const Probabilities& raw,
+                                 const CubeInfo& cube, const Strategy& strategy) {
+    // No actions remain at the cap, including when there are hypothetical
+    // gammon or beaver premiums in the unconstrained reference game.
+    if (cube_is_dead(cube)) {
+        int award = static_cast<int>(check_game_over(board));
+        if (!award) award = ridge_detail::certain_next_award(board, player_borne_off(board));
+        const float cl = award ? award_equity(award, cube) : cube_vig_cubeless(raw, cube);
+        CubeDecision d{};
+        d.equity_nd = d.equity_dt = d.optimal_equity = cl;
+        d.equity_dp = 1.f;
+        d.should_take = true;
+        return {d, cl, award, cl};
+    }
+
+    CubeInfo open = cube;
+    open.max_cube_value = 0;
+    FittedCubeVig fit = fitted_cube_vig(board, raw, open, strategy);
+    // At or above both away scores, another turn of the cube has no value.
+    if (!cube.is_money() && cube.max_cube_value >= std::max(cube.match.away1, cube.match.away2))
+        return fit;
+    if (check_game_over(board) != GameResult::NOT_OVER) return fit;
+    const CubeInfo taken = accepted_cube(cube);
+    const float ordinary = fit.take;
+    float nd = fit.decision.equity_nd;
+    float beaver = std::numeric_limits<float>::infinity();
+    if (fit.exact_outcome) {
+        if (can_beaver(cube)) beaver = 4.f * ordinary;
+    } else {
+        const bool race = is_race(board);
+        const auto limits = ridge_detail::outcome_limits(board, race);
+        auto [pp, op] = pip_counts(board);
+        const float life = cube_efficiency(raw, race, pp, op);
+        nd = finite_branch(raw, cube, nd, limits, life);
+        fit.take = finite_branch(raw, taken, ordinary, limits, life);
+        if (can_beaver(cube)) {
+            // The receiver retains ownership after a beaver. Before limiting
+            // future recubes the unlimited per-unit price equals ordinary take.
+            beaver = 4.f * finite_branch(raw, accepted_cube(taken), ordinary, limits, life);
+        }
+    }
+    fit.decision = transferred_decision(nd, fit.take, cube, beaver);
+    return fit;
+}
 } // namespace
 
 FittedCubeVig fitted_cube_vig(const Board& board, const Probabilities& raw,
                               const CubeInfo& cube, const Strategy& strategy) {
+    if (cube.max_cube_value > 1) return fitted_finite_cube(board, raw, cube, strategy);
     CubeInfo reference = cube;
     reference.match = {};
     reference.jacoby = reference.beaver = true;
@@ -1005,10 +1119,7 @@ float post_move_cubeful_equity_1ply(
                 return outcome > 0 ? 1.0f : -1.0f;
             return static_cast<float>(outcome);
         }
-        const auto& m = cube.match;
-        const float mwc = get_met_after(m.away1, m.away2, std::abs(outcome) * cube.cube_value,
-                                        outcome > 0, m.is_crawford);
-        return mwc2eq(mwc, m.away1, m.away2, cube.cube_value, m.is_crawford);
+        return award_equity(outcome, cube);
     }
 
     if (cube_is_dead(cube)) return cl2cf(probs, cube, cube_x);

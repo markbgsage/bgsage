@@ -3,6 +3,7 @@
 #include "bgbot/match_equity.h"
 #include "bgbot/cube.h"  // for CubeOwner
 #include <algorithm>
+#include <limits>
 
 namespace bgbot {
 
@@ -132,6 +133,10 @@ float get_met_after(int away1, int away2, int nPoints,
 
 float cubeless_mwc(const std::array<float, 5>& probs,
                    int away1, int away2, int cube_value, bool is_crawford) {
+    // Avoid overflow when an unusually large fixed stake is multiplied by
+    // the gammon or backgammon award; preserve ordinary arithmetic below.
+    if (cube_value > std::numeric_limits<int>::max()/3 && cube_value >= std::max(away1, away2))
+        return probs[0];
     // Decompose cumulative NN probs into exclusive probs:
     // P(win) = P(single_win) + P(gammon_win) + P(bg_win)
     // P(gammon_win) includes P(bg_win), so:
