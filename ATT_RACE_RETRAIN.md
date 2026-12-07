@@ -241,6 +241,43 @@ with the existing S11R2 runs). Push the winning weights so that PC can run it.
 4. Commit the weights, the registry entry, the training logs' summary and the
    benchmark JSONs, and push.
 
+## Result: S11R3 (`stage11r3`, 2026-12-06, experimental)
+
+Both rounds ran as written above, unguarded (no `--extra-data`), on an RTX 4070 SUPER:
+round 1 in 10 minutes (holdout ER 29.35 -> 20.69), round 2 in 14 (holdout, which now
+includes continuation rows, 26.43 -> 22.75). Round 2's net is installed as
+`models/sl_s11r3_att_race.weights.best` and registered as **`stage11r3`** (S11R3): S11R2
+with only net 05 replaced. `PRODUCTION_MODEL` stays `stage11r` until the head to head.
+
+The benchmark, all 20,000 positions (identical on the Dec 2 engine and the Sep 6 one):
+
+| Measure | S11R2 | round 1 | round 2 = S11R3 |
+|---|---:|---:|---:|
+| **ER, 1-ply, net from the pre-move board** | **29.89** | **21.86** | **21.80** |
+| ER, 1-ply, each board routed by itself | 24.38 | 21.37 | 21.46 |
+| contact / pure race | 27.74 / 38.00 | 22.97 / 17.66 | 22.95 / 17.49 |
+| mean abs prob error W / Gl / Bl | 0.0098 / 0.0102 / 0.0031 | 0.0077 / 0.0081 / 0.0009 | 0.0076 / 0.0081 / 0.0009 |
+| decision loss, x1000 per decision | 4.77 | 3.81 | 3.81 |
+| 1-ply pick not the rollout-best | 29.9% | 26.4% | 26.3% |
+
+The benchmark holds in-filter positions only, so it cannot tell the rounds apart. The
+trainer's holdout can (ER, each board valued by net 05 directly):
+
+| Held-out rows | S11R2 | round 1 | round 2 |
+|---|---:|---:|---:|
+| continuation (4,002) | 33.09 | 41.07 | 28.53 |
+| in-filter (10,196) | 29.35 | 20.69 | 20.48 |
+
+Round 1 forgot the positions the in-filter ones turn into; round 2 recovers them and
+beats S11R2 there, which is why round 2 was installed. The pure-race candidates gain
+most (38.0 -> 17.5, against 15.85 for the race net on the same boards), so the
+`--race-by-race-net` routing change would now buy little. Own-net slices that got worse:
+12 prim_anch (223 boards) 25.68 -> 27.93, 02 race_att (91) 22.67 -> 25.06, 21
+bg_containment (373) 34.50 -> 35.57. The guarded control run was not done.
+
+Next: the head to head against XG 1-ply, cubeful and cubeless, on seed 2026120501 so the
+games pair with the S11R2 runs.
+
 ## Appendix: per-net head-to-head results vs XG 1-ply (2026-12-06)
 
 The table in "Why net 05" is the top of these. They come from the head-to-head harness

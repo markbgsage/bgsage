@@ -70,6 +70,27 @@ MODELS: dict[str, dict[str, Any]] = {
                            "sl_s11r_bg_snake.weights.best",
                            "sl_s11r_bg_massive.weights.best"],
     },
+    "stage11r3": {
+        # S11R3 (EXPERIMENTAL, not production) — S11R2 with only net 05
+        # (att_race) replaced. The new net is the Stage 8 one retrained on
+        # rollouts S11R2 played (ATT_RACE_RETRAIN.md): round 1 on the 100k
+        # in-filter positions, round 2 adding the 40k continuation positions.
+        # att_race benchmark, 1-ply ER: 29.89 -> 21.80 (pre-move routing),
+        # 24.38 -> 21.46 (own routing). Promote only after the head to head
+        # against XG 1-ply confirms the gain.
+        "hidden": (100,) + (400,) * 23,
+        "pattern": "sl_s9_{plan}.weights.best",
+        "plans": "backgame_pair_phased",
+        "canonical_map": [0,1,2,3,4,5,6,7,8,9,10,12,12,13,14,12,12],
+        "overrides": {"att_race": "sl_s11r3_att_race.weights.best"},
+        "extra_backgame": ["sl_s11r_bg_deep.weights.best",
+                           "sl_s11r_bg_middle.weights.best",
+                           "sl_s11r_bg_double.weights.best",
+                           "sl_s11r_bg_p3.weights.best",
+                           "sl_s11r_bg_containment.weights.best",
+                           "sl_s11r_bg_snake.weights.best",
+                           "sl_s11r_bg_massive.weights.best"],
+    },
     "stage10": {
         # Gated blended backgame hybrid (21 NNs): Stage 9's full 19-NN model
         # carried UNCHANGED (indices 0-18, including sl_s9_player_bg/opponent_bg
