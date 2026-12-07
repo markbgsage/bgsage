@@ -45,7 +45,8 @@ def test_partial_opening_stratum_preserves_shared_reply():
                   if row["id"] == "cube-money-attacking-01")
     options = dict(weights=WeightConfig.from_model("stage11"), eval_level="rollout",
                    n_trials=37, truncation_depth=3, decision_ply=1, truncation_ply=2,
-                   seed=1720888050, cubeful=True)
+                   seed=1720888050, cubeful=True,
+                   cube_vig="janowski")  # the checkpoints below are Janowski values
     serial = BgBotAnalyzer(parallel_threads=1, **options).cube_action(**inputs)
     # Fixed-seed checkpoint values also catch a repeatable error shared by
     # both schedulers. Leave room for rounding between CPU math kernels.
@@ -64,7 +65,8 @@ def test_nested_trial_keeps_its_parents_legal_boards(purpose):
                   if row["id"] == "cube-money-attacking-01")
     options = dict(weights=WeightConfig.from_model("stage11"), eval_level="rollout",
                    n_trials=4, truncation_depth=3, decision_ply=1, truncation_ply=1,
-                   late_threshold=2, seed=1720888050, cubeful=True)
+                   late_threshold=2, seed=1720888050, cubeful=True,
+                   cube_vig="janowski")  # the checkpoints below are Janowski values
     options[purpose] = TrialEvalConfig(rollout_trials=2, rollout_depth=1, rollout_ply=1)
     serial = BgBotAnalyzer(parallel_threads=1, **options).cube_action(**inputs)
     assert serial.optimal_action == "No Double"

@@ -83,8 +83,23 @@ def _load_bearoff_db(source: bool | str):
     return None
 
 
-def _cube_vig_kwargs(weights, cube_vig: str) -> dict:
+DEFAULT_CUBE_VIG = "branch_net"
+
+
+def resolve_cube_vig(weights, cube_vig: str | None) -> str:
+    """The estimator a call uses: ``None`` means the default for the model.
+
+    S11 models default to ``DEFAULT_CUBE_VIG``. Older models support only
+    Janowski, so their default stays ``"janowski"``.
+    """
+    if cube_vig is None:
+        return DEFAULT_CUBE_VIG if weights.strategy_type == "backgame_pair_phased" else "janowski"
+    return cube_vig
+
+
+def _cube_vig_kwargs(weights, cube_vig: str | None) -> dict:
     """Keep the native default call compatible with existing Janowski builds."""
+    cube_vig = resolve_cube_vig(weights, cube_vig)
     if cube_vig == "janowski":
         return {}
     if cube_vig not in ("ridge", "branch_net"):
@@ -136,7 +151,7 @@ def _move_order_key(m: dict):
 class _CubelessBase:
     """Shared infrastructure for cubeless analyzers."""
 
-    def __init__(self, weights: WeightConfig | WeightConfigPair, cube_vig: str = "janowski"):
+    def __init__(self, weights: WeightConfig | WeightConfigPair, cube_vig: str | None = None):
         self._weights = weights
         self._cube_vig_kwargs = _cube_vig_kwargs(weights, cube_vig)
         self._strategy_1ply = bgbot_cpp.create_strategy(
@@ -355,7 +370,7 @@ class _MultiPlyAnalyzer(_CubelessBase):
     FILTER_THRESHOLD = 0.08
 
     def __init__(self, weights, n_plies, parallel_evaluate=True, parallel_threads=0,
-                 cube_vig="janowski"):
+                 cube_vig=None):
         super().__init__(weights, cube_vig)
         self._n_plies = n_plies
         self._parallel_evaluate = parallel_evaluate
@@ -484,7 +499,7 @@ class _RolloutAnalyzer(_CubelessBase):
         filter_max_moves=None,
         filter_threshold=None,
         move1_full_ply=False,
-        cube_vig="janowski",
+        cube_vig=None,
     ):
         super().__init__(weights, cube_vig)
         # Candidate-selection filter for checker_play_analytics: how many of
@@ -1114,8 +1129,10 @@ class BgBotAnalyzer:
         eval_level: ``'1ply'``, ``'2ply'``, ``'3ply'``, ``'4ply'``,
             ``'truncated1'``, ``'truncated2'``, ``'truncated3'``, or ``'rollout'``.
         cubeful: If True, compute cubeful checker equities.
-        cube_vig: S11's 1-ply cube estimator. The default is ``"janowski"``.
-            ``"ridge"`` fits the two branches in uncapped unlimited play with
+        cube_vig: S11's 1-ply cube estimator: ``"janowski"``, ``"ridge"`` or
+            ``"branch_net"``. ``None`` (the default) selects ``"branch_net"``
+            for S11 models and ``"janowski"`` for older models, which support
+            only Janowski. ``"ridge"`` fits the two branches in uncapped unlimited play with
             Jacoby and beavers. ``"branch_net"`` prices those branches with a
             16-unit neural network. It applies a static Janowski adjustment for
             other unlimited rules. In matches, a second network estimates the
@@ -1166,7 +1183,7 @@ class BgBotAnalyzer:
         eval_level: str = "1ply",
         cubeful: bool = True,
         *,
-        cube_vig: str = "janowski",
+        cube_vig: str | None = None,
         filter_max_moves: int = 5,
         filter_threshold: float = 0.08,
         parallel_threads: int = 0,
@@ -1193,7 +1210,7 @@ class BgBotAnalyzer:
         if weights is None:
             weights = default_weights()
         self._weights = weights
-        self._cube_vig = cube_vig
+        self._cube_vig = cube_vig = resolve_cube_vig(weights, cube_vig)
         self._eval_level = eval_level
         # Two-stage checker_play filter: 1-ply loose cull (prefilter_threshold)
         # then 2-ply TINY. Defaults to 0.15 for truncated2, truncated3, and

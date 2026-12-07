@@ -2,13 +2,13 @@
 
 Cube vig is the cubeful value of a position minus its cubeless value, in units of the current cube. Select the estimator per S11 analyzer. The same setting is available on the batch APIs.
 
-Choose `janowski` (default), `ridge`, or `branch_net`. The branch network is the five-epoch model selected by validation after S11 began bounding its cubeless probabilities. On the 4,000-turn benchmark, vig RMSE was 0.02147 for the branch network, 0.02428 for ridge and 0.02951 for Janowski. [Refreshed model comparison](experiments/cube_vig/BOUNDED_REFIT.md)
+Choose `branch_net` (default), `ridge`, or `janowski`. Older models support only Janowski, which stays their default. The branch network is the five-epoch model selected by validation after S11 began bounding its cubeless probabilities. On the 4,000-turn benchmark, vig RMSE was 0.02147 for the branch network, 0.02428 for ridge and 0.02951 for Janowski. [Refreshed model comparison](experiments/cube_vig/BOUNDED_REFIT.md)
 
 ```python
 from bgsage import BgBotAnalyzer
 
-current = BgBotAnalyzer(eval_level="1ply", cube_vig="janowski")  # default
-fitted = BgBotAnalyzer(eval_level="1ply", cube_vig="branch_net")
+fitted = BgBotAnalyzer(eval_level="1ply")  # branch_net, the S11 default
+janowski = BgBotAnalyzer(eval_level="1ply", cube_vig="janowski")
 result = fitted.cube_action(board, cube_value=1, cube_owner="centered")
 vig = result.optimal_equity - result.cubeless_equity
 ```

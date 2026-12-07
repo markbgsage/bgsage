@@ -71,7 +71,7 @@ def batch_evaluate(
     eval_level: str = "1ply",
     weights: WeightConfig | WeightConfigPair | None = None,
     *,
-    cube_vig: str = "janowski",
+    cube_vig: str | None = None,
     n_threads: int = 0,
     filter_max_moves: int = 5,
     filter_threshold: float = 0.08,
@@ -95,8 +95,9 @@ def batch_evaluate(
         positions: List of position dicts.
         eval_level: ``"1ply"``, ``"2ply"``, ``"3ply"``, or ``"4ply"``.
         weights: Weight configuration (defaults to production model).
-        cube_vig: S11 1-ply cube estimator, ``"janowski"`` (default), ``"ridge"``,
-            or ``"branch_net"``.
+        cube_vig: S11 1-ply cube estimator, ``"janowski"``, ``"ridge"`` or
+            ``"branch_net"``. ``None`` (the default) selects ``"branch_net"`` for
+            S11 models and ``"janowski"`` for older models.
         n_threads: Number of threads for position-level parallelism
             (0 = auto-detect all cores).
         filter_max_moves: Max moves for N-ply move filter.
@@ -116,7 +117,7 @@ def batch_evaluate(
     if weights is None:
         weights = default_weights()
     vig_kwargs = _cube_vig_kwargs(weights, cube_vig)
-    db = _load_bearoff_db(cube_vig == "branch_net")
+    db = _load_bearoff_db(vig_kwargs.get("cube_vig") == "branch_net")
     is_pair = isinstance(weights, WeightConfigPair)
     _validate_cube_limit(1, max_cube_value)
     cap_kwargs = {"max_cube_value": max_cube_value} if max_cube_value else {}
@@ -213,7 +214,7 @@ def batch_post_move_evaluate(
     eval_level: str = "1ply",
     weights: WeightConfig | WeightConfigPair | None = None,
     *,
-    cube_vig: str = "janowski",
+    cube_vig: str | None = None,
     n_threads: int = 0,
     filter_max_moves: int = 5,
     filter_threshold: float = 0.08,
@@ -258,7 +259,7 @@ def batch_post_move_evaluate(
         weights = default_weights()
     vig_kwargs = _cube_vig_kwargs(weights, cube_vig)
 
-    db = _load_bearoff_db(cube_vig == "branch_net")
+    db = _load_bearoff_db(vig_kwargs.get("cube_vig") == "branch_net")
     _validate_cube_limit(1, max_cube_value)
     cpp_positions = []
     for p in positions:
@@ -331,7 +332,7 @@ def batch_cube_action(
     eval_level: str = "1ply",
     weights: WeightConfig | WeightConfigPair | None = None,
     *,
-    cube_vig: str = "janowski",
+    cube_vig: str | None = None,
     n_threads: int = 0,
     filter_max_moves: int = 5,
     filter_threshold: float = 0.08,
@@ -414,7 +415,7 @@ def batch_checker_play(
     eval_level: str = "1ply",
     weights: WeightConfig | WeightConfigPair | None = None,
     *,
-    cube_vig: str = "janowski",
+    cube_vig: str | None = None,
     n_threads: int = 0,
     filter_max_moves: int = 5,
     filter_threshold: float = 0.08,
@@ -462,7 +463,7 @@ def batch_checker_play(
     if weights is None:
         weights = default_weights()
     vig_kwargs = _cube_vig_kwargs(weights, cube_vig)
-    db = _load_bearoff_db(cube_vig == "branch_net")
+    db = _load_bearoff_db(vig_kwargs.get("cube_vig") == "branch_net")
     is_pair = isinstance(weights, WeightConfigPair)
 
     # Build input dicts with CubeOwner enum for C++

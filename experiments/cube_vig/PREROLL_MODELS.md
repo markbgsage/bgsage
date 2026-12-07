@@ -73,7 +73,7 @@ The network-constant alternative kept the production pure-race rule, `clip(0.55 
 
 ## Using the fitted model
 
-S11 exposes the direct branch ridge and exact-settlement rule through `BgBotAnalyzer(cube_vig="ridge")`. The default is `"janowski"`. The compiled implementation uses the frozen coefficients documented below. [Engine usage and parameters](../../CUBE_VIG.md) · [Public API reproduction against the frozen forecasts](verify_native_s11.py)
+S11 exposes the direct branch ridge and exact-settlement rule through `BgBotAnalyzer(cube_vig="ridge")`. The S11 default is `"branch_net"`. The compiled implementation uses the frozen coefficients documented below. [Engine usage and parameters](../../CUBE_VIG.md) · [Public API reproduction against the frozen forecasts](verify_native_s11.py)
 
 An optional analytical rule enumerates all 21 unordered dice rolls and every legal checker play when the roller can bear off all remaining checkers this turn. If every continuation finishes with the same award, the cubeless payoff and the optimal cubeful payoff are known exactly, including Jacoby and the ability to cash. The evaluator returns their difference directly. There were four such positions on the 320-turn benchmark, three on the first fresh panel and eight in the 384-turn confirmation. The rule was developed after the initial fits and the 96-turn analysis. Its confirmation overrides were recorded from board geometry before scoring the confirmation labels. It can be applied identically to every candidate and to production. The original frozen comparisons all use the unmodified production cubeless base. [Exact rule](population_exact.py) · [Frozen confirmation overrides](artifacts/cube_vig_population_confirmation/exact_forecasts.json)
 

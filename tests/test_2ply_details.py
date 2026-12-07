@@ -171,7 +171,9 @@ class TestTwoPlyDetailsND(unittest.TestCase):
     def _run_nd_test(self, n_plies: int):
         """Core ND test logic for a given ply level."""
         tol = EQUITY_TOL[n_plies]
-        analyzer = BgBotAnalyzer(eval_level=f"{n_plies}ply", cubeful=True)
+        # best_move_1ply_cubeful picks with the Janowski-only
+        # post_move_cubeful_equity_1ply, so the engine under test is pinned to it.
+        analyzer = BgBotAnalyzer(eval_level=f"{n_plies}ply", cubeful=True, cube_vig="janowski")
 
         result = analyzer.cube_action(
             BOARD, cube_value=1, cube_owner="centered",
@@ -195,11 +197,11 @@ class TestTwoPlyDetailsND(unittest.TestCase):
         )
 
         post_move_analyzer = BgBotAnalyzer(eval_level="1ply", cubeful=False)
-        opp_cube_analyzer = BgBotAnalyzer(eval_level=f"{n_plies - 1}ply", cubeful=True)
+        opp_cube_analyzer = BgBotAnalyzer(eval_level=f"{n_plies - 1}ply", cubeful=True, cube_vig="janowski")
         # The opponent-roll level is captured only at 3-ply and above (at
         # 2-ply it would sit below the 1-ply leaf).
         player_cube_analyzer = (
-            BgBotAnalyzer(eval_level=f"{n_plies - 2}ply", cubeful=True)
+            BgBotAnalyzer(eval_level=f"{n_plies - 2}ply", cubeful=True, cube_vig="janowski")
             if n_plies >= 3 else None
         )
 
@@ -334,7 +336,9 @@ class TestTwoPlyDetailsDT(unittest.TestCase):
     def _run_dt_test(self, n_plies: int):
         """Core DT test logic for a given ply level."""
         tol = DT_EQUITY_TOL[n_plies]
-        analyzer = BgBotAnalyzer(eval_level=f"{n_plies}ply", cubeful=True)
+        # best_move_1ply_cubeful picks with the Janowski-only
+        # post_move_cubeful_equity_1ply, so the engine under test is pinned to it.
+        analyzer = BgBotAnalyzer(eval_level=f"{n_plies}ply", cubeful=True, cube_vig="janowski")
 
         result = analyzer.cube_action(
             BOARD, cube_value=1, cube_owner="centered",
@@ -367,7 +371,7 @@ class TestTwoPlyDetailsDT(unittest.TestCase):
 
         post_move_analyzer = BgBotAnalyzer(eval_level="1ply", cubeful=False)
         # For DT, opponent's cube action is at (n-1)-ply with cube=2, opponent owns
-        opp_cube_analyzer = BgBotAnalyzer(eval_level=f"{n_plies - 1}ply", cubeful=True)
+        opp_cube_analyzer = BgBotAnalyzer(eval_level=f"{n_plies - 1}ply", cubeful=True, cube_vig="janowski")
 
         for roll_idx, pr in enumerate(dt_rolls):
             d1, d2 = DICE_ROLLS[roll_idx]

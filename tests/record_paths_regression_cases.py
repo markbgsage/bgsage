@@ -57,8 +57,10 @@ from bgsage.weights import WeightConfigPair  # noqa: E402
 
 SEED = 20261128
 # The fixtures were captured with this model. They guard the trial driver, not
-# the model, so they stay on it when PRODUCTION_MODEL moves on.
+# the model, so they stay on it when PRODUCTION_MODEL moves on. Likewise the
+# cube vig: they were captured under Janowski, which S11 no longer defaults to.
 MODEL = "stage11"
+CUBE_VIG = "janowski"
 THREADS = 8
 
 OPENING = list(STARTING_BOARD)
@@ -139,7 +141,7 @@ def analyzer_for(spec) -> BgBotAnalyzer:
             eval_level="rollout", cubeful=True, parallel_threads=THREADS,
             n_trials=n_trials, truncation_depth=0, decision_ply=1,
             checker=TrialEvalConfig(ply=ply), cube=TrialEvalConfig(ply=ply),
-            ultra_late_threshold=9999, seed=SEED, weights=weights)
+            ultra_late_threshold=9999, seed=SEED, weights=weights, cube_vig=CUBE_VIG)
     elif kind == "batched":
         _, ply, n_trials = spec
         a = BgBotAnalyzer(
@@ -147,10 +149,11 @@ def analyzer_for(spec) -> BgBotAnalyzer:
             n_trials=n_trials, truncation_depth=0, decision_ply=1,
             checker=TrialEvalConfig(ply=ply), cube=TrialEvalConfig(ply=ply),
             ultra_late_threshold=9999, seed=SEED, target_se=1e-9, max_batches=2,
-            weights=weights)
+            weights=weights, cube_vig=CUBE_VIG)
     else:
         a = BgBotAnalyzer(eval_level=spec[1], cubeful=True,
-                          parallel_threads=THREADS, seed=SEED, weights=weights)
+                          parallel_threads=THREADS, seed=SEED, weights=weights,
+                          cube_vig=CUBE_VIG)
     _ANALYZERS[spec] = a
     return a
 
