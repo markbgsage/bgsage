@@ -1,0 +1,220 @@
+{
+  "tolerance": 3e-06,
+  "native_sha256": "fcd4190399c327b7fa7e97b347d02572a6b0a89c4a5f0c2eea2bb7bdade6de36",
+  "forecasts_sha256": "8a5c163a1eb8f064ef2e11d227673991edfefe548271c4b6df3325e2aa2ac72e",
+  "draw_sha256": "dd2e7cd2f2f8c164a53c98bc31ffd69a83ec5b867dcf67f6a124e5dbd1bd6408",
+  "scalar_timing_count": 96,
+  "scenarios": {
+    "money_on": {
+      "positions": 4000,
+      "can_offer": 2583,
+      "dead": 0,
+      "exact": 27,
+      "max_errors": {
+        "batch": {
+          "cl": 0,
+          "nd": 1.4901161193847656e-07,
+          "effective_dt": 7.371418178081512e-07,
+          "dp": 0,
+          "cf": 1.4901161193847656e-07,
+          "vig": 1.4901161193847656e-07,
+          "double": 0,
+          "take": 0,
+          "beaver": 0
+        },
+        "scalar": {
+          "cl": 0,
+          "nd": 1.4901161193847656e-07,
+          "effective_dt": 7.371418178081512e-07,
+          "dp": 0,
+          "cf": 1.4901161193847656e-07,
+          "vig": 1.4901161193847656e-07,
+          "double": 0,
+          "take": 0,
+          "beaver": 0
+        }
+      },
+      "failures": {},
+      "examples": [],
+      "scalar_latency": {
+        "janowski": {
+          "median_us": 11.5,
+          "mean_us": 11.738541666666666
+        },
+        "branch_net": {
+          "median_us": 12.2,
+          "mean_us": 12.175
+        }
+      }
+    },
+    "money_off": {
+      "positions": 4000,
+      "can_offer": 2583,
+      "dead": 0,
+      "exact": 27,
+      "max_errors": {
+        "batch": {
+          "cl": 0,
+          "nd": 1.4901161193847656e-07,
+          "effective_dt": 3.685709089040756e-07,
+          "dp": 0,
+          "cf": 1.4901161193847656e-07,
+          "vig": 1.4901161193847656e-07,
+          "double": 0,
+          "take": 0,
+          "beaver": 0
+        },
+        "scalar": {
+          "cl": 0,
+          "nd": 1.4901161193847656e-07,
+          "effective_dt": 3.685709089040756e-07,
+          "dp": 0,
+          "cf": 1.4901161193847656e-07,
+          "vig": 1.4901161193847656e-07,
+          "double": 0,
+          "take": 0,
+          "beaver": 0
+        }
+      },
+      "failures": {},
+      "examples": [],
+      "scalar_latency": {
+        "janowski": {
+          "median_us": 11.3,
+          "mean_us": 11.570833333333333
+        },
+        "branch_net": {
+          "median_us": 11.7,
+          "mean_us": 11.930208333333333
+        }
+      }
+    },
+    "match_2_4": {
+      "positions": 4000,
+      "can_offer": 1108,
+      "dead": 1680,
+      "exact": 27,
+      "max_errors": {
+        "batch": {
+          "cl": 0,
+          "nd": 2.1603944144743537e-07,
+          "effective_dt": 5.960464477539062e-07,
+          "dp": 0,
+          "cf": 2.1603944144743537e-07,
+          "vig": 2.1603944144743537e-07,
+          "double": 0,
+          "take": 0,
+          "beaver": 0
+        },
+        "scalar": {
+          "cl": 0,
+          "nd": 2.1603944144743537e-07,
+          "effective_dt": 5.960464477539062e-07,
+          "dp": 0,
+          "cf": 2.1603944144743537e-07,
+          "vig": 2.1603944144743537e-07,
+          "double": 0,
+          "take": 0,
+          "beaver": 0
+        }
+      },
+      "failures": {},
+      "examples": [],
+      "scalar_latency": {
+        "janowski": {
+          "median_us": 21.95,
+          "mean_us": 23.516666666666666
+        },
+        "branch_net": {
+          "median_us": 102.3,
+          "mean_us": 648.35
+        }
+      }
+    },
+    "match_5_3": {
+      "positions": 4000,
+      "can_offer": 2555,
+      "dead": 233,
+      "exact": 27,
+      "max_errors": {
+        "batch": {
+          "cl": 0,
+          "nd": 2.6904874328437245e-07,
+          "effective_dt": 3.5762786865234375e-07,
+          "dp": 0,
+          "cf": 3.5762786865234375e-07,
+          "vig": 3.5762786865234375e-07,
+          "double": 0,
+          "take": 0,
+          "beaver": 0
+        },
+        "scalar": {
+          "cl": 0,
+          "nd": 2.6904874328437245e-07,
+          "effective_dt": 3.5762786865234375e-07,
+          "dp": 0,
+          "cf": 3.5762786865234375e-07,
+          "vig": 3.5762786865234375e-07,
+          "double": 0,
+          "take": 0,
+          "beaver": 0
+        }
+      },
+      "failures": {},
+      "examples": [],
+      "scalar_latency": {
+        "janowski": {
+          "median_us": 11.1,
+          "mean_us": 11.815625
+        },
+        "branch_net": {
+          "median_us": 526.0,
+          "mean_us": 627.8666666666667
+        }
+      }
+    },
+    "match_3_7": {
+      "positions": 4000,
+      "can_offer": 2351,
+      "dead": 260,
+      "exact": 27,
+      "max_errors": {
+        "batch": {
+          "cl": 0,
+          "nd": 1.8607227048050845e-07,
+          "effective_dt": 9.5367431640625e-07,
+          "dp": 0,
+          "cf": 4.172325134277344e-07,
+          "vig": 4.172325134277344e-07,
+          "double": 0,
+          "take": 0,
+          "beaver": 0
+        },
+        "scalar": {
+          "cl": 0,
+          "nd": 1.8607227048050845e-07,
+          "effective_dt": 9.5367431640625e-07,
+          "dp": 0,
+          "cf": 4.172325134277344e-07,
+          "vig": 4.172325134277344e-07,
+          "double": 0,
+          "take": 0,
+          "beaver": 0
+        }
+      },
+      "failures": {},
+      "examples": [],
+      "scalar_latency": {
+        "janowski": {
+          "median_us": 12.05,
+          "mean_us": 12.492708333333333
+        },
+        "branch_net": {
+          "median_us": 594.5,
+          "mean_us": 713.70625
+        }
+      }
+    }
+  },
+  "passed": true
+}

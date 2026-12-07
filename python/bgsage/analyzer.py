@@ -94,6 +94,11 @@ def _cube_vig_kwargs(weights, cube_vig: str) -> dict:
     return {"cube_vig": cube_vig}
 
 
+def _match_cubeless_equity(probs, away1, away2, cube_value, is_crawford):
+    mwc = bgbot_cpp.cubeless_mwc(probs, away1, away2, cube_value, is_crawford)
+    return bgbot_cpp.mwc2eq(mwc, away1, away2, cube_value, is_crawford)
+
+
 class RolloutCancelled(Exception):
     """Raised when a rollout is cancelled via cancel()."""
     pass
@@ -864,6 +869,8 @@ class _CubefulAnalyzer:
             for endpoint, p, equity in raw_moves:
                 probs = [1.0 - p[0], p[3], p[4], p[1], p[2]]
                 cubeless = 2.0 * probs[0] - 1.0 + probs[1] - probs[3] + probs[2] - probs[4]
+                if away1 and not max_cube_value and inner._cube_vig_kwargs.get("cube_vig") == "branch_net":
+                    cubeless = _match_cubeless_equity(probs, away1, away2, cube_value, is_crawford)
                 results.append({
                     "board": endpoint, "probs": probs, "cubeless_equity": cubeless,
                     "equity": -equity, "eval_level": f"{inner._n_plies}-ply",
@@ -1108,10 +1115,13 @@ class BgBotAnalyzer:
             ``'truncated1'``, ``'truncated2'``, ``'truncated3'``, or ``'rollout'``.
         cubeful: If True, compute cubeful checker equities.
         cube_vig: S11's 1-ply cube estimator. The default is ``"janowski"``.
-            ``"ridge"`` uses linear regression and ``"branch_net"`` uses a
-            16-unit neural network to price the no-double and accepted-double
-            branches in uncapped unlimited play with Jacoby and beavers. Other rules use
-            Janowski. Exact one-roll settlements use their known payouts.
+            ``"ridge"`` fits the two branches in uncapped unlimited play with
+            Jacoby and beavers. ``"branch_net"`` prices those branches with a
+            16-unit neural network. It applies a static Janowski adjustment for
+            other unlimited rules and averages the adjustment over the 21 rolls
+            for match play. Match equities use the score and stake of each
+            branch. Known settlements use their exact payouts. Explicit cube
+            caps use Janowski, as do rules outside the ridge fit.
         filter_max_moves: Candidate-selection filter width for
             ``eval_level='rollout'`` checker play — how many of the top
             scored moves are rolled out (default 5; the rest keep their
@@ -1523,6 +1533,7 @@ class BgBotAnalyzer:
             and self._cubeful_trial_moves
         )
 
+        tree_cf = None
         if isinstance(inner, _MultiPlyAnalyzer):
             n_plies = inner._n_plies
             inner._strategy_nply.clear_cache()
@@ -1538,15 +1549,21 @@ class BgBotAnalyzer:
                 # flipped pre-roll position; invert to get back to ours.
                 opp_pre_roll = bgbot_cpp.flip_board(board)
                 opp_owner = _FLIP_OWNER[owner]
-                opp_probs = bgbot_cpp.cubeful_probs_nply(
-                    opp_pre_roll, opp_owner,
-                    inner._strategy_1ply, n_plies,
+                tree_kwargs = dict(
                     n_threads=getattr(inner, '_parallel_threads', 1),
                     cube_value=cube_value,
                     away1=away2, away2=away1, is_crawford=is_crawford,
                     jacoby=jacoby, beaver=beaver, **_cube_limit_kwargs(max_cube_value),
                     bearoff_db=getattr(inner, '_bearoff_db', None),
                 )
+                if inner._cube_vig_kwargs.get("cube_vig") == "branch_net" and not max_cube_value:
+                    value = bgbot_cpp.cubeful_probs_and_equity_nply(
+                        opp_pre_roll, opp_owner, inner._strategy_1ply, n_plies, **tree_kwargs)
+                    opp_probs = value["probs"]
+                    tree_cf = -value["equity"]
+                else:
+                    opp_probs = bgbot_cpp.cubeful_probs_nply(
+                        opp_pre_roll, opp_owner, inner._strategy_1ply, n_plies, **tree_kwargs)
                 # invert_probs from bgsage.board: [W, gW, bW, gL, bL] in opp's
                 # POV → [1-W, gL, bL, gW, bW] in our POV
                 probs = [1.0 - opp_probs[0],
@@ -1555,6 +1572,8 @@ class BgBotAnalyzer:
                 cl_eq = (2.0 * probs[0] - 1.0
                          + probs[1] - probs[3]
                          + probs[2] - probs[4])
+                if tree_cf is not None and away1:
+                    cl_eq = _match_cubeless_equity(probs, away1, away2, cube_value, is_crawford)
                 r = {"probs": probs, "equity": cl_eq}
             else:
                 r = inner._strategy_nply.evaluate_board(board, board)
@@ -1584,7 +1603,9 @@ class BgBotAnalyzer:
             probs_list = list(r["probs"])
             cl_eq = r["equity"]
 
-        if use_cubeful_rollout:
+        if tree_cf is not None:
+            cf_eq = tree_cf
+        elif use_cubeful_rollout:
             # cubeful_evaluate_board returns cubeful_equity in basis-cube
             # units already (computed from the rollout's own trial paths,
             # including the opponent's optimal cube action at the start of

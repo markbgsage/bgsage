@@ -1,0 +1,100 @@
+--- a/cpp/include/bgbot/rollout.h
++++ b/cpp/include/bgbot/rollout.h
+@@ -231,6 +231,11 @@
+         const Board& pre_roll_board,
+         const CubeInfo& cube,
+         RolloutProgressCallback progress = nullptr) const;
++
++    // Score-aware reference experiment: play a single match branch to completion
++    // with every checker move evaluated against the original frozen stake.
++    RolloutResult fixed_match_rollout(
++        const Board& pre_roll_board, CubeInfo cube) const;
+ 
+     // Target-standard-error variant of cubeful_cube_decision. Treats n_trials
+     // as a batch size and runs repeated batches with different seeds (sharing
+--- a/cpp/src/rollout.cpp
++++ b/cpp/src/rollout.cpp
+@@ -1247,7 +1247,12 @@
+     // When cube_active=false, ALL cubeful overhead is skipped.
+     bool cube_active = false;
+     for (int b = 0; b < n_branches; ++b) {
+-        if (!cube_is_dead(branches[b].cube)) { cube_active = true; break; }
++        // A fixed-stake match still needs score-aware move selection, match
++        // utility for roll-luck and settlement, and alternating away scores.
++        if (!cube_is_dead(branches[b].cube) || !branches[b].cube.is_money()) {
++            cube_active = true;
++            break;
++        }
+     }
+     const bool is_match = cube_active && n_branches > 0 && !branches[0].cube.is_money();
+ 
+@@ -1393,7 +1398,7 @@
+         }
+ 
+         // Phase 1: Cube check (cubeful only, skip on move 0)
+-        if (cube_active && move_num > 0) {
++        if (cube_active && move_num > 0 && !cube_is_dead(branches[0].cube)) {
+             // Determine cube evaluation mode for this move.
+             //
+             // Cube take/pass decisions are evaluated at the configured cube
+@@ -3093,6 +3098,44 @@
+     return result;
+ }
+ 
++RolloutResult RolloutStrategy::fixed_match_rollout(const Board& board, CubeInfo cube) const
++{
++    if (cube.is_money() || cube.cube_value <= 0 ||
++        config_.truncation_depth != 0 || !config_.cubeful_trial_moves ||
++        config_.target_se != 0 || check_game_over(board) != GameResult::NOT_OVER)
++        throw std::invalid_argument("fixed_match_rollout requires score-aware full trials on a live board");
++    cube.max_cube_value = cube.cube_value;
++    cube.jacoby = false;
++    cube.beaver = false;
++    const int count = config_.n_trials;
++    CubefulBranch template_branch{};
++    template_branch.cube = cube;
++    template_branch.basis_cube = cube.cube_value;
++    std::vector<double> values(count);
++    std::vector<TrialResult> trials(count);
++    run_cubeful_trials(board, &template_branch, 1, &cube, 1,
++                       values.data(), trials.data(), nullptr, nullptr, nullptr);
++    RolloutResult out{};
++    std::array<double, NUM_OUTPUTS> totals{};
++    double sum = 0.0, sum_sq = 0.0;
++    for (int i=0; i<count; ++i) {
++        for (int k=0; k<NUM_OUTPUTS; ++k) totals[k] += trials[i].probs[k];
++        sum += values[i];
++        sum_sq += values[i] * values[i];
++    }
++    for (int k=0; k<NUM_OUTPUTS; ++k)
++        out.mean_probs[k] = static_cast<float>(totals[k] / count);
++    bound_rollout_probs(out, board, *base_);
++    const double mwc = cubeless_mwc(out.mean_probs, cube.match.away1, cube.match.away2,
++                                    cube.cube_value, cube.match.is_crawford);
++    // The probability-vector estimator is the one used for cubeless labels.
++    // Expose its scalar control-variate counterpart in MWC as a diagnostic.
++    out.equity = mwc;
++    out.scalar_vr_equity = sum / count;
++    out.std_error = std::sqrt(std::max(0.0, sum_sq / count - (sum/count)*(sum/count)) / count);
++    return out;
++}
++
+ // ======================== Recorded Rollout (record_paths) ========================
+ 
+ RolloutStrategy::RecordedPaths RolloutStrategy::record_paths(
+--- a/cpp/pybind/bindings.cpp
++++ b/cpp/pybind/bindings.cpp
+@@ -2474,6 +2474,13 @@
+            py::arg("max_cube_value") = 0,
+            py::arg("progress") = py::none())
+         .def("set_seed", &RolloutStrategy::set_seed, py::arg("seed"))
++        .def("fixed_match_rollout", [](RolloutStrategy& self, const std::vector<int>& checkers,
++                                        int stake, CubeOwner owner, int away1, int away2, bool crawford) {
++            Board b = list_to_board(checkers);
++            CubeInfo cube{stake, owner, {away1, away2, crawford}};
++            py::gil_scoped_release release;
++            return self.fixed_match_rollout(b, cube);
++        })
+         .def("cube_decision", [](RolloutStrategy& self,
+                                   const std::vector<int>& checkers,
+                                   int cube_value,

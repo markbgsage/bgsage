@@ -109,14 +109,18 @@ extern "C" char* bgsage_mobile_analyze(BgsageMobileEngine* e, int operation,
                                                        : terminal_probs(result);
                     m.equity=evaluate_checker_vig_1ply(b,p,ci,*e->strategy);
                     m.probs=widen(p);
+                    m.cubeless=e->strategy->cube_vig_model()==CubeVigModel::BranchNet && !ci.is_money()
+                        ? cube_vig_cubeless(p,ci) : cl(m.probs);
                 } else {
                     // Mirrors BgBotAnalyzer's cube-aware rescore of EVERY
                     // candidate, including root routing and flipped match state.
                     auto v=cubeful_probs_and_equity_nply(flip(b),flip_cube_perspective(ci),
                         *e->strategy,r.ply,filter,1,nullptr,&board);
                     m.probs=invert(v.probs); m.equity=-v.equity;
+                    m.cubeless=e->strategy->cube_vig_model()==CubeVigModel::BranchNet && !ci.is_money()
+                        ? cube_vig_cubeless(invert_probs(v.probs),ci) : cl(m.probs);
                 }
-                m.cubeless=cl(m.probs); moves.push_back(m);
+                moves.push_back(m);
             }
             std::sort(moves.begin(),moves.end(),[](const Move& a,const Move& b) {
                 if(a.equity!=b.equity) return a.equity>b.equity;
@@ -141,7 +145,7 @@ extern "C" char* bgsage_mobile_analyze(BgsageMobileEngine* e, int operation,
             }
             const char* action=!cd.should_double ? "No Double" : cd.is_beaver ? "Double/Beaver" : cd.should_take ? "Double/Take" : "Double/Pass";
             s << "{\"probs\":"; array(s,p);
-            s << ",\"cubeless_equity\":" << cubeless_equity(p)
+            s << ",\"cubeless_equity\":" << cube_vig_cubeless(p,ci,e->strategy->cube_vig_model())
               << ",\"equity_nd\":" << cd.equity_nd << ",\"equity_dt\":" << cd.equity_dt
               << ",\"equity_dp\":" << cd.equity_dp << ",\"should_double\":" << cd.should_double
               << ",\"should_take\":" << cd.should_take << ",\"optimal_equity\":" << cd.optimal_equity

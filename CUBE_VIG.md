@@ -13,7 +13,9 @@ result = fitted.cube_action(board, cube_value=1, cube_owner="centered")
 vig = result.optimal_equity - result.cubeless_equity
 ```
 
-Both fits were trained and benchmarked with S11R2 (`stage11r`) in ordinary uncapped unlimited games with Jacoby and beavers. Other S11 weight sets can use the same fitted parameters. Match play, capped cubes and other rule settings use the existing Janowski calculation. The selector also reaches board-aware 1P evaluations inside deeper searches and rollouts. The C constructor `bgsage_mobile_create_with_cube_vig` accepts the same three names. The original C constructor uses Janowski.
+Both fits were trained with S11R2 (`stage11r`) in uncapped unlimited games with Jacoby and beavers. Other S11 weight sets can use the same fitted parameters. Ridge applies to these reference rules. The branch network also supports other Jacoby/beaver combinations and match scores. Explicit cube caps and manual cube-life overrides use the engine's existing cube calculation. The selector reaches board-aware 1P evaluations inside deeper searches and rollouts. The C constructor `bgsage_mobile_create_with_cube_vig` accepts the same three names. The original C constructor uses Janowski.
+
+For an uncapped match, the branch network reports its one-ply cubeless anchor on the same score-normalized scale as its cubeful equity. A rollout reports its cubeless equity and standard error in ordinary cubeless points. To compare that rollout's cubeless probabilities with its match cube decision, convert the probabilities with `cubeless_mwc` and then `mwc2eq` at the starting score and stake. The cube-vig benchmark uses separate fixed-stake cubeless rollouts at that score.
 
 ## How the fitted estimators price a pre-roll position
 
@@ -29,6 +31,14 @@ There is an exact shortcut. If every legal move on every possible roll finishes 
 Each branch has 270 inputs. The first 26 describe the roller's cubeless probabilities, position and cube state, including the Janowski dead and live endpoints for that branch. The remaining 244 are the standard extended checker-board inputs from the roller's perspective. The model centers and scales each feature with its training statistics and clips the result to [−6, +6]. A 16-unit tanh hidden layer followed by a linear output predicts a correction in units of the branch's stake. Both branches use the same weights. The engine embeds the fitted weights and scaling values.
 
 Pure races use the same neural network. Their Janowski starting point uses the pip-count cube-life rule, and the learned correction depends on the checker distribution, outcome probabilities and cube ownership. On 698 held-out physical races, vig RMSE was 0.01099 for the branch network and 0.01504 for Janowski. [Benchmark and parameters](experiments/cube_vig/BOUNDED_REFIT.md)
+
+#### Other rules and match scores
+
+Under the reference rules the engine uses the trained network directly. For other uncapped unlimited games, add the difference between the static Janowski estimates under the requested and reference rules to each network branch. The opponent's response uses the requested beaver rule. The fitted weights are shared across settings.
+
+In matches, take the corresponding difference **after one roll**. Weight the 21 dice outcomes by their frequencies, selecting the checker play for each branch and rule setting and pricing the opponent's resulting cube decision. Work in units of each branch's stake, then use the match equity table to express the take value at the original stake for comparison with no double and pass. Payout and ownership bounds apply at the target score. An unusable cube has zero vig. This explicit dice calculation adds work to eligible match evaluations, including leaves of deeper searches.
+
+On the same 4,000 held-out boards, this choice scored 0.02147 vig RMSE with both unlimited rules on, 0.02261 with both off, 0.03371 at 2-away/4-away, 0.02926 at 5-away/3-away, and 0.03037 at 3-away/7-away. The first away count belongs to the roller. The other match scores and the two mixed unlimited settings use the same formulas. [Five-setting benchmark and rollout protocol](experiments/cube_vig/RULE_TRANSFER.md)
 
 The native S11 option reproduced all 4,000 held-out double, take and beaver decisions from the frozen research model. The largest difference in optimal pre-roll equity was 0.00000016. The same replay checked flipped post-move positions and compared scalar and batch scores for 69,520 legal checker moves. [Public API parity](experiments/cube_vig/artifacts/cube_vig_population_bounded_refresh/native_branch/public_parity.json) · [Replay script](experiments/cube_vig/verify_native_branch.py)
 

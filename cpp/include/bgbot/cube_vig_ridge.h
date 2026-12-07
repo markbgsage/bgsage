@@ -27,8 +27,14 @@ inline bool ridge_cube_vig_supported(const CubeInfo& cube) {
     return cube.is_money() && !cube.match.is_crawford && cube.jacoby && cube.beaver
         && cube.max_cube_value == 0 && cube.cube_x_override < 0.0f;
 }
+// The original strategy-free interface prices only the reference rules.
 inline bool fitted_cube_vig_supported(const CubeInfo& cube) {
     return ridge_cube_vig_supported(cube);
+}
+inline bool fitted_cube_vig_supported(const CubeInfo& cube, CubeVigModel mode) {
+    if (mode == CubeVigModel::Ridge) return ridge_cube_vig_supported(cube);
+    return mode == CubeVigModel::BranchNet && cube.cube_value > 0 &&
+           cube.max_cube_value == 0 && cube.cube_x_override < 0.0f;
 }
 
 namespace ridge_detail {
@@ -181,7 +187,7 @@ inline CubeDecision decision(float nd, float take, const CubeInfo& cube) {
 
 } // namespace ridge_detail
 
-// The caller supplies the ordinary canonical pre-roll S11 probabilities.
+// Both frozen fits were trained with Jacoby and beavers enabled.
 inline FittedCubeVig fitted_cube_vig(const Board& board, const std::array<float, NUM_OUTPUTS>& raw,
                                      const CubeInfo& cube, CubeVigModel mode)
 {
@@ -274,9 +280,11 @@ inline float ridge_checker_equity(const Board& mover_board, const CubeInfo& move
     return ridge_detail::bounds(limits, mover_cube.owner, mover_cubeless).apply(mover_cubeless + mover_vig);
 }
 
-inline float fitted_checker_equity(const Board& mover_board, const CubeInfo& mover_cube,
-                                   float mover_cubeless, const FittedCubeVig& next) {
-    return ridge_checker_equity(mover_board, mover_cube, mover_cubeless, next);
-}
+// The caller supplies the canonical pre-roll probabilities and the underlying
+// 1P evaluator. Prices ND and ordinary take separately under the target rules.
+FittedCubeVig fitted_cube_vig(const Board& board, const std::array<float, NUM_OUTPUTS>& raw,
+                              const CubeInfo& cube, const Strategy& strategy);
+float fitted_checker_equity(const Board& mover_board, const CubeInfo& mover_cube,
+                            float mover_cubeless, const FittedCubeVig& next);
 
 } // namespace bgbot

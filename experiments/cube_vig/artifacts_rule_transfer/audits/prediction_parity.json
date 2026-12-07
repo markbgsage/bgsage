@@ -1,0 +1,20 @@
+{
+  "source_positions": [
+    "large-test/315/turn/17/cube",
+    "large-test/1141/turn/19/cube",
+    "large-test/460/turn/28/cube",
+    "large-test/1133/turn/17/cube",
+    "large-test/175/turn/67/cube",
+    "large-test/1424/turn/24/cube",
+    "large-test/276/turn/46/cube",
+    "large-test/1240/turn/37/cube",
+    "large-test/922/turn/49/cube",
+    "large-test/759/turn/24/cube",
+    "large-test/1283/turn/26/cube",
+    "large-test/198/turn/5/cube"
+  ],
+  "branches": 120,
+  "weighted_rolls": 2520,
+  "static_max_error": 5.960464477539063e-08,
+  "lookahead_max_error": 7.657541267747092e-09
+}

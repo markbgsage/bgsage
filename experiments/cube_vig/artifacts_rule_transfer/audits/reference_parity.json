@@ -1,0 +1,34 @@
+{
+  "passed": true,
+  "linux_sha256": "5e9709cbbf41cd32e21cbfcb039765d8023d13a0b4a5cac4c8f97525f6a905f2",
+  "windows_sha256": "db4430dc623eb42fb98107bd11ea30a2a79ddbacb8c3b63c8f6f9ecee17a8769",
+  "worker_sha256": "9512a8c8d5ed493b8d2ceb8c74d986fa0170954fa293e3104e28922919ced894",
+  "windows_linux_maximum": {
+    "nd": 1.0132789611816406e-05,
+    "dt": 3.4928321838378906e-05,
+    "dp": 0,
+    "cl": 6.4373016357421875e-06,
+    "cl_scalar": 6.4373016357421875e-06,
+    "probs": 5.558133125305176e-06,
+    "cf_policy_cl": 0.0007749795913696289,
+    "native_nd_se": 9.238719940185547e-07,
+    "native_dt_se": 1.7881393432617188e-06,
+    "native_cl_se": 2.071485218184399e-07
+  },
+  "original_bounded_linux_maximum": {
+    "nd": 0,
+    "dt": 0,
+    "cl": 0,
+    "probs": 0
+  },
+  "positions": 22,
+  "original_positions": 6,
+  "scored_maximum": {
+    "nd": 1.0132789611816406e-05,
+    "cl": 6.4373016357421875e-06,
+    "legal_dt": 6.556510925292969e-06,
+    "optimal": 1.0132789611816406e-05,
+    "vig": 1.6570091247558594e-05
+  },
+  "notes": "All usable branch, cubeless and optimal vig targets checked at 2e-5. Full raw diagnostics retained. The DT difference above tolerance occurs for an illegal offer. The cf_policy_cl diagnostic on cube-aware trajectories is not used for any reference. Original six Linux control replays reproduced all fields exactly."
+}

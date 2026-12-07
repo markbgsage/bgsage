@@ -29,8 +29,8 @@ inline bool try_rollout_vr_rolls(
     // This fast fan embeds the Janowski checker ranking. The configured
     // evaluator's ordinary batched move selection supplies the matching
     // played and expected winners for the fitted cube-vig policy.
-    if (base.cube_vig_model() != CubeVigModel::Janowski && fitted_cube_vig_supported(cubes[0]))
-        return false;
+    for (int c = 0; c < n_cubes; ++c)
+        if (fitted_cube_vig_supported(cubes[c], base.cube_vig_model())) return false;
     if (check_game_over(board) != GameResult::NOT_OVER) return false;
     // The opponent cannot move home on our roll. If already home, delegate
     // the entire fan, including mixed NN/database boundary rolls.

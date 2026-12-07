@@ -130,6 +130,22 @@ static std::vector<int> board_to_list(const Board& b) {
     return std::vector<int>(b.begin(), b.end());
 }
 
+// The generic Strategy batch overload can receive a MultiPlyStrategy. The
+// branch model belongs at the 1P leaves of that search.
+static bool branch_post_search(const Board& endpoint, const CubeInfo& cube,
+                               const Strategy& strategy, std::array<float, NUM_OUTPUTS>& probs,
+                               float& equity) {
+    if (strategy.cube_vig_model() != CubeVigModel::BranchNet || cube.max_cube_value)
+        return false;
+    const auto* search = dynamic_cast<const MultiPlyStrategy*>(&strategy);
+    if (!search) return false;
+    const auto value = cubeful_probs_and_equity_nply(flip(endpoint), flip_cube_perspective(cube),
+        search->base_strategy(), search->n_plies(), MoveFilters::TINY, 1);
+    probs = invert_probs(value.probs);
+    equity = -value.equity;
+    return true;
+}
+
 // Scale a standard error in MWC space to equity space by the local slope of
 // mwc2eq around `mean_mwc`. Used wherever rollout aggregates produce per-trial
 // values in MWC for match play (cubeful_evaluate_board, cube_decision rollout
@@ -2956,7 +2972,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
         const float cf = evaluate_checker_vig_1ply(list_to_board(board), probs, cube, loaded_strategy);
         py::dict result;
         result["probs"] = probs;
-        result["cubeless_equity"] = cubeless_equity(probs);
+        result["cubeless_equity"] = cube_vig_cubeless(probs, cube, loaded_strategy.cube_vig_model());
         result["cubeful_equity"] = cf;
         return result;
     }, "Evaluate a completed checker play with the chosen strategy's 1-ply cube model.",
@@ -3781,6 +3797,14 @@ PYBIND11_MODULE(bgbot_cpp, m) {
 
                 const bool race = is_race(inp.board);
                 CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver, inp.max_cube_value};
+                if (strategy->cube_vig_model() == CubeVigModel::BranchNet && ci.max_cube_value == 0) {
+                    static PubEval prefilter;
+                    out.cube_decision = cube_decision_nply(inp.board, ci, strategy->base_strategy(),
+                        strategy->n_plies(), MoveFilters::TINY, 1, &prefilter, &out.probs);
+                    out.cubeless_equity = cube_vig_cubeless(out.probs, ci);
+                    out.cubeful_equity = out.cube_decision.equity_nd;
+                    return;
+                }
                 out.probs = cubeful_probs_nply(
                     inp.board, ci, strategy->base_strategy(), strategy->n_plies(),
                     MoveFilters::TINY, 1);
@@ -3918,14 +3942,13 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 bool race = is_race(inp.board);
                 auto post_probs = strategy.evaluate_probs(flipped, race);
                 out.probs = invert_probs(post_probs);
-                out.cubeless_equity = cubeless_equity(out.probs);
 
                 auto [_pp, _op] = pip_counts(inp.board);
                 float x = cube_efficiency(out.probs, race, _pp, _op);
                 CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver, inp.max_cube_value};
                 out.cube_decision = evaluate_cube_vig_1ply(inp.board, out.probs, ci, strategy, x);
-                out.cubeless_equity = cubeless_equity(out.probs);
-                out.cubeful_equity = strategy.cube_vig_model() != CubeVigModel::Janowski && fitted_cube_vig_supported(ci)
+                out.cubeless_equity = cube_vig_cubeless(out.probs, ci, strategy.cube_vig_model());
+                out.cubeful_equity = fitted_cube_vig_supported(ci, strategy.cube_vig_model())
                     ? out.cube_decision.equity_nd : cl2cf(out.probs, ci, x);
             };
 
@@ -4048,14 +4071,13 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 bool race = is_race(inp.board);
                 auto post_probs = strategy.evaluate_probs(flipped, race);
                 out.probs = invert_probs(post_probs);
-                out.cubeless_equity = cubeless_equity(out.probs);
 
                 auto [_pp, _op] = pip_counts(inp.board);
                 float x = cube_efficiency(out.probs, race, _pp, _op);
                 CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver, inp.max_cube_value};
                 out.cube_decision = evaluate_cube_vig_1ply(inp.board, out.probs, ci, strategy, x);
-                out.cubeless_equity = cubeless_equity(out.probs);
-                out.cubeful_equity = strategy.cube_vig_model() != CubeVigModel::Janowski && fitted_cube_vig_supported(ci)
+                out.cubeless_equity = cube_vig_cubeless(out.probs, ci, strategy.cube_vig_model());
+                out.cubeful_equity = fitted_cube_vig_supported(ci, strategy.cube_vig_model())
                     ? out.cube_decision.equity_nd : cl2cf(out.probs, ci, x);
             };
 
@@ -4183,7 +4205,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 out.probs = strategy.evaluate_probs(inp.board, race);
                 CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver, max_cube_value};
                 out.cubeful_equity = evaluate_checker_vig_1ply(inp.board, out.probs, ci, strategy);
-                out.cubeless_equity = NeuralNetwork::compute_equity(out.probs);
+                out.cubeless_equity = cube_vig_cubeless(out.probs, ci, strategy.cube_vig_model());
             };
 
             if (n_threads <= 1) {
@@ -4282,10 +4304,12 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 auto& out = results[i];
 
                 bool race = is_race(inp.board);
-                out.probs = strategy.evaluate_probs(inp.board, race);
                 CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver, max_cube_value};
-                out.cubeful_equity = evaluate_checker_vig_1ply(inp.board, out.probs, ci, strategy);
-                out.cubeless_equity = NeuralNetwork::compute_equity(out.probs);
+                if (!branch_post_search(inp.board, ci, strategy, out.probs, out.cubeful_equity)) {
+                    out.probs = strategy.evaluate_probs(inp.board, race);
+                    out.cubeful_equity = evaluate_checker_vig_1ply(inp.board, out.probs, ci, strategy);
+                }
+                out.cubeless_equity = cube_vig_cubeless(out.probs, ci, strategy.cube_vig_model());
             };
 
             if (n_threads <= 1) {
@@ -4382,6 +4406,10 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 auto& out = results[i];
 
                 CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver, max_cube_value};
+                if (branch_post_search(inp.board, ci, *strategy, out.probs, out.cubeful_equity)) {
+                    out.cubeless_equity = cube_vig_cubeless(out.probs, ci);
+                    return;
+                }
                 out.probs = invert_probs(cubeful_probs_nply(
                     flip(inp.board), flip_cube_perspective(ci), strategy->base_strategy(),
                     strategy->n_plies(), MoveFilters::TINY, 1));
@@ -4537,7 +4565,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                     auto post_probs = strategy_1ply.evaluate_probs(
                         candidates[j], inp.board);
                     float cf_eq = evaluate_checker_vig_1ply(candidates[j], post_probs, ci, strategy_1ply);
-                    float cl_eq = NeuralNetwork::compute_equity(post_probs);
+                    float cl_eq = cube_vig_cubeless(post_probs, ci, strategy_1ply.cube_vig_model());
                     scored[j] = {candidates[j], post_probs, cl_eq, cf_eq};
                 }
 
@@ -4708,7 +4736,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                     auto post_probs = strategy_1ply.evaluate_probs(
                         candidates[j], inp.board);
                     float cf_eq = evaluate_checker_vig_1ply(candidates[j], post_probs, ci, strategy_1ply);
-                    float cl_eq = NeuralNetwork::compute_equity(post_probs);
+                    float cl_eq = cube_vig_cubeless(post_probs, ci, strategy_1ply.cube_vig_model());
                     scored[j] = {candidates[j], post_probs, cl_eq, cf_eq};
                 }
 
@@ -4864,7 +4892,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 for (size_t j = 0; j < candidates.size(); ++j) {
                     const auto probs = invert_probs(values[j].probs);
                     out.moves.push_back({
-                        candidates[j], probs, cubeless_equity(probs), -values[j].equity
+                        candidates[j], probs, cube_vig_cubeless(probs, cube, strategy_1ply.cube_vig_model()),
+                        -values[j].equity
                     });
                 }
                 std::sort(out.moves.begin(), out.moves.end(),
@@ -5722,7 +5751,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
         }
         CubeInfo ci{cube_value, owner, {away1, away2, is_crawford}, cube_x_override, jacoby, beaver, max_cube_value};
         auto cd = evaluate_cube_vig_1ply(board, pre_roll_probs, ci, *strat, x);
-        float cl_eq = cubeless_equity(pre_roll_probs);
+        float cl_eq = cube_vig_cubeless(pre_roll_probs, ci, strat->cube_vig_model());
         py::dict result;
         result["probs"] = pre_roll_probs;
         result["cubeless_equity"] = cl_eq;
@@ -5803,7 +5832,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 cd = cube_decision_nply(board, ci, *base_strat, n_plies,
                     filter, n_threads, &pubeval_filter, &pre_roll_probs);
             }
-            cl_eq = cubeless_equity(pre_roll_probs);
+            cl_eq = cube_vig_cubeless(pre_roll_probs, ci, base_strat->cube_vig_model());
         }
         py::dict result;
         result["probs"] = pre_roll_probs;

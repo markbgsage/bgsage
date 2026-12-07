@@ -139,13 +139,107 @@ def test_branch_bearoff_uses_database_for_scalar_and_batch(branch):
 
 @pytest.mark.parametrize("settings", [dict(away1=4, away2=3), dict(max_cube_value=2),
                                       dict(jacoby=False), dict(beaver=False)])
-def test_other_rules_use_existing_model(engines, branch, settings):
+def test_ridge_retains_original_rule_fallback(engines, settings):
     original, ridge = engines
     assert ridge.cube_action(CONTACT, **settings) == original.cube_action(CONTACT, **settings)
-    assert branch.cube_action(CONTACT, **settings) == original.cube_action(CONTACT, **settings)
 
 
-def test_mixed_batch_applies_branch_network_to_unlimited_row(branch):
+@pytest.mark.parametrize("rules", [dict(), dict(jacoby=False, beaver=False), dict(away1=3, away2=7)])
+def test_branch_explicit_cube_limit_uses_existing_capped_model(engines, branch, rules):
+    janowski, _ = engines
+    assert branch.cube_action(CONTACT, max_cube_value=2, **rules) == janowski.cube_action(
+        CONTACT, max_cube_value=2, **rules)
+
+
+def test_explicit_cube_life_overrides_branch_net_at_a_match_score():
+    import bgbot_cpp as native
+
+    weights = WeightConfig.from_model("stage11r")
+    args = (CONTACT, 1, native.CubeOwner.CENTERED, weights.strategy_type, weights.weight_paths_list,
+            weights.hidden_sizes_list)
+    def with_override(mode):
+        engine = BgBotAnalyzer(eval_level="1ply", weights=weights, cubeful=False, cube_vig=mode)
+        return native.evaluate_cube_decision_unified(*args, away1=2, away2=4, cube_x_override=.45,
+                                                     loaded_strategy=engine._analyzer._strategy_1ply)
+    assert with_override("branch_net") == with_override("janowski")
+
+
+@pytest.mark.parametrize("away,jacoby,beaver,cl,nd,ordinary_take", [
+    ((0, 0), True,  True,  -.05163743, -.07913403, -.49696455),
+    ((0, 0), True,  False, -.05163743, -.07913403, -.49696455),
+    ((0, 0), False, True,  -.05163743, -.08694175, -.49696455),
+    ((0, 0), False, False, -.05163743, -.08694175, -.49696455),
+    ((2, 4), False, False,  .04450946, -.45149285, -1.86291349),
+    ((5, 3), False, False, -.10270086,  .00202306, -.24433264),
+    ((3, 7), False, False, -.04539998, -.28902207, -1.73013413),
+])
+def test_branch_transfers_both_branches_and_flips_score(branch, away, jacoby, beaver, cl, nd, ordinary_take):
+    # Frozen occurrence large-test/920/turn/1/cube. The two mixed unlimited
+    # settings independently exercise the Jacoby settlement and beaver response.
+    board = [0,-2,0,0,0,0,5,0,3,0,0,0,-5,5,0,0,0,-2,0,-4,0,0,-2,0,2,0]
+    rules = dict(jacoby=jacoby, beaver=beaver)
+    pre = dict(board=board, away1=away[0], away2=away[1])
+    post = dict(board=flip_board(board), away1=away[1], away2=away[0])
+    bulk = dict(weights=WeightConfig.from_model("stage11r"), cube_vig="branch_net", **rules)
+    take = 2 * ordinary_take if beaver else ordinary_take
+    for result in (branch.cube_action(**pre, **rules), batch_cube_action([pre], **bulk)[0]):
+        assert (result.cubeless_equity, result.equity_nd, result.equity_dt, result.optimal_equity) == pytest.approx(
+            (cl, nd, take, nd), abs=3e-6)
+        assert result.is_beaver == beaver
+        assert not result.should_double and result.should_take
+    for result in (branch.post_move_analytics(**post, **rules), batch_post_move_evaluate([post], **bulk)[0]):
+        assert (result.cubeless_equity, result.cubeful_equity) == pytest.approx((-cl, -nd), abs=3e-6)
+
+
+def test_branch_applies_match_vig_to_selected_checker_network(branch):
+    # Frozen occurrence large-test/1141/turn/19/cube. Its predecessor changes
+    # checker network, so its cubeless anchor differs from the flipped cube view.
+    board = flip_board(NEXT_ROLLER)
+    checker = dict(board=PARENT_CHANGED_ROUTE, die1=3, die2=6, cube_owner="opponent", cube_value=2,
+                   away1=3, away2=5)
+    bulk = dict(weights=WeightConfig.from_model("stage11r"), cube_vig="branch_net")
+    for result in (branch.checker_play(**checker), batch_checker_play([checker], **bulk)[0]):
+        move = next(m for m in result.moves if m.board == board)
+        assert abs(move.cubeless_equity - .33497900) > 1e-3
+        assert move.equity - move.cubeless_equity == pytest.approx(-.34382571, abs=3e-6)
+
+
+@pytest.mark.parametrize("settings", [dict(away1=1, away2=3, is_crawford=True),
+                                      dict(away1=2, away2=4, cube_value=2, cube_owner="player")])
+def test_branch_dead_match_cube_has_zero_vig(branch, settings):
+    result = branch.cube_action(CONTACT, **settings)
+    assert not result.should_double
+    assert result.equity_nd == pytest.approx(result.cubeless_equity, abs=2e-6)
+    assert result.optimal_equity == result.equity_nd
+
+
+@pytest.mark.parametrize("rules", [dict(jacoby=False, beaver=True), dict(away1=5, away2=3)])
+def test_branch_settles_terminal_checker_before_cube_action(branch, rules):
+    import bgbot_cpp as native
+
+    ended = [0] * 26
+    ended[24] = -15
+    before = ended.copy()
+    before[1] = 1
+    expected = 2.
+    if "away1" in rules:
+        mwc = native.get_met_after(5, 3, 2, True, False)
+        expected = native.mwc2eq(mwc, 5, 3, 1, False)
+    settings = {k: v for k, v in rules.items() if k in ("away1", "away2")}
+    bulk = dict(weights=WeightConfig.from_model("stage11r"), cube_vig="branch_net",
+                **{k: v for k, v in rules.items() if k not in settings})
+    post = branch.post_move_analytics(ended, **rules)
+    batch_post = batch_post_move_evaluate([dict(board=ended, **settings)], **bulk)[0]
+    for result in (post, batch_post):
+        assert (result.cubeless_equity, result.cubeful_equity) == pytest.approx((expected, expected), abs=3e-6)
+    checker = dict(board=before, die1=1, die2=3)
+    for plays in (branch.checker_play(**checker, **rules), batch_checker_play([checker | settings], **bulk)[0]):
+        move, = plays.moves
+        assert move.board == ended
+        assert (move.cubeless_equity, move.equity) == pytest.approx((expected, expected), abs=3e-6)
+
+
+def test_mixed_batch_applies_each_rows_rules(branch):
     rows = [dict(board=CONTACT, away1=4, away2=3), dict(board=CONTACT)]
     results = batch_cube_action(rows, weights=WeightConfig.from_model("stage11r"), cube_vig="branch_net")
     for row, result in zip(rows, results, strict=True):
@@ -178,3 +272,13 @@ def test_search_and_full_opening_stratum_use_selected_leaves(option, branches):
                             decision_ply=1, truncation_ply=1, **options).cube_action(CONTACT)
     for result in (tree, rollout):
         assert (result.equity_nd, result.equity_dt) == pytest.approx(branches, abs=2e-5)
+
+
+def test_match_search_and_truncated_rollout_use_transferred_leaves():
+    options = dict(weights=WeightConfig.from_model("stage11r"), cube_vig="branch_net", parallel_threads=1)
+    position = dict(board=RACE, cube_value=2, cube_owner="opponent", away1=5, away2=3)
+    tree = BgBotAnalyzer(eval_level="2ply", **options).cube_action(**position)
+    rollout = BgBotAnalyzer(eval_level="rollout", n_trials=36, truncation_depth=1,
+                            decision_ply=1, truncation_ply=1, **options).cube_action(**position)
+    for result in (tree, rollout):
+        assert (result.equity_nd, result.equity_dt) == pytest.approx((2.36905360, 3.83197761), abs=2e-5)

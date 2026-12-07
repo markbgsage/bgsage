@@ -52,7 +52,7 @@ The engine exposes Python and C++ interfaces. In Python, import `BgBotAnalyzer` 
 * Game plan classification identifies both players' game plans.
 * Game utilities (flip a board, etc).
 
-S11 accepts `cube_vig="janowski"` (default), `"ridge"`, or `"branch_net"` on the analyzer and batch APIs. In ordinary unlimited play, the branch network uses 244 board inputs and 26 position and cube inputs to adjust the no-double and accepted-double equities. [Algorithm, parameters and benchmark](CUBE_VIG.md)
+S11 accepts `cube_vig="janowski"` (default), `"ridge"`, or `"branch_net"` on the analyzer and batch APIs. The branch network prices no double and an accepted double separately. In uncapped unlimited play it adjusts for the Jacoby and beaver settings with a static calculation. In match play it uses all 21 rolls to price the effect of the score on the next cube opportunity. [Algorithm, parameters and benchmark](CUBE_VIG.md)
 
 ## Benchmarking multi-ply and truncated-rollout analytics
 

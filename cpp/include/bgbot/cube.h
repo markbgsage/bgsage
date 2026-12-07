@@ -173,6 +173,21 @@ inline float cubeless_value(const std::array<float, NUM_OUTPUTS>& probs,
                         ci.cube_value, ci.match.is_crawford);
 }
 
+// Cubeless anchor in the same units as the displayed cube equities, at ci's
+// stake. A match search uses MWC internally and normalizes at its boundary.
+inline float cube_vig_cubeless(const std::array<float, NUM_OUTPUTS>& probs,
+                               const CubeInfo& ci) {
+    if (ci.is_money()) return cubeless_equity(probs);
+    return mwc2eq(cubeless_value(probs, ci), ci.match.away1, ci.match.away2,
+                  ci.cube_value, ci.match.is_crawford);
+}
+
+inline float cube_vig_cubeless(const std::array<float, NUM_OUTPUTS>& probs,
+                               const CubeInfo& ci, CubeVigModel mode) {
+    return mode == CubeVigModel::BranchNet && ci.max_cube_value == 0 && ci.cube_x_override < 0.f
+           ? cube_vig_cubeless(probs, ci) : cubeless_equity(probs);
+}
+
 // Cubeless-to-cubeful conversion (Janowski interpolation).
 // E_cubeful = E_dead * (1 - x) + E_live * x
 // Returns cubeful equity normalized to cube value 1.

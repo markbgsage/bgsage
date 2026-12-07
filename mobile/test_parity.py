@@ -23,6 +23,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build", type=Path, required=True)
     parser.add_argument("--cube-vig", choices=("janowski", "ridge", "branch_net"), default="janowski")
+    parser.add_argument("--ply", type=int, choices=(1, 2), help="Verify a single depth (defaults to both)")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     build = args.build.resolve()
@@ -68,7 +69,7 @@ def main():
     max_error = 0.0
     timings = []
     try:
-        for ply in (1, 2):
+        for ply in ([args.ply] if args.ply else (1, 2)):
             reference = BgBotAnalyzer(eval_level=f"{ply}ply", parallel_threads=2, cube_vig=args.cube_vig)
             for index, board in enumerate(boards):
                 match = index % 3 == 1

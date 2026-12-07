@@ -126,7 +126,7 @@ inline std::array<float, 3> rec_cube_values(const CubeDecision& cd, const CubeIn
 // pre-roll NN / bearoff evaluation as the public cube action).
 CubeDecision trial_cube_decision(const Board& board, std::array<float, NUM_OUTPUTS>& probs,
                                  const CubeInfo& cube, const Strategy& base, float x) {
-    if (base.cube_vig_model() == CubeVigModel::Janowski || !fitted_cube_vig_supported(cube))
+    if (!fitted_cube_vig_supported(cube, base.cube_vig_model()))
         return cube_decision_1ply(probs, cube, x);
     probs = invert_probs(base.evaluate_probs(flip(board), is_race(board)));
     return evaluate_cube_vig_1ply(board, probs, cube, base, x);
@@ -147,9 +147,11 @@ float rollout_post_value(const std::array<float, NUM_OUTPUTS>& probs, const Cube
 float recorded_post_value(const Board& board, std::array<float, NUM_OUTPUTS>& probs,
                           const CubeInfo& cube, float x, GameResult result, int basis,
                           const Strategy& base) {
-    if (base.cube_vig_model() == CubeVigModel::Janowski || !fitted_cube_vig_supported(cube))
+    if (!fitted_cube_vig_supported(cube, base.cube_vig_model()))
         return rollout_post_value(probs, cube, x, result, basis);
-    return evaluate_checker_vig_1ply(board, probs, cube, base, x) * cube.cube_value / basis;
+    const float cf = evaluate_checker_vig_1ply(board, probs, cube, base, x);
+    if (cube.is_money()) return cf * cube.cube_value / basis;
+    return eq2mwc(cf, cube.match.away1, cube.match.away2, cube.cube_value, cube.match.is_crawford);
 }
 
 // A nested checker rollout can enter the same generator on the same worker
@@ -2551,21 +2553,10 @@ RolloutStrategy::TrialResult RolloutStrategy::run_trial_unified(
                 if (is_match) {
                     std::swap(last_cube.match.away1, last_cube.match.away2);
                 }
-                double sp_val;
-                if (is_match) {
-                    float mwc = rollout_post_value(last_mover_probs, last_cube, trunc_x,
-                                                   GameResult::NOT_OVER, branches[b].basis_cube);
-                    sp_val = last_mover_is_sp ? static_cast<double>(mwc)
-                                              : (1.0 - static_cast<double>(mwc));
-                } else {
-                    const Strategy& base = base_bearoff_ ? *base_bearoff_ : *base_;
-                    float cf = base.cube_vig_model() != CubeVigModel::Janowski && fitted_cube_vig_supported(last_cube)
-                        ? evaluate_checker_vig_1ply(last_mover_board, last_mover_probs, last_cube, base, trunc_x)
-                        : post_move_cubeful_equity_1ply(last_mover_probs, last_cube, trunc_x, GameResult::NOT_OVER);
-                    double points = cf * last_cube.cube_value;
-                    sp_val = points / branches[b].basis_cube;
-                    if (!last_mover_is_sp) sp_val = -sp_val;
-                }
+                const Strategy& base = base_bearoff_ ? *base_bearoff_ : *base_;
+                const double value = recorded_post_value(last_mover_board, last_mover_probs,
+                    last_cube, trunc_x, GameResult::NOT_OVER, branches[b].basis_cube, base);
+                const double sp_val = last_mover_is_sp ? value : (is_match ? 1.0 - value : -value);
                 if (rec_on && b == 0) rec_settle_cap(sp_val);
                 branches[b].final_equity = sp_val - branches[b].vr_luck;
                 branches[b].finished = true;

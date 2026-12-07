@@ -840,13 +840,170 @@ CubeDecision cube_decision_1ply(
     return cube_decision_1ply(probs, cube, x);
 }
 
+namespace {
+using Probabilities = std::array<float, NUM_OUTPUTS>;
+
+float award_equity(int award, const CubeInfo& cube) {
+    if (cube.is_money()) return static_cast<float>(award);
+    const auto& m = cube.match;
+    float mwc = get_met_after(m.away1, m.away2, std::abs(award) * cube.cube_value,
+                              award > 0, m.is_crawford);
+    return mwc2eq(mwc, m.away1, m.away2, cube.cube_value, m.is_crawford);
+}
+
+ridge_detail::EquityBounds rule_bounds(const ridge_detail::OutcomeLimits& limits,
+                                       const CubeInfo& cube, float cubeless) {
+    if (cube.jacoby_active()) return {-1.f, 1.f};
+    float low = award_equity(-static_cast<int>(limits.max_loss), cube);
+    float high = award_equity(static_cast<int>(limits.max_win), cube);
+    float anchor = std::clamp(cubeless, low, high);
+    if (is_dead_cube(cube)) return {anchor, anchor};
+    if (cube.owner == CubeOwner::PLAYER) low = anchor;
+    if (cube.owner == CubeOwner::OPPONENT) high = anchor;
+    return {low, high};
+}
+
+CubeInfo accepted_cube(CubeInfo cube) {
+    cube.cube_value *= 2;
+    cube.owner = CubeOwner::OPPONENT;
+    return cube;
+}
+
+// Keep both continuations in their own stake's normalized units until the
+// response to an offer is priced. In match play the two scales depend on MET.
+CubeDecision transferred_decision(float nd, float take, const CubeInfo& cube) {
+    CubeDecision result{};
+    result.equity_nd = nd;
+    result.equity_dp = 1.f;
+    result.is_beaver = cube.is_money() && cube.beaver && take < 0.f;
+    if (cube.is_money()) {
+        result.equity_dt = (result.is_beaver ? 4.f : 2.f) * take;
+    } else {
+        const auto& m = cube.match;
+        const float mwc = eq2mwc(take, m.away1, m.away2, 2 * cube.cube_value, m.is_crawford);
+        result.equity_dt = mwc2eq(mwc, m.away1, m.away2, cube.cube_value, m.is_crawford);
+    }
+    const bool legal = can_double(cube);
+    const float offer = std::min(result.equity_dt, result.equity_dp);
+    // Even a post-Crawford trailer can be too good when a gammon is certain.
+    result.should_double = legal && offer > nd;
+    result.should_take = !legal || result.equity_dt <= result.equity_dp;
+    result.optimal_equity = result.should_double ? offer : nd;
+    return result;
+}
+
+// Compute the change in the Janowski continuation when switching rules. The
+// four cube states share all the expensive move generation and NN evaluations,
+// but choose their own best checker play. No fitted leaf is called recursively.
+std::array<double, 2> roll_rule_delta(const Board& board, const Strategy& strategy,
+                                     const CubeInfo& reference, const CubeInfo& target,
+                                     const std::array<bool, 2>& active) {
+    const std::array<CubeInfo, 4> cubes = {reference, accepted_cube(reference),
+                                          target, accepted_cube(target)};
+    std::array<double, 4> sums{};
+    std::vector<Board> moves;
+    std::vector<Probabilities> parent, canonical;
+    std::vector<float> life, values;
+    std::vector<GameResult> outcomes;
+    std::vector<bool> cached;
+    for (int d1 = 1; d1 <= 6; ++d1) {
+        for (int d2 = 1; d2 <= d1; ++d2) {
+            possible_boards(board, d1, d2, moves);
+            if (moves.empty()) moves.push_back(board);
+            const size_t size = moves.size();
+            parent.resize(size);
+            canonical.resize(size);
+            cached.assign(size, false);
+            life.resize(size);
+            outcomes.resize(size);
+            values.resize(size);
+            for (size_t i = 0; i < size; ++i) {
+                const Board& child = moves[i];
+                parent[i] = strategy.evaluate_probs(child, board);
+                outcomes[i] = check_game_over(child);
+                auto [mover, next] = pip_counts(child);
+                life[i] = cube_efficiency(invert_probs(parent[i]), is_race(child), next, mover);
+            }
+            for (size_t b = 0; b < cubes.size(); ++b) {
+                if (!active[b % 2]) continue;
+                for (size_t i = 0; i < size; ++i)
+                    values[i] = post_move_cubeful_equity_1ply(parent[i], cubes[b], life[i], outcomes[i]);
+                const int best = pick_best_with_tiebreak(values.data(), parent.data(), static_cast<int>(size));
+                if (!cached[best]) {
+                    canonical[best] = strategy.evaluate_probs(moves[best], is_race(moves[best]));
+                    cached[best] = true;
+                }
+                const float price = post_move_cubeful_equity_1ply(moves[best], canonical[best], cubes[b]);
+                sums[b] += (d1 == d2 ? 1.0 : 2.0) * price / 36.0;
+            }
+        }
+    }
+    return {sums[2] - sums[0], sums[3] - sums[1]};
+}
+} // namespace
+
+FittedCubeVig fitted_cube_vig(const Board& board, const Probabilities& raw,
+                              const CubeInfo& cube, const Strategy& strategy) {
+    CubeInfo reference = cube;
+    reference.match = {};
+    reference.jacoby = reference.beaver = true;
+    auto fit = fitted_cube_vig(board, raw, reference, strategy.cube_vig_model());
+    if (ridge_cube_vig_supported(cube)) return fit;
+
+    const CubeInfo taken = accepted_cube(cube);
+    if (fit.exact_outcome) {
+        const int award = fit.exact_outcome;
+        fit.cubeless = award_equity(award, cube);
+        fit.take = award_equity(award, taken);
+        const float nd = cube.jacoby_active() ? (award > 0 ? 1.f : -1.f) : fit.cubeless;
+        if (check_game_over(board) == GameResult::NOT_OVER) {
+            fit.decision = transferred_decision(nd, fit.take, cube);
+        } else {
+            fit.decision.equity_nd = fit.decision.equity_dt = fit.decision.optimal_equity = nd;
+        }
+        return fit;
+    }
+
+    fit.cubeless = cube_vig_cubeless(raw, cube);
+    const bool race = is_race(board);
+    const auto limits = ridge_detail::outcome_limits(board, race);
+    const auto nd_range = rule_bounds(limits, cube, fit.cubeless);
+    const auto take_range = rule_bounds(limits, taken, cube_vig_cubeless(raw, taken));
+    std::array<double, 2> delta{};
+    if (cube.is_money()) {
+        // Once accepted, Jacoby drops out. The static ordinary-take
+        // continuation is consequently identical under all unlimited rules.
+        const auto nd = [&](const CubeInfo& ci) {
+            return cube_decision_1ply(raw, ci, board, race).equity_nd;
+        };
+        delta[0] = nd(cube) - nd(reference);
+    } else if (nd_range.low < nd_range.high || take_range.low < take_range.high) {
+        delta = roll_rule_delta(board, strategy, reference, cube,
+                                {nd_range.low < nd_range.high, take_range.low < take_range.high});
+    }
+    const float nd = nd_range.apply(static_cast<float>(fit.decision.equity_nd + delta[0]));
+    fit.take = take_range.apply(static_cast<float>(fit.take + delta[1]));
+    fit.decision = transferred_decision(nd, fit.take, cube);
+    return fit;
+}
+
+float fitted_checker_equity(const Board& mover_board, const CubeInfo& mover_cube,
+                            float mover_cubeless, const FittedCubeVig& next) {
+    if (ridge_cube_vig_supported(mover_cube))
+        return ridge_checker_equity(mover_board, mover_cube, mover_cubeless, next);
+    if (next.exact_outcome) return -next.decision.optimal_equity;
+    const auto limits = ridge_detail::outcome_limits(mover_board, is_race(mover_board));
+    const float vig = next.cubeless - next.decision.optimal_equity;
+    return rule_bounds(limits, mover_cube, mover_cubeless).apply(mover_cubeless + vig);
+}
+
 CubeDecision evaluate_cube_vig_1ply(
     const Board& board, std::array<float, NUM_OUTPUTS>& roller_probs,
     const CubeInfo& cube, const Strategy& strategy, float cube_x)
 {
-    if (strategy.cube_vig_model() == CubeVigModel::Janowski || !fitted_cube_vig_supported(cube))
+    if (!fitted_cube_vig_supported(cube, strategy.cube_vig_model()))
         return cube_decision_1ply(roller_probs, cube, cube_x);
-    const auto fit = fitted_cube_vig(board, roller_probs, cube, strategy.cube_vig_model());
+    const auto fit = fitted_cube_vig(board, roller_probs, cube, strategy);
     if (fit.exact_outcome)
         roller_probs = terminal_probs(static_cast<GameResult>(fit.exact_outcome));
     return fit.decision;
@@ -856,13 +1013,13 @@ float evaluate_checker_vig_1ply(
     const Board& endpoint, std::array<float, NUM_OUTPUTS>& mover_probs,
     const CubeInfo& cube, const Strategy& strategy, float cube_x)
 {
-    if (strategy.cube_vig_model() == CubeVigModel::Janowski || !fitted_cube_vig_supported(cube))
+    if (!fitted_cube_vig_supported(cube, strategy.cube_vig_model()))
         return post_move_cubeful_equity_1ply(endpoint, mover_probs, cube, cube_x);
     const auto canonical = invert_probs(strategy.evaluate_probs(endpoint, is_race(endpoint)));
-    const auto fit = fitted_cube_vig(flip(endpoint), canonical, flip_cube_perspective(cube), strategy.cube_vig_model());
+    const auto fit = fitted_cube_vig(flip(endpoint), canonical, flip_cube_perspective(cube), strategy);
     if (fit.exact_outcome)
         mover_probs = terminal_probs(static_cast<GameResult>(-fit.exact_outcome));
-    return fitted_checker_equity(endpoint, cube, cubeless_equity(mover_probs), fit);
+    return fitted_checker_equity(endpoint, cube, cube_vig_cubeless(mover_probs, cube), fit);
 }
 
 float post_move_cubeful_equity_1ply(

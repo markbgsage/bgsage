@@ -505,8 +505,8 @@ void leaf_from_post_probs(
     make_cube_pos_local(aci_in, cci, fTop, aci, false);
 
     float arCf[EVAL_MAX_CCI * 2];
-    // Expanded cube states share a leaf board. The learned unlimited branches
-    // depend on the relative owner, with all payouts in current-cube units.
+    // All expanded states share the canonical board evaluation. Only the
+    // reference unlimited rules let us reuse a price across stakes by owner.
     std::array<float, NUM_OUTPUTS> canonical{};
     bool have_canonical = false;
     int exact_outcome = 0;
@@ -523,24 +523,31 @@ void leaf_from_post_probs(
         }
         float x = (aci[i].cube_x_override >= 0.0f)
                    ? aci[i].cube_x_override : default_x;
-        if (strategy.cube_vig_model() != CubeVigModel::Janowski && fitted_cube_vig_supported(aci[i])) {
-            const int owner = static_cast<int>(aci[i].owner);
-            if (!priced[owner]) {
+        if (fitted_cube_vig_supported(aci[i], strategy.cube_vig_model())) {
+            const CubeInfo& ci = aci[i];
+            const int owner = static_cast<int>(ci.owner);
+            if (ridge_cube_vig_supported(ci) && priced[owner]) {
+                arCf[i] = continuation[owner];
+            } else {
                 const Board endpoint = flip(board);
                 if (!have_canonical) {
                     canonical = invert_probs(strategy.evaluate_probs(endpoint, race));
                     have_canonical = true;
                 }
-                auto fit = fitted_cube_vig(board, canonical, aci[i], strategy.cube_vig_model());
+                auto fit = fitted_cube_vig(board, canonical, ci, strategy);
                 exact_outcome = fit.exact_outcome;
                 // Each expanded state supplies a continuation. get_ecf3_local
                 // resolves the immediate offer once, after both branches exist.
                 fit.decision.optimal_equity = fit.decision.equity_nd;
-                continuation[owner] = -fitted_checker_equity(endpoint, flip_cube_perspective(aci[i]),
-                        -cubeless_equity(pre_roll_probs), fit);
-                priced[owner] = true;
+                const float eq = -fitted_checker_equity(endpoint, flip_cube_perspective(ci),
+                        -cube_vig_cubeless(pre_roll_probs, ci), fit);
+                arCf[i] = ci.is_money() ? eq : eq2mwc(eq, ci.match.away1, ci.match.away2,
+                                                        ci.cube_value, ci.match.is_crawford);
+                if (ridge_cube_vig_supported(ci)) {
+                    continuation[owner] = eq;
+                    priced[owner] = true;
+                }
             }
-            arCf[i] = continuation[owner];
         } else if (aci[i].is_money()) {
             arCf[i] = cl2cf_money(pre_roll_probs, aci[i].owner, x,
                                    aci[i].jacoby_active());
@@ -1123,7 +1130,7 @@ void eval_pre_roll_1ply_multi(
             continue;
         }
         float x = resolve_cube_x_local(pre_roll_probs, cube, board, race);
-        if (strategy.cube_vig_model() != CubeVigModel::Janowski && fitted_cube_vig_supported(cube)) {
+        if (fitted_cube_vig_supported(cube, strategy.cube_vig_model())) {
             if (pinned >= 0) raw_probs = invert_probs(strategy.evaluate_probs(flipped, race));
             reported_probs = raw_probs;
             const auto cd = evaluate_cube_vig_1ply(board, reported_probs, cube, strategy, x);
@@ -1293,7 +1300,7 @@ static void cube_decision_nply_multi_impl(
         auto reported_probs = pre_roll_probs;
         for (int i = 0; i < n_cubes; ++i) {
             float x = resolve_cube_x_local(pre_roll_probs, cubes[i], board, race);
-            if (strategy.cube_vig_model() != CubeVigModel::Janowski && fitted_cube_vig_supported(cubes[i])) {
+            if (fitted_cube_vig_supported(cubes[i], strategy.cube_vig_model())) {
                 if (pinned >= 0) raw_probs = invert_probs(strategy.evaluate_probs(flipped, race));
                 reported_probs = raw_probs;
                 out[i] = evaluate_cube_vig_1ply(board, reported_probs, cubes[i], strategy, x);
