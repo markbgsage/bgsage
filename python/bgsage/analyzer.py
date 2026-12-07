@@ -73,11 +73,25 @@ def _cube_limit_kwargs(max_cube_value: int) -> dict:
     return {"max_cube_value": max_cube_value} if max_cube_value else {}
 
 
-def _dead_cube_equity(probs, cube_value, away1, away2, is_crawford):
-    if away1 > 0 or away2 > 0:
-        mwc = bgbot_cpp.cubeless_mwc(probs, away1, away2, cube_value, is_crawford)
-        return bgbot_cpp.mwc2eq(mwc, away1, away2, cube_value, is_crawford)
-    return 2 * probs[0] - 1 + probs[1] - probs[3] + probs[2] - probs[4]
+def _load_bearoff_db(source: bool | str):
+    if source:
+        path = source if isinstance(source, str) else bearoff_db_path()
+        if path:
+            db = bgbot_cpp.BearoffDB()
+            if db.load(path):
+                return db
+    return None
+
+
+def _cube_vig_kwargs(weights, cube_vig: str) -> dict:
+    """Keep the native default call compatible with existing Janowski builds."""
+    if cube_vig == "janowski":
+        return {}
+    if cube_vig not in ("ridge", "branch_net"):
+        raise ValueError("cube_vig must be 'janowski', 'ridge', or 'branch_net'")
+    if weights.strategy_type != "backgame_pair_phased":
+        raise ValueError(f"cube_vig={cube_vig!r} requires an S11 strategy")
+    return {"cube_vig": cube_vig}
 
 
 class RolloutCancelled(Exception):
@@ -117,11 +131,25 @@ def _move_order_key(m: dict):
 class _CubelessBase:
     """Shared infrastructure for cubeless analyzers."""
 
-    def __init__(self, weights: WeightConfig | WeightConfigPair):
+    def __init__(self, weights: WeightConfig | WeightConfigPair, cube_vig: str = "janowski"):
         self._weights = weights
+        self._cube_vig_kwargs = _cube_vig_kwargs(weights, cube_vig)
         self._strategy_1ply = bgbot_cpp.create_strategy(
-            weights.strategy_type, weights.weight_paths_list, weights.hidden_sizes_list)
+            weights.strategy_type, weights.weight_paths_list, weights.hidden_sizes_list,
+            **self._cube_vig_kwargs)
         self._bearoff_db = None  # Set by BgBotAnalyzer after construction
+
+    def _post_move_values(self, board, probs, cubeless, cube_value, owner,
+                          away1, away2, is_crawford, jacoby, beaver, max_cube_value):
+        if self._cube_vig_kwargs:
+            result = bgbot_cpp.post_move_evaluate_1ply(
+                board, probs, cube_value, owner, away1, away2, is_crawford,
+                jacoby, beaver, max_cube_value, loaded_strategy=self._strategy_1ply)
+            return result["cubeful_equity"], result["cubeless_equity"], list(result["probs"])
+        cf = bgbot_cpp.post_move_cubeful_equity_1ply(
+            board, probs, cube_value, owner, away1, away2, is_crawford,
+            jacoby, beaver, max_cube_value)
+        return cf, cubeless, probs
 
     def _score_candidates(
         self,
@@ -133,35 +161,28 @@ class _CubelessBase:
         away2: int = 0,
         is_crawford: bool = False,
         jacoby: bool = True,
+        beaver: bool = True,
         max_cube_value: int = 0,
         strategy=None,
     ) -> list[tuple[float, float, list[int], list[float]]]:
         if strategy is None:
             strategy = self._strategy_1ply
         owner = resolve_owner(cube_owner) if cube_owner else None
-        is_match = away1 > 0 or away2 > 0
         scored = []
         for b in candidates:
             bl = list(b)
             r = strategy.evaluate_board(bl, board)
             cl_eq = r["equity"]
             probs = list(r["probs"])
-            if owner is not None:
-                race = bgbot_cpp.is_race(bl)
-                pp, op = bgbot_cpp.pip_counts(bl)
-                x = bgbot_cpp.cube_efficiency(probs, race, pp, op)
-                if max_cube_value and cube_value >= max_cube_value:
-                    cf_eq = _dead_cube_equity(probs, cube_value, away1, away2, is_crawford)
-                elif is_match:
-                    cf_eq = bgbot_cpp.cl2cf(probs, cube_value, owner, x,
-                                            away1, away2, is_crawford,
-                                            jacoby=jacoby)
-                else:
-                    jacoby_active = (
-                        jacoby and owner == bgbot_cpp.CubeOwner.CENTERED
-                    )
-                    cf_eq = bgbot_cpp.cl2cf_money(probs, owner, x,
-                                                  jacoby_active=jacoby_active)
+            if owner is not None and strategy is self._strategy_1ply:
+                cf_eq, cl_eq, probs = self._post_move_values(
+                    bl, probs, cl_eq, cube_value, owner, away1, away2, is_crawford,
+                    jacoby, beaver, max_cube_value)
+            elif owner is not None:
+                cf_eq = bgbot_cpp.post_move_cubeful_equity_1ply(
+                    bl, probs, cube_value, owner, away1, away2, is_crawford,
+                    jacoby, beaver, max_cube_value,
+                )
             else:
                 cf_eq = cl_eq
             scored.append((cf_eq, cl_eq, bl, probs))
@@ -328,8 +349,9 @@ class _MultiPlyAnalyzer(_CubelessBase):
     FILTER_MAX_MOVES = 5
     FILTER_THRESHOLD = 0.08
 
-    def __init__(self, weights, n_plies, parallel_evaluate=True, parallel_threads=0):
-        super().__init__(weights)
+    def __init__(self, weights, n_plies, parallel_evaluate=True, parallel_threads=0,
+                 cube_vig="janowski"):
+        super().__init__(weights, cube_vig)
         self._n_plies = n_plies
         self._parallel_evaluate = parallel_evaluate
         self._parallel_threads = parallel_threads if parallel_threads > 0 else _default_parallel_threads()
@@ -338,6 +360,7 @@ class _MultiPlyAnalyzer(_CubelessBase):
             n_plies=n_plies,
             parallel_evaluate=parallel_evaluate,
             parallel_threads=self._parallel_threads,
+            **self._cube_vig_kwargs,
         )
 
     def checker_play_analytics(
@@ -356,7 +379,7 @@ class _MultiPlyAnalyzer(_CubelessBase):
         scored_1ply = self._score_candidates(
             candidates, board, cube_owner,
             cube_value=cube_value, away1=away1, away2=away2,
-            is_crawford=is_crawford, jacoby=jacoby, max_cube_value=max_cube_value,
+            is_crawford=is_crawford, jacoby=jacoby, beaver=beaver, max_cube_value=max_cube_value,
         )
         survivors, survivor_set = self._filter_candidates(
             scored_1ply, self.FILTER_THRESHOLD, self.FILTER_MAX_MOVES
@@ -415,7 +438,7 @@ class _MultiPlyAnalyzer(_CubelessBase):
             bearoff_db=self._bearoff_db,
             incl_2ply_details=incl_2ply_details,
             **({"loaded_strategy": self._strategy_1ply}
-               if getattr(bgbot_cpp, "supports_loaded_cube_strategy", False) else {}),
+               if self._cube_vig_kwargs or getattr(bgbot_cpp, "supports_loaded_cube_strategy", False) else {}),
         )
         result = self._format_cube_result(r, eval_level=f"{self._n_plies}-ply")
 
@@ -456,8 +479,9 @@ class _RolloutAnalyzer(_CubelessBase):
         filter_max_moves=None,
         filter_threshold=None,
         move1_full_ply=False,
+        cube_vig="janowski",
     ):
-        super().__init__(weights)
+        super().__init__(weights, cube_vig)
         # Candidate-selection filter for checker_play_analytics: how many of
         # the top scored moves get rolled out (the rest keep their filter-stage
         # equity). Instance attrs shadow the TINY class defaults when a wider
@@ -482,6 +506,7 @@ class _RolloutAnalyzer(_CubelessBase):
                 n_plies=2,
                 parallel_evaluate=True,
                 parallel_threads=self._parallel_threads,
+                **self._cube_vig_kwargs,
             )
         self._parallelize_trials = bool(parallelize_trials)
         self._rollout_config = {
@@ -505,6 +530,7 @@ class _RolloutAnalyzer(_CubelessBase):
 
         self._rollout_strategy = bgbot_cpp.create_rollout(
             weights.strategy_type, weights.weight_paths_list, weights.hidden_sizes_list,
+            **self._cube_vig_kwargs,
             n_trials=n_trials,
             truncation_depth=truncation_depth,
             decision_ply=decision_ply,
@@ -530,6 +556,13 @@ class _RolloutAnalyzer(_CubelessBase):
         """Reseed the rollout RNG (for independent seeded batches; keeps the
         SharedPosCache warm). Clears the strategy's cached stratified dice."""
         self._rollout_strategy.set_seed(int(seed))
+
+    def _rollout_cubeless_values(self, board, result, *, post_move):
+        """Return probabilities and cubeless equity from the same source."""
+        if self._bearoff_db is not None and self._bearoff_db.is_bearoff(board):
+            probs = self._bearoff_db.lookup_probs(board, post_move=post_move)
+            return probs, Probabilities.from_list(probs).equity
+        return list(result["probs"]), result["equity" if post_move else "cubeless_equity"]
 
     def cancel(self):
         """Request cancellation of in-progress rollout."""
@@ -562,7 +595,7 @@ class _RolloutAnalyzer(_CubelessBase):
         scored_1ply = self._score_candidates(
             candidates, board, cube_owner,
             cube_value=cube_value, away1=away1, away2=away2,
-            is_crawford=is_crawford, jacoby=jacoby, max_cube_value=max_cube_value,
+            is_crawford=is_crawford, jacoby=jacoby, beaver=beaver, max_cube_value=max_cube_value,
         )
 
         # Stage 1: 1-ply filter. If prefilter_threshold > 0, this is a loose
@@ -585,7 +618,7 @@ class _RolloutAnalyzer(_CubelessBase):
             scored_2ply = self._score_candidates(
                 stage1_boards, board, cube_owner,
                 cube_value=cube_value, away1=away1, away2=away2,
-                is_crawford=is_crawford, jacoby=jacoby, max_cube_value=max_cube_value,
+                is_crawford=is_crawford, jacoby=jacoby, beaver=beaver, max_cube_value=max_cube_value,
                 strategy=self._strategy_2ply,
             )
             scored_2ply_set = {tuple(item[2]) for item in scored_2ply}
@@ -626,7 +659,7 @@ class _RolloutAnalyzer(_CubelessBase):
                 scored_missing = self._score_candidates(
                     missing, board, cube_owner,
                     cube_value=cube_value, away1=away1, away2=away2,
-                    is_crawford=is_crawford, jacoby=jacoby, max_cube_value=max_cube_value,
+                    is_crawford=is_crawford, jacoby=jacoby, beaver=beaver, max_cube_value=max_cube_value,
                     **({"strategy": self._strategy_2ply}
                        if scored_2ply is not None else {}),
                 )
@@ -675,14 +708,10 @@ class _RolloutAnalyzer(_CubelessBase):
             except bgbot_cpp.RolloutCancelled:
                 raise RolloutCancelled()
 
-            probs = list(r["probs"])
-            # Override with exact bearoff DB probs when available.
-            if self._bearoff_db is not None and self._bearoff_db.is_bearoff(b):
-                probs = self._bearoff_db.lookup_probs(b, post_move=True)
-
+            probs, cl_eq = self._rollout_cubeless_values(b, r, post_move=True)
             entry = {
                 "board": b,
-                "equity": r["equity"],          # cubeless equity
+                "equity": cl_eq,
                 "probs": probs,
                 "std_error": r.get("std_error", 0),
                 "prob_std_errors": list(r.get("prob_std_errors", [0] * 5)),
@@ -747,17 +776,8 @@ class _RolloutAnalyzer(_CubelessBase):
             raise RolloutCancelled()
         result = self._format_cube_result(r, eval_level="Rollout")
 
-        # Override cubeless probs with exact bearoff DB values when available.
-        # The rollout's cubeful equities (ND/DT/DP) are still valuable, but
-        # the cubeless probs from Monte Carlo are noisy — the DB is exact.
-        if self._bearoff_db is not None and self._bearoff_db.is_bearoff(board):
-            pre_roll = self._bearoff_db.lookup_probs(board, post_move=False)
-            result["probs"] = pre_roll
-            result["cubeless_equity"] = (
-                2.0 * pre_roll[0] - 1.0
-                + pre_roll[1] - pre_roll[3]
-                + pre_roll[2] - pre_roll[4]
-            )
+        result["probs"], result["cubeless_equity"] = self._rollout_cubeless_values(
+            board, result, post_move=False)
 
         return result
 
@@ -790,22 +810,11 @@ class _CubefulAnalyzer:
         beaver=True, max_cube_value=0,
     ) -> float:
         is_match = away1 > 0 or away2 > 0
-        if max_cube_value and cube_value >= max_cube_value and self._cubeful_ply == 1:
-            return _dead_cube_equity(probs, cube_value, away1, away2, is_crawford)
         if self._cubeful_ply == 1:
-            race = bgbot_cpp.is_race(post_move_board)
-            pp, op = bgbot_cpp.pip_counts(post_move_board)
-            x = bgbot_cpp.cube_efficiency(probs, race, pp, op)
-            if is_match:
-                return bgbot_cpp.cl2cf(probs, cube_value, owner, x,
-                                       away1, away2, is_crawford,
-                                       jacoby=jacoby)
-            else:
-                jacoby_active = (
-                    jacoby and owner == bgbot_cpp.CubeOwner.CENTERED
-                )
-                return bgbot_cpp.cl2cf_money(probs, owner, x,
-                                             jacoby_active=jacoby_active)
+            return bgbot_cpp.post_move_cubeful_equity_1ply(
+                post_move_board, probs, cube_value, owner, away1, away2,
+                is_crawford, jacoby, beaver, max_cube_value,
+            )
         else:
             opp_pre_roll = bgbot_cpp.flip_board(post_move_board)
             opp_owner = _FLIP_OWNER[owner]
@@ -884,6 +893,10 @@ class _CubefulAnalyzer:
                 cubeless_eq = m["equity"]
                 if "rollout_cubeful_equity" in m:
                     cf_eq = m["rollout_cubeful_equity"]
+                elif self._cubeful_ply == 1 and m["eval_level"] == "1-ply":
+                    cf_eq, cubeless_eq, m["probs"] = inner._post_move_values(
+                        m["board"], m["probs"], cubeless_eq, cube_value, owner,
+                        away1, away2, is_crawford, jacoby, beaver, max_cube_value)
                 else:
                     cf_eq = self._cubeful_equity(
                         m["board"], m["probs"], owner,
@@ -944,14 +957,9 @@ class _CubefulAnalyzer:
                     )
                 except bgbot_cpp.RolloutCancelled:
                     raise RolloutCancelled()
-                probs = list(pr["probs"])
-                if inner_ro._bearoff_db is not None and \
-                        inner_ro._bearoff_db.is_bearoff(m["board"]):
-                    probs = inner_ro._bearoff_db.lookup_probs(
-                        m["board"], post_move=True)
-                m["probs"] = probs
+                m["probs"], m["cubeless_equity"] = inner_ro._rollout_cubeless_values(
+                    m["board"], pr, post_move=True)
                 m["prob_std_errors"] = list(pr.get("prob_std_errors", [0] * 5))
-                m["cubeless_equity"] = pr["equity"]
                 m["std_error"] = pr.get("std_error") or 0
                 m["equity"] = pr["cubeful_equity"]
                 m["rollout_cubeful_equity"] = pr["cubeful_equity"]
@@ -967,6 +975,12 @@ class _CubefulAnalyzer:
             return results
 
         def convert_move(m: dict) -> float:
+            if self._cubeful_ply == 1:
+                cf, cl, m["probs"] = inner._post_move_values(
+                    m["board"], m["probs"], m["equity"], cube_value, owner,
+                    away1, away2, is_crawford, jacoby, beaver, max_cube_value)
+                m["cubeless_equity"] = cl
+                return cf
             return self._cubeful_equity(
                 m["board"], m["probs"], owner,
                 cube_value=cube_value, away1=away1, away2=away2,
@@ -983,7 +997,7 @@ class _CubefulAnalyzer:
                 converted = list(pool.map(convert_move, results))
 
         for m, cf_eq in zip(results, converted):
-            m["cubeless_equity"] = m["equity"]
+            m.setdefault("cubeless_equity", m["equity"])
             m["equity"] = cf_eq
 
         results.sort(key=_move_order_key)
@@ -1092,7 +1106,12 @@ class BgBotAnalyzer:
         weights: Weight file configuration (defaults to production model).
         eval_level: ``'1ply'``, ``'2ply'``, ``'3ply'``, ``'4ply'``,
             ``'truncated1'``, ``'truncated2'``, ``'truncated3'``, or ``'rollout'``.
-        cubeful: If True, compute cubeful equities via Janowski.
+        cubeful: If True, compute cubeful checker equities.
+        cube_vig: S11's 1-ply cube estimator. The default is ``"janowski"``.
+            ``"ridge"`` uses linear regression and ``"branch_net"`` uses a
+            16-unit neural network to price the no-double and accepted-double
+            branches in uncapped unlimited play with Jacoby and beavers. Other rules use
+            Janowski. Exact one-roll settlements use their known payouts.
         filter_max_moves: Candidate-selection filter width for
             ``eval_level='rollout'`` checker play — how many of the top
             scored moves are rolled out (default 5; the rest keep their
@@ -1135,6 +1154,7 @@ class BgBotAnalyzer:
         eval_level: str = "1ply",
         cubeful: bool = True,
         *,
+        cube_vig: str = "janowski",
         filter_max_moves: int = 5,
         filter_threshold: float = 0.08,
         parallel_threads: int = 0,
@@ -1161,6 +1181,7 @@ class BgBotAnalyzer:
         if weights is None:
             weights = default_weights()
         self._weights = weights
+        self._cube_vig = cube_vig
         self._eval_level = eval_level
         # Two-stage checker_play filter: 1-ply loose cull (prefilter_threshold)
         # then 2-ply TINY. Defaults to 0.15 for truncated2, truncated3, and
@@ -1197,21 +1218,16 @@ class BgBotAnalyzer:
         # 0 = inherit from ultra_late_threshold (no separate drop).
         self._cubeful_late_threshold = int(cubeful_late_threshold)
         # Load bearoff database
-        self._bearoff_db = None
-        if bearoff_db:
-            db_path = bearoff_db if isinstance(bearoff_db, str) else bearoff_db_path()
-            if db_path:
-                self._bearoff_db = bgbot_cpp.BearoffDB()
-                if not self._bearoff_db.load(db_path):
-                    self._bearoff_db = None
+        self._bearoff_db = _load_bearoff_db(bearoff_db)
 
         if eval_level == "1ply":
-            inner: _CubelessBase = _OnePlyAnalyzer(weights)
+            inner: _CubelessBase = _OnePlyAnalyzer(weights, cube_vig)
         elif eval_level in ("2ply", "3ply", "4ply"):
             n_plies = int(eval_level[0])
             inner = _MultiPlyAnalyzer(
                 weights, n_plies=n_plies,
                 parallel_threads=parallel_threads,
+                cube_vig=cube_vig,
             )
         elif eval_level == "truncated1":
             # 1T: 72 trials (2x36) -- a multiple of 36, so the first roll is
@@ -1220,6 +1236,7 @@ class BgBotAnalyzer:
             # 0.50 going 42 -> 72). Otherwise XG-Roller-style: trunc-5, 1-ply.
             inner = _RolloutAnalyzer(
                 weights,
+                cube_vig=cube_vig,
                 n_trials=72,
                 truncation_depth=5,
                 decision_ply=1,
@@ -1238,6 +1255,7 @@ class BgBotAnalyzer:
             # that cost ~0.5 PR).
             inner = _RolloutAnalyzer(
                 weights,
+                cube_vig=cube_vig,
                 n_trials=360,
                 truncation_depth=7,
                 decision_ply=2,
@@ -1258,6 +1276,7 @@ class BgBotAnalyzer:
             # the 1-ply drop). Closer to XG Roller++. (Was trunc-5 / 1-ply late.)
             inner = _RolloutAnalyzer(
                 weights,
+                cube_vig=cube_vig,
                 n_trials=360,
                 truncation_depth=7,
                 decision_ply=3,
@@ -1273,6 +1292,7 @@ class BgBotAnalyzer:
         elif eval_level == "rollout":
             inner = _RolloutAnalyzer(
                 weights,
+                cube_vig=cube_vig,
                 n_trials=n_trials,
                 truncation_depth=truncation_depth,
                 decision_ply=decision_ply,
@@ -1320,6 +1340,11 @@ class BgBotAnalyzer:
             self._analyzer = _CubefulAnalyzer(inner)
         else:
             self._analyzer = inner
+
+    @property
+    def cube_vig(self) -> str:
+        """Configured 1-ply cube-vig estimator."""
+        return self._cube_vig
 
     def cancel(self):
         """Request cancellation of an in-progress rollout.
@@ -1452,6 +1477,8 @@ class BgBotAnalyzer:
         away2: int = 0,
         is_crawford: bool = False,
         jacoby: bool = True,
+        beaver: bool = True,
+        max_cube_value: int = 0,
         progress_callback: Any | None = None,
     ) -> PostMoveAnalysis:
         """Evaluate a post-move position (right before the opponent's turn).
@@ -1468,13 +1495,17 @@ class BgBotAnalyzer:
             is_crawford: True if this is the Crawford game.
             jacoby: If True, gammons/backgammons don't count when cube is
                 centered (money games only). Auto-disabled for match play.
+            beaver: Allow a beaver in unlimited play.
+            max_cube_value: Maximum cube value, or 0 for an unlimited cube.
             progress_callback: Optional ``callback(completed, total)`` called
                 from inside the rollout's worker threads.  Only meaningful for
                 rollout eval levels — N-ply and 1-ply paths return synchronously
                 and don't emit progress.
         """
+        _validate_cube_limit(cube_value, max_cube_value)
         if away1 > 0 or away2 > 0:
             jacoby = False
+            beaver = False
 
         inner = self._analyzer
         if isinstance(inner, _CubefulAnalyzer):
@@ -1485,8 +1516,7 @@ class BgBotAnalyzer:
         # enabled, route through cubeful_evaluate_board so the trial loop
         # receives the cube state and selects moves by cubeful equity. The
         # cubeless probs and cubeful equity both come from the same trials.
-        # Otherwise keep the cubeless-rollout + post-hoc Janowski path so
-        # existing behavior is byte-identical when the flag is off.
+        # Otherwise derive the cubeful value from the returned probabilities.
         owner = resolve_owner(cube_owner)
         use_cubeful_rollout = (
             isinstance(inner, _RolloutAnalyzer)
@@ -1514,7 +1544,7 @@ class BgBotAnalyzer:
                     n_threads=getattr(inner, '_parallel_threads', 1),
                     cube_value=cube_value,
                     away1=away2, away2=away1, is_crawford=is_crawford,
-                    jacoby=jacoby,
+                    jacoby=jacoby, beaver=beaver, **_cube_limit_kwargs(max_cube_value),
                     bearoff_db=getattr(inner, '_bearoff_db', None),
                 )
                 # invert_probs from bgsage.board: [W, gW, bW, gL, bL] in opp's
@@ -1535,7 +1565,7 @@ class BgBotAnalyzer:
                     board, board,
                     cube_value=cube_value, owner=owner,
                     away1=away1, away2=away2, is_crawford=is_crawford,
-                    jacoby=jacoby,
+                    jacoby=jacoby, beaver=beaver, **_cube_limit_kwargs(max_cube_value),
                     progress=progress_callback,
                 )
             else:
@@ -1548,8 +1578,11 @@ class BgBotAnalyzer:
             r = inner._strategy_1ply.evaluate_board(board, board)
             eval_level = "1-ply"
 
-        probs_list = list(r["probs"])
-        cl_eq = r["equity"]
+        if isinstance(inner, _RolloutAnalyzer):
+            probs_list, cl_eq = inner._rollout_cubeless_values(board, r, post_move=True)
+        else:
+            probs_list = list(r["probs"])
+            cl_eq = r["equity"]
 
         if use_cubeful_rollout:
             # cubeful_evaluate_board returns cubeful_equity in basis-cube
@@ -1557,22 +1590,15 @@ class BgBotAnalyzer:
             # including the opponent's optimal cube action at the start of
             # their turn). No post-hoc Janowski needed.
             cf_eq = float(r["cubeful_equity"])
+        elif isinstance(inner, _OnePlyAnalyzer):
+            cf_eq, cl_eq, probs_list = inner._post_move_values(
+                board, probs_list, cl_eq, cube_value, owner, away1, away2,
+                is_crawford, jacoby, beaver, max_cube_value)
         else:
-            # Cubeful equity via post-hoc Janowski on cubeless probs.
-            race = bgbot_cpp.is_race(board)
-            pp, op = bgbot_cpp.pip_counts(board)
-            x = bgbot_cpp.cube_efficiency(probs_list, race, pp, op)
-            is_match = away1 > 0 or away2 > 0
-            if is_match:
-                cf_eq = bgbot_cpp.cl2cf(probs_list, cube_value, owner, x,
-                                        away1, away2, is_crawford,
-                                        jacoby=jacoby)
-            else:
-                jacoby_active = (
-                    jacoby and owner == bgbot_cpp.CubeOwner.CENTERED
-                )
-                cf_eq = bgbot_cpp.cl2cf_money(probs_list, owner, x,
-                                              jacoby_active=jacoby_active)
+            cf_eq = bgbot_cpp.post_move_cubeful_equity_1ply(
+                board, probs_list, cube_value, owner, away1, away2,
+                is_crawford, jacoby, beaver, max_cube_value,
+            )
 
         return PostMoveAnalysis(
             probs=Probabilities.from_list(probs_list),

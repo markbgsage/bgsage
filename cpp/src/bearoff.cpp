@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Mark Higgins
 #include "bgbot/bearoff.h"
 #include "bgbot/board.h"
-#include "bgbot/cube.h"        // for cl2cf (cube-aware BearoffStrategy)
+#include "bgbot/cube.h"        // for cube-aware checker scoring
 #include "bgbot/moves.h"
 #include "bgbot/neural_net.h"
 #include <atomic>
@@ -246,6 +246,13 @@ std::array<float, NUM_OUTPUTS> BearoffDB::lookup_probs(
     unsigned int p_idx = board_to_player_index(board);
     unsigned int o_idx = board_to_opponent_index(board);
 
+    // Index zero means all checkers are off. Resolve the actual payout from
+    // either perspective before convolving the two sides' remaining rolls.
+    if (p_idx == 0 || o_idx == 0) {
+        const GameResult result = check_game_over(board);
+        if (result != GameResult::NOT_OVER) return terminal_probs(result);
+    }
+
     const auto& p_dist = distributions_[p_idx];
     const auto& o_dist = distributions_[o_idx];
 
@@ -273,11 +280,6 @@ std::array<float, NUM_OUTPUTS> BearoffDB::lookup_probs(
     //     P(win) = P_p[0] + sum_{i=1} P_p[i] * (1 - CDF_o[i])
     //     Player bears off in i rolls, opponent has had i rolls.
     //     Ties go to opponent (they completed their i-th roll before player).
-    //     P_p[0] = 1 exactly when the player has borne off every checker --
-    //     the move that just ended the game, so the opponent never rolls and
-    //     it is a certain win. Game-ending boards ARE valid inputs here: the
-    //     move-selection paths rank every legal candidate, winning ones
-    //     included.
 
     float p_win = 0.0f;
     if (!post_move) {
@@ -350,7 +352,10 @@ std::array<float, NUM_OUTPUTS> BearoffDB::lookup_probs(
         }
     }
 
-    return {p_win, p_gammon_win, 0.0f, p_gammon_loss, 0.0f};
+    // Summing quantized distributions in float can round past zero or one.
+    std::array<float, NUM_OUTPUTS> probs{p_win, p_gammon_win, 0.0f, p_gammon_loss, 0.0f};
+    clamp_cumulative_probs(probs);
+    return probs;
 }
 
 float BearoffDB::lookup_epc(const Board& board, int player) const {
@@ -899,7 +904,7 @@ void BearoffStrategy::best_move_index_cubeful_multi(
         return;
     }
 
-    // All bearoff: look up exact probs once per candidate, then loop cl2cf
+    // All bearoff: look up exact probs once per candidate, then score the next turn
     // per cube state. No NN call needed.
     const int n = static_cast<int>(candidates.size());
     std::vector<std::array<float, NUM_OUTPUTS>> probs_per(n);
@@ -911,7 +916,7 @@ void BearoffStrategy::best_move_index_cubeful_multi(
         int best_idx = 0;
         float best_cf = -std::numeric_limits<float>::infinity();
         for (int i = 0; i < n; ++i) {
-            float cf = cl2cf(probs_per[i], cubes[c], cube_x);
+            float cf = evaluate_checker_vig_1ply(candidates[i], probs_per[i], cubes[c], *this, cube_x);
             if (cf > best_cf) {
                 best_cf = cf;
                 best_idx = i;

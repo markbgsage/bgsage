@@ -3,8 +3,8 @@
 """Recorded rollouts: RolloutStrategy.record_paths / BgBotAnalyzer.record_paths.
 
 The recorder shares its trial driver with cube_decision, so these tests check
-both halves: with recording off every rollout is byte-identical to the engine
-before the recorder existed (fixed-seed fixtures), and with recording on each
+both halves: with recording off every rollout reproduces its fixed-seed
+result, and with recording on each
 recorded game is legal, self-consistent and agrees with cube_decision.
 
 Small trial counts keep the suite to a few minutes:
@@ -178,6 +178,23 @@ def test_cube_fields_are_consistent(rec):
 
 
 # ------------------------------------------------------------------ luck
+
+
+def test_recorded_opening_scores_include_the_next_cube_decision():
+    # In this contact position 1-1 frequently leaves an immediate cash.
+    # The fixed ND branch belongs to the recorded opening player. After
+    # their checker play, the next player is free to double.
+    board = [0, 0, 0, 2, -2, 3, 3, 2, 2, 2, -1, 0, 0,
+             0, 0, 0, -1, 0, -2, -2, -2, -2, -1, -2, 1, 0]
+    d = record("next_player_cash", board, 1, n_trials=36)
+    offers = 0
+    for step in d["step_offset"]:
+        p, gw, bw, gl, bl = map(float, d["probs_after"][step])
+        decision = bgbot_cpp.cube_decision_1ply([1 - p, gl, bl, gw, bw])
+        assert d["value_after"][step] == pytest.approx(-decision.optimal_equity, abs=2e-6)
+        offers += decision.optimal_equity > decision.equity_nd + 0.01
+    assert offers > 0
+
 
 def test_roll_luck_sums_to_zero_over_each_fan():
     # 1,296 trials: every ordered first roll appears 36 times, followed by every

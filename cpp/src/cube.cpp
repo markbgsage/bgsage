@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (C) 2026 Mark Higgins
 #include "bgbot/cube.h"
+#include "bgbot/cube_vig_ridge.h"
 #include "bgbot/board.h"
 #include "bgbot/moves.h"
 #include "bgbot/neural_net.h"
@@ -683,17 +684,21 @@ static CubeDecision cube_decision_1ply_money(
     // Double/Take equity: cubeful equity if cube is doubled and opponent takes.
     // After doubling, the opponent owns the cube at 2x the current value.
     // Jacoby is NOT active here — the cube has been turned, gammons count.
-    float actual_dt = 2.0f * cl2cf_money(probs, CubeOwner::OPPONENT, cube_x, false);
-
-    // Beaver check: if beavers are allowed and DT < 0, the opponent beavers.
-    // DB = 2 * DT (beaver doubles the cube value, opponent retains ownership).
-    // This is exact for money games because cl2cf_money is cube-value-independent.
-    if (cube.beaver && actual_dt < 0.0f) {
-        result.equity_dt = 2.0f * actual_dt;  // DB equity
-        result.is_beaver = true;
-    } else {
-        result.equity_dt = actual_dt;
-        result.is_beaver = false;
+    const int cap = cube.max_cube_value;
+    const bool take_at_cap = cap > 0 && cube.cube_value >= cap / 2;
+    const float take = 2.0f * (take_at_cap ? cubeless_equity(probs)
+                                          : cl2cf_money(probs, CubeOwner::OPPONENT, cube_x, false));
+    result.equity_dt = take;
+    result.is_beaver = false;
+    if (cube.beaver && (cap == 0 || cube.cube_value <= cap / 4)) {
+        // Retaining the cube doubles the take value, unless the beaver itself
+        // reaches the cap and extinguishes the receiver's recube rights.
+        const float beaver = (cap > 0 && cube.cube_value == cap / 4)
+                           ? 4.0f * cubeless_equity(probs) : 2.0f * take;
+        if (beaver < take) {
+            result.equity_dt = beaver;
+            result.is_beaver = true;
+        }
     }
 
     // A player who cannot double (the opponent owns the cube) has no
@@ -763,10 +768,9 @@ static CubeDecision cube_decision_1ply_match(
 
     // DT MWC: cube is doubled and opponent takes.
     // After doubling: cube_value = 2*cv, opponent owns the cube.
-    CubeInfo dt_cube;
+    CubeInfo dt_cube = cube;
     dt_cube.cube_value = 2 * cv;
     dt_cube.owner = CubeOwner::OPPONENT;
-    dt_cube.match = cube.match;
     float dt_m = cl2cf_match(probs, dt_cube, cube_x);
 
     // Convert MWC values to equity for display.
@@ -834,6 +838,71 @@ CubeDecision cube_decision_1ply(
         x = cube_efficiency(probs, is_race_pos, pp, op);
     }
     return cube_decision_1ply(probs, cube, x);
+}
+
+CubeDecision evaluate_cube_vig_1ply(
+    const Board& board, std::array<float, NUM_OUTPUTS>& roller_probs,
+    const CubeInfo& cube, const Strategy& strategy, float cube_x)
+{
+    if (strategy.cube_vig_model() == CubeVigModel::Janowski || !fitted_cube_vig_supported(cube))
+        return cube_decision_1ply(roller_probs, cube, cube_x);
+    const auto fit = fitted_cube_vig(board, roller_probs, cube, strategy.cube_vig_model());
+    if (fit.exact_outcome)
+        roller_probs = terminal_probs(static_cast<GameResult>(fit.exact_outcome));
+    return fit.decision;
+}
+
+float evaluate_checker_vig_1ply(
+    const Board& endpoint, std::array<float, NUM_OUTPUTS>& mover_probs,
+    const CubeInfo& cube, const Strategy& strategy, float cube_x)
+{
+    if (strategy.cube_vig_model() == CubeVigModel::Janowski || !fitted_cube_vig_supported(cube))
+        return post_move_cubeful_equity_1ply(endpoint, mover_probs, cube, cube_x);
+    const auto canonical = invert_probs(strategy.evaluate_probs(endpoint, is_race(endpoint)));
+    const auto fit = fitted_cube_vig(flip(endpoint), canonical, flip_cube_perspective(cube), strategy.cube_vig_model());
+    if (fit.exact_outcome)
+        mover_probs = terminal_probs(static_cast<GameResult>(-fit.exact_outcome));
+    return fitted_checker_equity(endpoint, cube, cubeless_equity(mover_probs), fit);
+}
+
+float post_move_cubeful_equity_1ply(
+    const Board& board, const std::array<float, NUM_OUTPUTS>& probs,
+    const CubeInfo& cube, float cube_x)
+{
+    const GameResult result = check_game_over(board);
+    if (result == GameResult::NOT_OVER && cube_x < 0.0f && cube.cube_x_override < 0.0f
+            && !cube_is_dead(cube)) {
+        const auto [mover_pips, next_pips] = pip_counts(board);
+        cube_x = cube_efficiency(invert_probs(probs), is_race(board), next_pips, mover_pips);
+    }
+    return post_move_cubeful_equity_1ply(probs, cube, cube_x, result);
+}
+
+float post_move_cubeful_equity_1ply(
+    const std::array<float, NUM_OUTPUTS>& probs, const CubeInfo& cube,
+    float cube_x, GameResult result)
+{
+    if (result != GameResult::NOT_OVER) {
+        const int outcome = static_cast<int>(result);
+        if (cube.is_money()) {
+            // In the engine's explicit cubeless mode (cap 1), gammons count.
+            if (cube.jacoby_active() && !cube_is_dead(cube))
+                return outcome > 0 ? 1.0f : -1.0f;
+            return static_cast<float>(outcome);
+        }
+        const auto& m = cube.match;
+        const float mwc = get_met_after(m.away1, m.away2, std::abs(outcome) * cube.cube_value,
+                                        outcome > 0, m.is_crawford);
+        return mwc2eq(mwc, m.away1, m.away2, cube.cube_value, m.is_crawford);
+    }
+
+    if (cube_is_dead(cube)) return cl2cf(probs, cube, cube_x);
+    const auto next_probs = invert_probs(probs);
+    const CubeInfo next_cube = flip_cube_perspective(cube);
+    if (cube.cube_x_override >= 0.0f) cube_x = cube.cube_x_override;
+    if (!can_double(next_cube))
+        return -cl2cf(next_probs, next_cube, cube_x);
+    return -cube_decision_1ply(next_probs, next_cube, cube_x).optimal_equity;
 }
 
 // ---------------------------------------------------------------------------

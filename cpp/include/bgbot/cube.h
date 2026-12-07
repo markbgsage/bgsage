@@ -279,6 +279,15 @@ struct TwoPlyDetails {
     std::vector<PlayerRollDetail> dt_player_rolls; // DT scenario: 21 entries
 };
 
+// Board-aware entry points for the evaluator's selected 1P model. The checker
+// keeps its parent-routed cubeless anchor. An exact settlement updates probs.
+CubeDecision evaluate_cube_vig_1ply(
+    const Board& board, std::array<float, NUM_OUTPUTS>& roller_probs,
+    const CubeInfo& cube, const Strategy& strategy, float cube_x);
+float evaluate_checker_vig_1ply(
+    const Board& endpoint, std::array<float, NUM_OUTPUTS>& mover_probs,
+    const CubeInfo& cube, const Strategy& strategy, float cube_x = -1.0f);
+
 // Compute cube decision for a pre-roll position (1-ply / raw NN).
 // `probs` are cubeless pre-roll probabilities from the player's perspective.
 // Uses Janowski interpolation with the given cube efficiency.
@@ -293,6 +302,19 @@ CubeDecision cube_decision_1ply(
     const CubeInfo& cube,
     const Board& board,
     bool is_race_pos);
+
+// Value a completed checker play, including the next roller's immediate cube
+// decision. Board, probabilities, cube and returned normalized equity are all
+// in the mover's perspective. A settled board pays out directly. A CubeInfo
+// efficiency override takes precedence over an optional precomputed index.
+float post_move_cubeful_equity_1ply(
+    const Board& board, const std::array<float, NUM_OUTPUTS>& probs,
+    const CubeInfo& cube, float cube_x = -1.0f);
+
+// Same value when a caller has already resolved the index and terminal result.
+float post_move_cubeful_equity_1ply(
+    const std::array<float, NUM_OUTPUTS>& probs, const CubeInfo& cube,
+    float cube_x, GameResult result);
 
 // ---------------------------------------------------------------------------
 // N-ply cubeful evaluation

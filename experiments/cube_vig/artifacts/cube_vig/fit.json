@@ -1,0 +1,326 @@
+{
+  "artifacts": {
+    "dataset.jsonl": "4419fd8a785e6addb9dc30a0b30a20e32e2a951c47904ffdae6735f0ac32ce78",
+    "features.npz": "857b54346c0648769ce66e342aaf696cc72ccd505d4b9864fc4d647809bcb868",
+    "models.pkl": "a43df8ba0154507a7fbd3cf8ac5c8edde8845be5fbffaf5184f526caea6cb42f",
+    "jump.json": "c6db150a65f3c6f548e728b2aeeb32782c7e619a6c1180e9284a357814d9a983"
+  },
+  "choices": {
+    "learned_life": {
+      "selected": {
+        "parameters": [
+          7,
+          190
+        ],
+        "validation_rmse": 0.0445212191059501
+      },
+      "candidates": [
+        {
+          "parameters": [
+            7,
+            90
+          ],
+          "validation_rmse": 0.046985477569213584
+        },
+        {
+          "parameters": [
+            7,
+            190
+          ],
+          "validation_rmse": 0.0445212191059501
+        },
+        {
+          "parameters": [
+            23,
+            90
+          ],
+          "validation_rmse": 0.045680288728390674
+        },
+        {
+          "parameters": [
+            23,
+            190
+          ],
+          "validation_rmse": 0.04489244786919779
+        }
+      ]
+    },
+    "analogue": {
+      "selected": {
+        "parameters": [
+          48,
+          1
+        ],
+        "validation_rmse": 0.05160800211675733
+      },
+      "candidates": [
+        {
+          "parameters": [
+            16,
+            1
+          ],
+          "validation_rmse": 0.05223001546063076
+        },
+        {
+          "parameters": [
+            16,
+            4
+          ],
+          "validation_rmse": 0.05569739768193218
+        },
+        {
+          "parameters": [
+            48,
+            1
+          ],
+          "validation_rmse": 0.05160800211675733
+        },
+        {
+          "parameters": [
+            48,
+            4
+          ],
+          "validation_rmse": 0.05586261270588545
+        },
+        {
+          "parameters": [
+            128,
+            1
+          ],
+          "validation_rmse": 0.052115781748018127
+        },
+        {
+          "parameters": [
+            128,
+            4
+          ],
+          "validation_rmse": 0.057433203941270355
+        }
+      ]
+    },
+    "board_net": {
+      "selected": {
+        "parameters": [
+          48
+        ],
+        "validation_rmse": 0.03922869075595263,
+        "epoch": 2
+      },
+      "candidates": [
+        {
+          "parameters": [
+            48
+          ],
+          "validation_rmse": 0.03922869075595263,
+          "epoch": 2
+        },
+        {
+          "parameters": [
+            96
+          ],
+          "validation_rmse": 0.040330349218765486,
+          "epoch": 2
+        }
+      ]
+    },
+    "jump": {
+      "grid": [
+        0.0,
+        0.3,
+        0.01
+      ],
+      "selection": "weighted validation RMSE",
+      "variants": [
+        {
+          "context": "constant",
+          "cube_response": false,
+          "match_transfer": false,
+          "shrinkage": 0,
+          "global_alpha": 0.01,
+          "validation_rmse": 0.06247705018920755
+        },
+        {
+          "context": "plan",
+          "cube_response": false,
+          "match_transfer": false,
+          "shrinkage": 30,
+          "global_alpha": 0.01,
+          "validation_rmse": 0.0624077725204056
+        },
+        {
+          "context": "plan",
+          "cube_response": false,
+          "match_transfer": false,
+          "shrinkage": 150,
+          "global_alpha": 0.01,
+          "validation_rmse": 0.06242286538877448
+        },
+        {
+          "context": "plan_pips",
+          "cube_response": false,
+          "match_transfer": false,
+          "shrinkage": 30,
+          "global_alpha": 0.01,
+          "validation_rmse": 0.06827456042279767
+        },
+        {
+          "context": "plan_pips",
+          "cube_response": false,
+          "match_transfer": false,
+          "shrinkage": 150,
+          "global_alpha": 0.01,
+          "validation_rmse": 0.06817177794231875
+        },
+        {
+          "context": "constant",
+          "cube_response": false,
+          "match_transfer": true,
+          "shrinkage": 0,
+          "global_alpha": 0.01,
+          "validation_rmse": 0.06334072853840342
+        },
+        {
+          "context": "plan",
+          "cube_response": false,
+          "match_transfer": true,
+          "shrinkage": 30,
+          "global_alpha": 0.01,
+          "validation_rmse": 0.06327549210763808
+        },
+        {
+          "context": "plan",
+          "cube_response": false,
+          "match_transfer": true,
+          "shrinkage": 150,
+          "global_alpha": 0.01,
+          "validation_rmse": 0.06328814877859382
+        },
+        {
+          "context": "plan_pips",
+          "cube_response": false,
+          "match_transfer": true,
+          "shrinkage": 30,
+          "global_alpha": 0.01,
+          "validation_rmse": 0.06916298464757666
+        },
+        {
+          "context": "plan_pips",
+          "cube_response": false,
+          "match_transfer": true,
+          "shrinkage": 150,
+          "global_alpha": 0.01,
+          "validation_rmse": 0.06894870233834677
+        },
+        {
+          "context": "constant",
+          "cube_response": true,
+          "match_transfer": false,
+          "shrinkage": 0,
+          "global_alpha": 0.01,
+          "validation_rmse": 0.06247363928328021
+        },
+        {
+          "context": "plan",
+          "cube_response": true,
+          "match_transfer": false,
+          "shrinkage": 30,
+          "global_alpha": 0.01,
+          "validation_rmse": 0.062326873420362965
+        },
+        {
+          "context": "plan",
+          "cube_response": true,
+          "match_transfer": false,
+          "shrinkage": 150,
+          "global_alpha": 0.01,
+          "validation_rmse": 0.06233335070805983
+        },
+        {
+          "context": "plan_pips",
+          "cube_response": true,
+          "match_transfer": false,
+          "shrinkage": 30,
+          "global_alpha": 0.01,
+          "validation_rmse": 0.06797177203403189
+        },
+        {
+          "context": "plan_pips",
+          "cube_response": true,
+          "match_transfer": false,
+          "shrinkage": 150,
+          "global_alpha": 0.01,
+          "validation_rmse": 0.06792922545634764
+        },
+        {
+          "context": "constant",
+          "cube_response": true,
+          "match_transfer": true,
+          "shrinkage": 0,
+          "global_alpha": 0.01,
+          "validation_rmse": 0.06333736414414769
+        },
+        {
+          "context": "plan",
+          "cube_response": true,
+          "match_transfer": true,
+          "shrinkage": 30,
+          "global_alpha": 0.01,
+          "validation_rmse": 0.06315428633890216
+        },
+        {
+          "context": "plan",
+          "cube_response": true,
+          "match_transfer": true,
+          "shrinkage": 150,
+          "global_alpha": 0.01,
+          "validation_rmse": 0.06316787582568711
+        },
+        {
+          "context": "plan_pips",
+          "cube_response": true,
+          "match_transfer": true,
+          "shrinkage": 30,
+          "global_alpha": 0.01,
+          "validation_rmse": 0.0688217782207029
+        },
+        {
+          "context": "plan_pips",
+          "cube_response": true,
+          "match_transfer": true,
+          "shrinkage": 150,
+          "global_alpha": 0.01,
+          "validation_rmse": 0.06867583986675992
+        }
+      ],
+      "constant_ablation_state": {
+        "context": "constant",
+        "global_alpha": 0.01,
+        "by_context": {
+          "all": 0.01
+        },
+        "cube_response": true,
+        "match_transfer": false,
+        "shrinkage_effective_rows": 0
+      },
+      "conditioned_ablation_state": {
+        "context": "plan",
+        "global_alpha": 0.01,
+        "by_context": {
+          "1+1": 0.0,
+          "1+2": 0.05,
+          "1+3": 0.0,
+          "1+4": 0.0,
+          "2+2": 0.07,
+          "2+3": 0.06,
+          "2+4": 0.06,
+          "3+3": 0.05,
+          "3+4": 0.05,
+          "race": 0.08
+        },
+        "cube_response": true,
+        "match_transfer": false,
+        "shrinkage_effective_rows": 30
+      }
+    }
+  }
+}

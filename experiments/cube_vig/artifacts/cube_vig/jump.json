@@ -1,0 +1,19 @@
+{
+  "context": "plan",
+  "global_alpha": 0.01,
+  "by_context": {
+    "1+1": 0.0,
+    "1+2": 0.05,
+    "1+3": 0.0,
+    "1+4": 0.0,
+    "2+2": 0.07,
+    "2+3": 0.06,
+    "2+4": 0.06,
+    "3+3": 0.05,
+    "3+4": 0.05,
+    "race": 0.08
+  },
+  "cube_response": true,
+  "match_transfer": false,
+  "shrinkage_effective_rows": 30
+}

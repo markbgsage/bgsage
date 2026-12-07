@@ -1,0 +1,4 @@
+# Historical provenance and fit locks record the source bytes, including endings.
+*.py -text whitespace=cr-at-eol,-blank-at-eof
+large_fit_plan.json -text
+artifacts/** -text -whitespace

@@ -152,10 +152,9 @@ def best_move_1ply_cubeful(board, d1, d2, post_move_analyzer):
     scored = []
     for cand in candidates:
         probs = _post_move_probs(cand, post_move_analyzer)
-        pp, op = bgbot_cpp.pip_counts(cand)
-        x = bgbot_cpp.cube_efficiency(probs, is_race(cand), pp, op)
-        cubeful = bgbot_cpp.cl2cf_money(probs, bgbot_cpp.CubeOwner.CENTERED, x,
-                                        jacoby_active=True)
+        cubeful = bgbot_cpp.post_move_cubeful_equity_1ply(
+            cand, probs, cube_value=1, owner=bgbot_cpp.CubeOwner.CENTERED,
+            jacoby=True, beaver=True)
         cubeless = 2 * probs[0] - 1 + probs[1] - probs[3] + probs[2] - probs[4]
         scored.append((cand, cubeful, cubeless))
     best_cubeful = max(s[1] for s in scored)

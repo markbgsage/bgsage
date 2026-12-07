@@ -1,0 +1,65 @@
+# S11 one-ply cube vig
+
+Cube vig is the cubeful value of a position minus its cubeless value, in units of the current cube. Select the estimator per S11 analyzer. The same setting is available on the batch APIs.
+
+Choose `janowski` (default), `ridge`, or `branch_net`. The branch network is the five-epoch model selected by validation after S11 began bounding its cubeless probabilities. On the 4,000-turn benchmark, vig RMSE was 0.02147 for the branch network, 0.02428 for ridge and 0.02951 for Janowski. [Refreshed model comparison](experiments/cube_vig/BOUNDED_REFIT.md)
+
+```python
+from bgsage import BgBotAnalyzer
+
+current = BgBotAnalyzer(eval_level="1ply", cube_vig="janowski")  # default
+fitted = BgBotAnalyzer(eval_level="1ply", cube_vig="branch_net")
+result = fitted.cube_action(board, cube_value=1, cube_owner="centered")
+vig = result.optimal_equity - result.cubeless_equity
+```
+
+Both fits were trained and benchmarked with S11R2 (`stage11r`) in ordinary uncapped unlimited games with Jacoby and beavers. Other S11 weight sets can use the same fitted parameters. Match play, capped cubes and other rule settings use the existing Janowski calculation. The selector also reaches board-aware 1P evaluations inside deeper searches and rollouts. The C constructor `bgsage_mobile_create_with_cube_vig` accepts the same three names. The original C constructor uses Janowski.
+
+## How the fitted estimators price a pre-roll position
+
+1. Compute the roller's S11 cubeless equity from board-valid probabilities. For either side, backgammon probability cannot exceed gammon probability, and gammon probability cannot exceed the chance of winning. Once a side bears off a checker, its gammon and backgammon loss probabilities are exactly zero. In a race, a side that has cleared the opponent's home board cannot lose a backgammon. S11 applies these rules to the evaluated board before scoring a checker play or pricing the cube.
+2. Compute Janowski's dead and live values twice. The **no-double** branch keeps the current cube and its owner. The **accepted-double** branch has twice the stake and gives the opponent the cube. Each branch starts at its own Janowski interpolation, in units of that branch's stake.
+3. Use the selected fit on each branch. Ridge uses a linear regression. The branch network uses a shared neural network. Add its output to the bounded interpolation, and apply the branch's payout and ownership bounds again. A centered Jacoby cube has values in [−1,+1]. A turned cube can exceed that interval. If the roller owns the cube, its value is bounded below by the cubeless anchor within the possible payouts. Opponent ownership gives the corresponding upper bound.
+4. Double the accepted-double value to bring it back to original-cube units. For a legal offer, the opponent chooses the least valuable response for the roller among take, pass (+1), and a permitted beaver. The roller picks the better of offering and rolling. When the opponent owns the cube, the roller must roll.
+
+There is an exact shortcut. If every legal move on every possible roll finishes with the same award, S11 knows both equities and their difference. For example, a guaranteed gammon at a turned cube has cubeless and cubeful equity +2 and vig 0. At a centered Jacoby cube the guaranteed gammon has cubeless equity +2, cubeful equity +1, and vig −1. The engine also settles an already completed game directly.
+
+## Branch network
+
+Each branch has 270 inputs. The first 26 describe the roller's cubeless probabilities, position and cube state, including the Janowski dead and live endpoints for that branch. The remaining 244 are the standard extended checker-board inputs from the roller's perspective. The model centers and scales each feature with its training statistics and clips the result to [−6, +6]. A 16-unit tanh hidden layer followed by a linear output predicts a correction in units of the branch's stake. Both branches use the same weights. The engine embeds the fitted weights and scaling values.
+
+Pure races use the same neural network. Their Janowski starting point uses the pip-count cube-life rule, and the learned correction depends on the checker distribution, outcome probabilities and cube ownership. On 698 held-out physical races, vig RMSE was 0.01099 for the branch network and 0.01504 for Janowski. [Benchmark and parameters](experiments/cube_vig/BOUNDED_REFIT.md)
+
+The native S11 option reproduced all 4,000 held-out double, take and beaver decisions from the frozen research model. The largest difference in optimal pre-roll equity was 0.00000016. The same replay checked flipped post-move positions and compared scalar and batch scores for 69,520 legal checker moves. [Public API parity](experiments/cube_vig/artifacts/cube_vig_population_bounded_refresh/native_branch/public_parity.json) · [Replay script](experiments/cube_vig/verify_native_branch.py)
+
+## Ridge parameters and positional variation
+
+For each feature, subtract its training mean and divide by its training scale. The branch correction in equity units is
+
+```text
+z[i] = clamp((f[i] - mean[i]) / scale[i], -6, +6)
+correction = -0.00948940404 + sum(weight[i] * z[i])
+```
+
+There are **26 fitted slopes and one intercept**, shared across cube owners, game plans, and races. For normalization each scale is the training standard deviation floored at 0.025. The means and scales came from the training positions and their legal take branches. The ridge regression used an L2 penalty of **64**. No-double examples had weight 1 and legal take examples weight 0.5. The targets used separate cubeful and cubeless full-game rollouts. This objective estimates the vig to add to S11's cubeless evaluation. [Full-precision weights, means and scales](cpp/include/bgbot/cube_vig_ridge.h) · [Training implementation](experiments/cube_vig/population_models.py)
+
+| Inputs, in coefficient order | Standardized slopes, rounded |
+|---|---|
+| Win probability, win × loss probability, total gammon probability, win gammon minus loss gammon, total backgammon probability | +0.003301, +0.000408, +0.001323, −0.006417, +0.000580 |
+| Pure-race indicator, roller pips, opponent pips, opponent minus roller pips | −0.000092, −0.000660, −0.001859, −0.001422 |
+| Roller on bar, opponent on bar, roller borne off, opponent borne off | −0.002523, −0.000405, −0.004584, +0.004943 |
+| Roller and opponent hitting-shot counts divided by 36, then each side's rearmost checker position divided by 24 | +0.002141, −0.001720, −0.004974, +0.006153 |
+| Centered cube, roller owns cube, centered Jacoby active | −0.002471, −0.007991, −0.002471 |
+| S11 cubeless equity, branch dead value, live value, live minus dead, starting cube life, interpolated Janowski value | −0.000056, −0.001560, +0.003099, +0.019593, +0.000257, +0.001690 |
+
+The largest individual coefficient is on **live minus dead**. One training standard deviation of that gap (0.18492) changes the correction by +0.01959 equity units with the other inputs fixed, before clipping. Many inputs move together. For example, doubling changes ownership, centered Jacoby status, the branch endpoints and their spread simultaneously.
+
+On one centered contact position, Janowski prices no double at +0.55487 and double/take at +0.56242, so it offers. Ridge prices the same branches at +0.59484 and +0.57187, so it plays on. Both evaluations use the same cubeless probabilities. [Board and regression test](tests/test_s11_cube_vig.py)
+
+## Pure races and checker moves
+
+In contact the starting Janowski cube life is 0.68. In a physical pure race it is `clamp(0.55 + 0.00125 × average of both pip counts, 0.60, 0.70)`. Ridge keeps that starting interpolation and applies the same 26 coefficients. The race indicator is one and the two hit inputs are zero. Pip counts, checkers borne off, rearmost checkers, outcome probabilities, ownership and branch endpoints still vary. A position that can be settled exactly takes the shortcut above. In the 59 pure races on fresh confirmation, vig RMSE was **0.00801** with ridge and **0.01205** with Janowski. The race-only 95% interval for improvement includes zero.
+
+For a completed checker move, compute vig canonically for the next roller, reverse the sign and add it to the original mover's **parent-selected cubeless evaluation**. Respect the mover's payout and ownership bounds on the result. This preserves S11's checker-network selection while giving both sides the same interpretation of the next cube opportunity. Flipping perspective swaps the relative cube owner and preserves the stake.
+
+The published fits and scores below used the engine version before S11 applied these bounds at the neural-network output. Across all 384 fresh confirmation turns, vig RMSE was **0.02343** for ridge and **0.02788** for Janowski with the same exact-settlement rule (16.0% lower). The paired 95% interval for the reduction was 0.00102–0.00759. This is a rollout-equity benchmark. [Benchmark design and full results](experiments/cube_vig/PREROLL_MODELS.md)

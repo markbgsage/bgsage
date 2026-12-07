@@ -379,6 +379,7 @@ public:
     const MoveFilter& move_filter() const { return move_filter_; }
     const std::vector<MoveFilterStep>& filter_chain() const { return filter_chain_; }
     const Strategy& base_strategy() const { return *base_; }
+    CubeVigModel cube_vig_model() const override { return base_->cube_vig_model(); }
 
 private:
     static std::atomic<std::uint64_t> next_cache_salt_;

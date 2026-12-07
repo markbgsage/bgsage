@@ -60,6 +60,7 @@ sdist.exclude = [
     "data/",
     "models/",
     "backgame_ref_positions/",
+    "experiments/cube_vig/artifacts/",
     "assets/",
     "scripts/",
     "tests/",

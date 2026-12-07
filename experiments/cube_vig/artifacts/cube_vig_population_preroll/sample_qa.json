@@ -1,0 +1,705 @@
+{
+  "sampling": {
+    "all": {
+      "n": 1152,
+      "games": 348,
+      "largest_game_contribution": 13,
+      "race": 198,
+      "specialist": 66,
+      "first_turn_after_opening": 35,
+      "entered_after_dance": 106,
+      "entered_after_forced": 197,
+      "cube_value": {
+        "2": 607,
+        "1": 429,
+        "8": 10,
+        "4": 104,
+        "16": 2
+      },
+      "owner": {
+        "opponent": 374,
+        "centered": 429,
+        "player": 349
+      },
+      "network": {
+        "anch_att": 80,
+        "anch_race": 49,
+        "att_anch": 140,
+        "att_att": 99,
+        "att_prim": 96,
+        "att_race": 53,
+        "bearoff_db": 97,
+        "bg_containment": 31,
+        "bg_deep": 9,
+        "bg_double": 1,
+        "bg_massive": 6,
+        "bg_middle": 9,
+        "bg_p3": 10,
+        "prim_anch": 58,
+        "prim_att": 57,
+        "prim_race": 23,
+        "purerace": 101,
+        "race_anch": 65,
+        "race_att": 49,
+        "race_prim": 27,
+        "race_race": 92
+      }
+    },
+    "train": {
+      "n": 640,
+      "games": 222,
+      "largest_game_contribution": 13,
+      "race": 110,
+      "specialist": 41,
+      "first_turn_after_opening": 22,
+      "entered_after_dance": 68,
+      "entered_after_forced": 113,
+      "cube_value": {
+        "2": 360,
+        "1": 216,
+        "8": 5,
+        "4": 59
+      },
+      "owner": {
+        "opponent": 226,
+        "centered": 216,
+        "player": 198
+      },
+      "network": {
+        "anch_att": 46,
+        "anch_race": 24,
+        "att_anch": 86,
+        "att_att": 57,
+        "att_prim": 51,
+        "att_race": 31,
+        "bearoff_db": 53,
+        "bg_containment": 26,
+        "bg_deep": 4,
+        "bg_massive": 6,
+        "bg_middle": 1,
+        "bg_p3": 4,
+        "prim_anch": 28,
+        "prim_att": 34,
+        "prim_race": 11,
+        "purerace": 57,
+        "race_anch": 40,
+        "race_att": 22,
+        "race_prim": 12,
+        "race_race": 47
+      }
+    },
+    "validation": {
+      "n": 192,
+      "games": 55,
+      "largest_game_contribution": 8,
+      "race": 43,
+      "specialist": 7,
+      "first_turn_after_opening": 7,
+      "entered_after_dance": 11,
+      "entered_after_forced": 27,
+      "cube_value": {
+        "1": 75,
+        "2": 95,
+        "4": 16,
+        "8": 4,
+        "16": 2
+      },
+      "owner": {
+        "centered": 75,
+        "opponent": 56,
+        "player": 61
+      },
+      "network": {
+        "anch_att": 11,
+        "anch_race": 9,
+        "att_anch": 18,
+        "att_att": 20,
+        "att_prim": 16,
+        "att_race": 8,
+        "bearoff_db": 23,
+        "bg_containment": 2,
+        "bg_deep": 2,
+        "bg_middle": 1,
+        "bg_p3": 2,
+        "prim_anch": 13,
+        "prim_att": 6,
+        "prim_race": 5,
+        "purerace": 20,
+        "race_anch": 5,
+        "race_att": 12,
+        "race_prim": 4,
+        "race_race": 15
+      }
+    },
+    "test": {
+      "n": 320,
+      "games": 71,
+      "largest_game_contribution": 12,
+      "race": 45,
+      "specialist": 18,
+      "first_turn_after_opening": 6,
+      "entered_after_dance": 27,
+      "entered_after_forced": 57,
+      "cube_value": {
+        "2": 152,
+        "1": 138,
+        "4": 29,
+        "8": 1
+      },
+      "owner": {
+        "player": 90,
+        "centered": 138,
+        "opponent": 92
+      },
+      "network": {
+        "anch_att": 23,
+        "anch_race": 16,
+        "att_anch": 36,
+        "att_att": 22,
+        "att_prim": 29,
+        "att_race": 14,
+        "bearoff_db": 21,
+        "bg_containment": 3,
+        "bg_deep": 3,
+        "bg_double": 1,
+        "bg_middle": 7,
+        "bg_p3": 4,
+        "prim_anch": 17,
+        "prim_att": 17,
+        "prim_race": 7,
+        "purerace": 24,
+        "race_anch": 20,
+        "race_att": 15,
+        "race_prim": 11,
+        "race_race": 30
+      }
+    }
+  },
+  "census": {
+    "all": {
+      "n": 15982,
+      "games": 408,
+      "largest_game_contribution": 110,
+      "race": 2677,
+      "specialist": 728,
+      "first_turn_after_opening": 408,
+      "entered_after_dance": 1492,
+      "entered_after_forced": 2712,
+      "cube_value": {
+        "1": 5700,
+        "2": 8672,
+        "4": 1382,
+        "8": 196,
+        "16": 32
+      },
+      "owner": {
+        "centered": 5700,
+        "player": 5213,
+        "opponent": 5069
+      },
+      "network": {
+        "anch_att": 1018,
+        "anch_race": 698,
+        "att_anch": 1911,
+        "att_att": 1316,
+        "att_prim": 1193,
+        "att_race": 778,
+        "bearoff_db": 1315,
+        "bg_containment": 306,
+        "bg_deep": 124,
+        "bg_double": 38,
+        "bg_massive": 46,
+        "bg_middle": 125,
+        "bg_p3": 89,
+        "prim_anch": 1091,
+        "prim_att": 884,
+        "prim_race": 351,
+        "purerace": 1362,
+        "race_anch": 929,
+        "race_att": 821,
+        "race_prim": 389,
+        "race_race": 1198
+      }
+    },
+    "train": {
+      "n": 10480,
+      "games": 266,
+      "largest_game_contribution": 110,
+      "race": 1744,
+      "specialist": 467,
+      "first_turn_after_opening": 266,
+      "entered_after_dance": 1022,
+      "entered_after_forced": 1816,
+      "cube_value": {
+        "1": 3604,
+        "2": 5939,
+        "4": 819,
+        "8": 118
+      },
+      "owner": {
+        "centered": 3604,
+        "player": 3482,
+        "opponent": 3394
+      },
+      "network": {
+        "anch_att": 710,
+        "anch_race": 457,
+        "att_anch": 1309,
+        "att_att": 854,
+        "att_prim": 816,
+        "att_race": 504,
+        "bearoff_db": 834,
+        "bg_containment": 235,
+        "bg_deep": 71,
+        "bg_double": 27,
+        "bg_massive": 46,
+        "bg_middle": 41,
+        "bg_p3": 47,
+        "prim_anch": 746,
+        "prim_att": 597,
+        "prim_race": 182,
+        "purerace": 910,
+        "race_anch": 598,
+        "race_att": 525,
+        "race_prim": 212,
+        "race_race": 759
+      }
+    },
+    "validation": {
+      "n": 2395,
+      "games": 62,
+      "largest_game_contribution": 99,
+      "race": 417,
+      "specialist": 113,
+      "first_turn_after_opening": 62,
+      "entered_after_dance": 206,
+      "entered_after_forced": 389,
+      "cube_value": {
+        "1": 937,
+        "2": 1163,
+        "4": 222,
+        "8": 41,
+        "16": 32
+      },
+      "owner": {
+        "centered": 937,
+        "player": 739,
+        "opponent": 719
+      },
+      "network": {
+        "anch_att": 128,
+        "anch_race": 101,
+        "att_anch": 256,
+        "att_att": 211,
+        "att_prim": 151,
+        "att_race": 108,
+        "bearoff_db": 218,
+        "bg_containment": 37,
+        "bg_deep": 24,
+        "bg_middle": 32,
+        "bg_p3": 20,
+        "prim_anch": 172,
+        "prim_att": 97,
+        "prim_race": 91,
+        "purerace": 199,
+        "race_anch": 134,
+        "race_att": 125,
+        "race_prim": 91,
+        "race_race": 200
+      }
+    },
+    "test": {
+      "n": 3107,
+      "games": 80,
+      "largest_game_contribution": 97,
+      "race": 516,
+      "specialist": 148,
+      "first_turn_after_opening": 80,
+      "entered_after_dance": 264,
+      "entered_after_forced": 507,
+      "cube_value": {
+        "1": 1159,
+        "2": 1570,
+        "4": 341,
+        "8": 37
+      },
+      "owner": {
+        "centered": 1159,
+        "player": 992,
+        "opponent": 956
+      },
+      "network": {
+        "anch_att": 180,
+        "anch_race": 140,
+        "att_anch": 346,
+        "att_att": 251,
+        "att_prim": 226,
+        "att_race": 166,
+        "bearoff_db": 263,
+        "bg_containment": 34,
+        "bg_deep": 29,
+        "bg_double": 11,
+        "bg_middle": 52,
+        "bg_p3": 22,
+        "prim_anch": 173,
+        "prim_att": 190,
+        "prim_race": 78,
+        "purerace": 253,
+        "race_anch": 197,
+        "race_att": 171,
+        "race_prim": 86,
+        "race_race": 239
+      }
+    }
+  },
+  "distinct_draw_state_intersections": {
+    "train/validation": 3,
+    "train/test": 4,
+    "validation/test": 1
+  },
+  "split_game_counts": {
+    "train": 266,
+    "validation": 62,
+    "test": 80
+  },
+  "heldout_occurrences_matching_population_train_draw": 5,
+  "heldout_occurrences_matching_population_train_frame": 9,
+  "frequent_states": [
+    {
+      "id": "standard/499/turn/1/cube",
+      "state_id": "15ad21d915d8eed75efeedc732e0ccfd5c007ea61e39e10167ac5fda37877838",
+      "occurrences": 36,
+      "draws": 5,
+      "representative_turn": 1
+    },
+    {
+      "id": "standard/492/turn/1/cube",
+      "state_id": "c56af8d31830d09ddc3edba720dc6e5d1b00791de93964087399d42e21e8ae2d",
+      "occurrences": 34,
+      "draws": 3,
+      "representative_turn": 1
+    },
+    {
+      "id": "standard/500/turn/1/cube",
+      "state_id": "23c98fe6cec12bfa5eb2b8ceb1e8248f7887062864d92fee69155e07eac4fa47",
+      "occurrences": 33,
+      "draws": 4,
+      "representative_turn": 1
+    },
+    {
+      "id": "standard/497/turn/1/cube",
+      "state_id": "99616a5f7d198874185a6686269b91d039f77d2573f3a05e809c3bf8a5ff2958",
+      "occurrences": 32,
+      "draws": 1,
+      "representative_turn": 1
+    },
+    {
+      "id": "standard/489/turn/1/cube",
+      "state_id": "1fa9e4ebb0aaa1a8c3add7aaa536d4372bc3d26c68e6e644ed16e5da722897c4",
+      "occurrences": 31,
+      "draws": 3,
+      "representative_turn": 1
+    },
+    {
+      "id": "standard/496/turn/1/cube",
+      "state_id": "d581ff2f38d8f0eaf95ef62d7490a29b3e32d7948c8c0bb06f5b9394c58e1f87",
+      "occurrences": 30,
+      "draws": 2,
+      "representative_turn": 1
+    },
+    {
+      "id": "standard/478/turn/1/cube",
+      "state_id": "d55ccb4c0ce55d627cc26e8895a279b2a6e03e51345b72c06feaf8645eade848",
+      "occurrences": 29,
+      "draws": 2,
+      "representative_turn": 1
+    },
+    {
+      "id": "standard/434/turn/1/cube",
+      "state_id": "8375534e3063f555db4f272c5b8fcdeaa1fb3c4ae3aeb08107ba44a8ce0d259b",
+      "occurrences": 29,
+      "draws": 5,
+      "representative_turn": 1
+    },
+    {
+      "id": "standard/467/turn/1/cube",
+      "state_id": "08c7a3bdf5674253d6d9ec6666e5b150fb005ead8781604624808761324c5a0c",
+      "occurrences": 28,
+      "draws": 2,
+      "representative_turn": 1
+    },
+    {
+      "id": "standard/468/turn/1/cube",
+      "state_id": "55564860870063fcbb5ea53392301a75d58fdfc08e82dcaaf3c4a071fed85f78",
+      "occurrences": 27,
+      "draws": 2,
+      "representative_turn": 1
+    },
+    {
+      "id": "standard/471/turn/1/cube",
+      "state_id": "6b79dbea3905943e0f107ed9b97b37b9c7e5ec0c7009397583c8925631bffc24",
+      "occurrences": 23,
+      "draws": 1,
+      "representative_turn": 1
+    },
+    {
+      "id": "standard/450/turn/1/cube",
+      "state_id": "e747b53133e51a6ea3c35859f7447c2e08bfec3398aa7a35bb26819c11fc0191",
+      "occurrences": 22,
+      "draws": 1,
+      "representative_turn": 1
+    }
+  ],
+  "old_training_membership": {
+    "train": {
+      "exact_occurrences_by_old_split": {
+        "train": 170,
+        "validation": 0,
+        "test": 0
+      },
+      "no_exact_occurrence_in_old_archive": 470,
+      "n": 640,
+      "same_source_game": 625,
+      "same_timed_unlimited_state_roller_stake_owner_rules": 170,
+      "also_in_old_sources": {
+        "standard": 170
+      },
+      "physical_endpoint_any_score_ignoring_stake_rules": 193,
+      "physical_endpoint_or_parent_any_score": 301
+    },
+    "validation": {
+      "exact_occurrences_by_old_split": {
+        "train": 0,
+        "validation": 51,
+        "test": 0
+      },
+      "no_exact_occurrence_in_old_archive": 141,
+      "n": 192,
+      "same_source_game": 0,
+      "same_timed_unlimited_state_roller_stake_owner_rules": 0,
+      "also_in_old_sources": {},
+      "physical_endpoint_any_score_ignoring_stake_rules": 0,
+      "physical_endpoint_or_parent_any_score": 0
+    },
+    "test": {
+      "exact_occurrences_by_old_split": {
+        "train": 0,
+        "validation": 0,
+        "test": 92
+      },
+      "no_exact_occurrence_in_old_archive": 228,
+      "n": 320,
+      "same_source_game": 0,
+      "same_timed_unlimited_state_roller_stake_owner_rules": 0,
+      "also_in_old_sources": {},
+      "physical_endpoint_any_score_ignoring_stake_rules": 2,
+      "physical_endpoint_or_parent_any_score": 4
+    }
+  },
+  "exact_3p_reference_overlap": {
+    "all": {
+      "n": 362,
+      "games": 220,
+      "largest_game_contribution": 6,
+      "race": 81,
+      "specialist": 20,
+      "first_turn_after_opening": 23,
+      "entered_after_dance": 0,
+      "entered_after_forced": 0,
+      "cube_value": {
+        "2": 199,
+        "1": 136,
+        "4": 25,
+        "8": 1,
+        "16": 1
+      },
+      "owner": {
+        "opponent": 121,
+        "player": 105,
+        "centered": 136
+      },
+      "network": {
+        "anch_att": 13,
+        "anch_race": 25,
+        "att_anch": 31,
+        "att_att": 37,
+        "att_prim": 23,
+        "att_race": 15,
+        "bearoff_db": 28,
+        "bg_containment": 10,
+        "bg_deep": 2,
+        "bg_massive": 3,
+        "bg_middle": 4,
+        "bg_p3": 1,
+        "prim_anch": 23,
+        "prim_att": 6,
+        "prim_race": 11,
+        "purerace": 53,
+        "race_anch": 18,
+        "race_att": 17,
+        "race_prim": 4,
+        "race_race": 38
+      }
+    },
+    "train": {
+      "n": 200,
+      "games": 134,
+      "largest_game_contribution": 6,
+      "race": 44,
+      "specialist": 14,
+      "first_turn_after_opening": 14,
+      "entered_after_dance": 0,
+      "entered_after_forced": 0,
+      "cube_value": {
+        "2": 111,
+        "1": 73,
+        "4": 16
+      },
+      "owner": {
+        "opponent": 66,
+        "player": 61,
+        "centered": 73
+      },
+      "network": {
+        "anch_att": 7,
+        "anch_race": 11,
+        "att_anch": 18,
+        "att_att": 25,
+        "att_prim": 15,
+        "att_race": 9,
+        "bearoff_db": 13,
+        "bg_containment": 8,
+        "bg_deep": 1,
+        "bg_massive": 3,
+        "bg_middle": 1,
+        "bg_p3": 1,
+        "prim_anch": 8,
+        "prim_att": 3,
+        "prim_race": 5,
+        "purerace": 31,
+        "race_anch": 11,
+        "race_att": 7,
+        "race_prim": 2,
+        "race_race": 21
+      }
+    },
+    "validation": {
+      "n": 59,
+      "games": 38,
+      "largest_game_contribution": 3,
+      "race": 15,
+      "specialist": 2,
+      "first_turn_after_opening": 6,
+      "entered_after_dance": 0,
+      "entered_after_forced": 0,
+      "cube_value": {
+        "2": 31,
+        "1": 22,
+        "4": 4,
+        "8": 1,
+        "16": 1
+      },
+      "owner": {
+        "player": 18,
+        "opponent": 19,
+        "centered": 22
+      },
+      "network": {
+        "anch_att": 1,
+        "anch_race": 5,
+        "att_anch": 5,
+        "att_att": 5,
+        "att_prim": 2,
+        "att_race": 1,
+        "bearoff_db": 7,
+        "bg_containment": 2,
+        "prim_anch": 4,
+        "prim_att": 1,
+        "prim_race": 2,
+        "purerace": 8,
+        "race_anch": 1,
+        "race_att": 6,
+        "race_prim": 2,
+        "race_race": 7
+      }
+    },
+    "test": {
+      "n": 103,
+      "games": 48,
+      "largest_game_contribution": 5,
+      "race": 22,
+      "specialist": 4,
+      "first_turn_after_opening": 3,
+      "entered_after_dance": 0,
+      "entered_after_forced": 0,
+      "cube_value": {
+        "2": 57,
+        "1": 41,
+        "4": 5
+      },
+      "owner": {
+        "player": 26,
+        "centered": 41,
+        "opponent": 36
+      },
+      "network": {
+        "anch_att": 5,
+        "anch_race": 9,
+        "att_anch": 8,
+        "att_att": 7,
+        "att_prim": 6,
+        "att_race": 5,
+        "bearoff_db": 8,
+        "bg_deep": 1,
+        "bg_middle": 3,
+        "prim_anch": 11,
+        "prim_att": 2,
+        "prim_race": 4,
+        "purerace": 14,
+        "race_anch": 6,
+        "race_att": 4,
+        "race_race": 10
+      }
+    }
+  },
+  "coverage_by_split": {
+    "train": {
+      "exact": 200,
+      "same_game_turn": 184,
+      "eligible_draw": 640
+    },
+    "validation": {
+      "exact": 59,
+      "same_game_turn": 53,
+      "eligible_draw": 192
+    },
+    "test": {
+      "exact": 103,
+      "same_game_turn": 100,
+      "eligible_draw": 320
+    }
+  },
+  "input_hashes": {
+    "logs\\cube_vig_population_preroll\\draw.jsonl": "b7d6971ebceedf958427e5fe9fa4d35c902b3e13b37fc748832c855953b56161",
+    "logs\\cube_vig_population_preroll\\frame.jsonl": "01a595ab47197f9739b04424336f53a2d47b2e78b3591c4b82d932ad5ffa1b3e",
+    "logs\\cube_vig\\dataset.jsonl": "4419fd8a785e6addb9dc30a0b30a20e32e2a951c47904ffdae6735f0ac32ce78",
+    "data\\money_benchmark\\benchmark.json.gz": "b3967d002d1ce99adf049d5da36e5fd8afc2936d0764d713eaaab47d858f1e64"
+  },
+  "direct_cube_3p": {
+    "count_by_split": {
+      "train": 13,
+      "validation": 4,
+      "test": 6
+    },
+    "additional_by_split": {
+      "train": 6,
+      "validation": 2,
+      "test": 5
+    },
+    "also_in_checker_panel": 10,
+    "max_abs_direct_vs_flipped_checker_cf": 0.005473872025807736
+  },
+  "test_membership_sha256": "57fc3f727b5c1e8b3c33614729eae495c6b362b0fb865696ac3c7d1c35c091f7",
+  "reference_overlap_sha256": "57d7b0809d2bc9d0b4a1925ad7566f4aaf02c694b5a7f7bc22e4b8eaa7b94620",
+  "direct_cube_overlap_sha256": "8cb434df5b98f430472d268e407e46781aed2d404fa9e7ddd87ff4903b110ab6"
+}

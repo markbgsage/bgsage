@@ -1,0 +1,12 @@
+{
+  "asof": "2026-12-07T13:03:33.282502+00:00",
+  "job_statuses": {
+    "SUCCEEDED": 385
+  },
+  "desired_vcpus": 0,
+  "host_states": {
+    "terminated": 314
+  },
+  "measured_spot_usd_all_observed_cluster_hosts": 8.038591277777778,
+  "measured_spot_usd_hosts_mapped_to_run": 5.975236388888889
+}

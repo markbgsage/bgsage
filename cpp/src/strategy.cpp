@@ -2,15 +2,25 @@
 // Copyright (C) 2026 Mark Higgins
 #include "bgbot/strategy.h"
 #include "bgbot/board.h"
-#include "bgbot/cube.h"        // for CubeInfo + cl2cf (cube-aware defaults)
+#include "bgbot/cube.h"        // for cube-aware checker scoring
 #include "bgbot/encoding.h"
 #include "bgbot/neural_net.h"
 #include <limits>
 #include <algorithm>
+#include <stdexcept>
 #include <typeinfo>
 #include <vector>
 
 namespace bgbot {
+
+CubeVigModel parse_cube_vig_model(std::string_view name, std::string_view strategy_type) {
+    if (name == "janowski") return CubeVigModel::Janowski;
+    if (name != "ridge" && name != "branch_net")
+        throw std::invalid_argument("cube_vig must be 'janowski', 'ridge', or 'branch_net'");
+    if (strategy_type != "backgame_pair_phased")
+        throw std::invalid_argument("Fitted cube vig requires a phased S11 strategy");
+    return name == "ridge" ? CubeVigModel::Ridge : CubeVigModel::BranchNet;
+}
 
 std::array<float, NUM_OUTPUTS> Strategy::evaluate_probs(
     const Board& board, bool pre_move_is_race) const
@@ -51,7 +61,7 @@ int Strategy::best_move_index(const std::vector<Board>& candidates,
 // ----- Cube-aware move selection (default implementations) -----
 //
 // Clamp the candidate probabilities to enforce position invariants before
-// Janowski (cl2cf) sees them. Both selectors share the same tie-break rule.
+// scoring the next roller's cube decision. Both selectors share the same tie-break rule.
 
 int Strategy::best_move_index_cubeful(
     const std::vector<Board>& candidates,
@@ -73,7 +83,7 @@ int Strategy::best_move_index_cubeful(
     std::vector<float> cf_vals(n);
     for (int i = 0; i < n; ++i) {
         clamp_probs_to_board(probs_per[i], candidates[i]);
-        cf_vals[i] = cl2cf(probs_per[i], ci, cube_x);
+        cf_vals[i] = evaluate_checker_vig_1ply(candidates[i], probs_per[i], ci, *this, cube_x);
     }
     return pick_best_with_tiebreak(cf_vals.data(), probs_per.data(), n);
 }
@@ -87,7 +97,7 @@ void Strategy::best_move_index_cubeful_multi(
     int* out_indices) const
 {
     // Evaluate cubeless probs once per candidate (expensive part — NN batch),
-    // then loop cl2cf per cube state (cheap).
+    // then score the next cube decision for each cube state.
     const int n = static_cast<int>(candidates.size());
     std::vector<std::array<float, NUM_OUTPUTS>> probs_per(n);
     if (typeid(*this) == typeid(BackgameAwarePairStrategy)) {
@@ -114,7 +124,7 @@ void Strategy::best_move_index_cubeful_multi(
     std::vector<float> cf_vals(n);
     for (int c = 0; c < n_cubes; ++c) {
         for (int i = 0; i < n; ++i) {
-            cf_vals[i] = cl2cf(probs_per[i], cubes[c], cube_x);
+            cf_vals[i] = evaluate_checker_vig_1ply(candidates[i], probs_per[i], cubes[c], *this, cube_x);
         }
         out_indices[c] = pick_best_with_tiebreak(cf_vals.data(), probs_per.data(), n);
     }

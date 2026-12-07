@@ -1,0 +1,1569 @@
+[
+  {
+    "file": "cube_vig_population_bounded_refresh/aws/accepted_identity.json",
+    "sha256": "06c1c08423a8ddefb0c2ceca3b477c027a5704b3c2ad4cebf2e258ae54a00fa0",
+    "packed_sha256": "06c1c08423a8ddefb0c2ceca3b477c027a5704b3c2ad4cebf2e258ae54a00fa0",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/aws/accepted_identity.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/aws/cloud_plan.jsonl.gz",
+    "sha256": "c8a368fd4cbcecff48ad8f70f15771735f47c9e97857d6c480a13f11b026fa0f",
+    "packed_sha256": "6127ae16483555c18ab494ff584e31bda16f94d4ed8565d8425d0dd79fdd97e8",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/aws/cloud_plan.jsonl"
+    ],
+    "compression": "gzip"
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/aws/parity.json",
+    "sha256": "cbb52087623e2b28c02f852f67f1222120b27baca23bb6c603e31f6f0d476a64",
+    "packed_sha256": "cbb52087623e2b28c02f852f67f1222120b27baca23bb6c603e31f6f0d476a64",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/aws/parity.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/aws/receipt.json",
+    "sha256": "1f8f7a341f21de488276cb476e3f423130af48e81cbc0ffafbcbf514c86edad7",
+    "packed_sha256": "1f8f7a341f21de488276cb476e3f423130af48e81cbc0ffafbcbf514c86edad7",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/aws/receipt.json"
+    ],
+    "original_sha256": "0438c077d388b5f2fd39c2cbe722b5044d139f751bb8dfd6ed58c33630377dd9"
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/models/branch_native_kernel_parity.json",
+    "sha256": "01c3c29cc4372ad877e6c086bfebcd6a5db1360d77455e7df7c099e530628ad7",
+    "packed_sha256": "01c3c29cc4372ad877e6c086bfebcd6a5db1360d77455e7df7c099e530628ad7",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/models/branch_native_kernel_parity.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/models/fits.pkl",
+    "sha256": "dc571abc3d26e218157a3b843b0d19300042e8d9f92dc593bc68408d96bbe211",
+    "packed_sha256": "dc571abc3d26e218157a3b843b0d19300042e8d9f92dc593bc68408d96bbe211",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/models/fits.pkl"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/models/frozen/test_predictions.jsonl.gz",
+    "sha256": "a40f9c08b2b187c061dc7e35836d1e94bddddfbc50eeafe10a858c0cbbf41000",
+    "packed_sha256": "9a6cfa896779e52290d2eae39b34f25646026caaaf4e863c18830a49975d6687",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/models/frozen/test_predictions.jsonl",
+      "cube_vig_population_bounded/models/frozen/test_predictions.jsonl"
+    ],
+    "compression": "gzip"
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/models/frozen/train_predictions.jsonl.gz",
+    "sha256": "ae0ca612ee53bffef3690de457fcbf46525121d605db5a3a9597fbb1261e27dc",
+    "packed_sha256": "23baee7392b82a73e41dfa0a404d9c108333a0d5eca16dcc6fc65c99dc17fec4",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/models/frozen/train_predictions.jsonl",
+      "cube_vig_population_bounded/models/frozen/train_predictions.jsonl"
+    ],
+    "compression": "gzip"
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/models/frozen/validation_predictions.jsonl.gz",
+    "sha256": "1cbbe929e2277080dc80a022a86029f6bf18ad1a416040c0c434e7dc321a9fdc",
+    "packed_sha256": "d2eaad84b343b90e484157e4ca92d61d09921e7d7bb1cc9efd3cd42fa44d7a42",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/models/frozen/validation_predictions.jsonl",
+      "cube_vig_population_bounded/models/frozen/validation_predictions.jsonl"
+    ],
+    "compression": "gzip"
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/models/lock.json",
+    "sha256": "5d5b795e9b28fabeebd756ff8c9fa598ab212b2a64dd6622f7cdbb666dcab873",
+    "packed_sha256": "5d5b795e9b28fabeebd756ff8c9fa598ab212b2a64dd6622f7cdbb666dcab873",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/models/lock.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/models/test_predictions.jsonl.gz",
+    "sha256": "a5d77e22b7e75e9d787560adebaaed506788f8060ff35f403086c11ad14304f0",
+    "packed_sha256": "7c87cdfd5ac3d48eebef63ef1706e2b1b4ed2deaddef04c0d1d2a1ee43f17b8c",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/models/test_predictions.jsonl"
+    ],
+    "compression": "gzip"
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/models/train_predictions.jsonl.gz",
+    "sha256": "96919cf7f748a7034f37f702b40628edba2b1ad56d08f801faf915fc0298d32f",
+    "packed_sha256": "e61131b938a3055cd69c9c058063a7b5141820de642e762ee7560e5bb40419d7",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/models/train_predictions.jsonl"
+    ],
+    "compression": "gzip"
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/models/validation_predictions.jsonl.gz",
+    "sha256": "305e814012b1086ebf84f8b54352f0375f98237339e3dd476dae26023c3ee5aa",
+    "packed_sha256": "9631ff94666db5c3a4c37ff01db35f4e6e713397947f852aaa7fcb5aa5de4c5b",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/models/validation_predictions.jsonl"
+    ],
+    "compression": "gzip"
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/models/winner.pkl",
+    "sha256": "d6f350e6bfc2ffa08820c533cc27a9b7c910c515b047b442395b43032ed70c29",
+    "packed_sha256": "d6f350e6bfc2ffa08820c533cc27a9b7c910c515b047b442395b43032ed70c29",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/models/winner.pkl"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/models/winner_replay.json",
+    "sha256": "634b204b4b8c96a1c8e8db2efbdc6c36beaf9c5ae039ab84e8cea9d2ca52f5d9",
+    "packed_sha256": "634b204b4b8c96a1c8e8db2efbdc6c36beaf9c5ae039ab84e8cea9d2ca52f5d9",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/models/winner_replay.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/native_branch/anchors.json",
+    "sha256": "0102ddbcb268f71aaab0daa35627a0cbf8ed4f0c053bec5754b677a7398b599e",
+    "packed_sha256": "0102ddbcb268f71aaab0daa35627a0cbf8ed4f0c053bec5754b677a7398b599e",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/native_branch/anchors.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/native_branch/checker_anchors.jsonl.gz",
+    "sha256": "535ab40e344d8e5502440c860e175ec247fad45034f2cdb610523a7e3152d55c",
+    "packed_sha256": "687333795bfd3f6e0134c0c24b82442f04fc52b24b27e27a4c34f849e74f8bfb",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/native_branch/checker_anchors.jsonl"
+    ],
+    "compression": "gzip"
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/native_branch/post_move_timings.json",
+    "sha256": "cfaaaf28b5bfcb391f101e2717016cc21a338d86e1b10436f4a03d23cc46b139",
+    "packed_sha256": "cfaaaf28b5bfcb391f101e2717016cc21a338d86e1b10436f4a03d23cc46b139",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/native_branch/post_move_timings.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/native_branch/public_parity.json",
+    "sha256": "9c3d6554a9f67c242bcbcc1d58119bfaacea2b4c8e9ebc9241a9a63fd8663233",
+    "packed_sha256": "9c3d6554a9f67c242bcbcc1d58119bfaacea2b4c8e9ebc9241a9a63fd8663233",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/native_branch/public_parity.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/refit_plan.json",
+    "sha256": "659988f53f209bf30e2623841ae7fd4001e43e65981bc3b7d2b4927b2cd27809",
+    "packed_sha256": "659988f53f209bf30e2623841ae7fd4001e43e65981bc3b7d2b4927b2cd27809",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/refit_plan.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/scores.json",
+    "sha256": "072916485bde6860c4dc20cc5ad31f9febea21000abdefcfe978ba60b30a2441",
+    "packed_sha256": "072916485bde6860c4dc20cc5ad31f9febea21000abdefcfe978ba60b30a2441",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/scores.json"
+    ],
+    "original_sha256": "eb366b4fba93fc8e40b176dac19c708ed4a0a68b389f1d0a206373a887368687"
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/test/benchmark.jsonl.gz",
+    "sha256": "4dc386a14c59006d5da88e762aa7a660f7fd4cf6256da0b3026c15a460e43a5c",
+    "packed_sha256": "4dc386a14c59006d5da88e762aa7a660f7fd4cf6256da0b3026c15a460e43a5c",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/test/benchmark.jsonl.gz"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/test/draw.jsonl.gz",
+    "sha256": "dd2e7cd2f2f8c164a53c98bc31ffd69a83ec5b867dcf67f6a124e5dbd1bd6408",
+    "packed_sha256": "651c5efd589b715c5c68436b44385b3ca71bb1f10e875cd4d4c063406466622c",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/test/draw.jsonl",
+      "cube_vig_population_bounded/test/draw.jsonl",
+      "cube_vig_population_large/test/draw.jsonl"
+    ],
+    "compression": "gzip"
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/test/features/features.json",
+    "sha256": "4ffec93b552e80d8253294c7a61160dd90293934f49924bb2ac44215afed188f",
+    "packed_sha256": "4ffec93b552e80d8253294c7a61160dd90293934f49924bb2ac44215afed188f",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/test/features/features.json",
+      "cube_vig_population_bounded/test/features/features.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/test/features/features.npz",
+    "sha256": "da38de8c9ed70db3296f291330cacc6e13cb0eb7a37d08b3eac42fe3a5540223",
+    "packed_sha256": "da38de8c9ed70db3296f291330cacc6e13cb0eb7a37d08b3eac42fe3a5540223",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/test/features/features.npz",
+      "cube_vig_population_bounded/test/features/features.npz"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/test/label_manifest.json",
+    "sha256": "3f766bd4abd4788f03a85c2ec0ebced18e8e8f11957a7cf89128a668b4643ec4",
+    "packed_sha256": "3f766bd4abd4788f03a85c2ec0ebced18e8e8f11957a7cf89128a668b4643ec4",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/test/label_manifest.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/test/labels/batches.sqlite.gz",
+    "sha256": "0628a8e0f5e240096e3f8835509580220e7432ab8a7d473458f85fd3c052cc81",
+    "packed_sha256": "c6b46a6ee97cad87f90e11010a5b04061b9ef6109831519201e8a1f7da06bdd7",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/test/labels/batches.sqlite"
+    ],
+    "compression": "gzip"
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/test/labels/labels.jsonl.gz",
+    "sha256": "eac23cae693c6a5f543dcf68da605c92c2377ff38be226da23b4009aee94f1e8",
+    "packed_sha256": "30c3d67ea0f1266967be1b2d19f2b8d0a4c8726a29af67fa2594a3e2dc233009",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/test/labels/labels.jsonl"
+    ],
+    "compression": "gzip"
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/test/labels/manifest.json",
+    "sha256": "9e11119e7664e5ed8e9b04134c80aa47c159e42384a8bcc49129d185fcd88a00",
+    "packed_sha256": "9e11119e7664e5ed8e9b04134c80aa47c159e42384a8bcc49129d185fcd88a00",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/test/labels/manifest.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/test/labels/reference_quality.json",
+    "sha256": "15ef8c89bd041379ba4bb25d6af2baf9eb7a8ced15f9e9a539a722bc55753e78",
+    "packed_sha256": "15ef8c89bd041379ba4bb25d6af2baf9eb7a8ced15f9e9a539a722bc55753e78",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/test/labels/reference_quality.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/test/manifest.json",
+    "sha256": "3af85b7571a6a5b4201a774e5f8670fd001fd214c71b7158181d9e7e749b3aab",
+    "packed_sha256": "3af85b7571a6a5b4201a774e5f8670fd001fd214c71b7158181d9e7e749b3aab",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/test/manifest.json",
+      "cube_vig_population_large/test/manifest.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/train/draw.jsonl.gz",
+    "sha256": "f03ab17b859bbc4c5b97d5d690e77e739562dace2cb7e01dc5f69db3d91a6adf",
+    "packed_sha256": "e539b1dc39d769e77bc8ed198356d9c6af2fb4ab5c1b0a0eb9392e10ee7a4d6e",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/train/draw.jsonl",
+      "cube_vig_population_bounded/train/draw.jsonl",
+      "cube_vig_population_large/train/draw.jsonl"
+    ],
+    "compression": "gzip"
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/train/features/features.json",
+    "sha256": "895bfe2ae40beb332651400949e9137cfb3b388f873a34b134ea113958fed1e7",
+    "packed_sha256": "895bfe2ae40beb332651400949e9137cfb3b388f873a34b134ea113958fed1e7",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/train/features/features.json",
+      "cube_vig_population_bounded/train/features/features.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/train/features/features.npz",
+    "sha256": "620a2f0ece35a2ea7b64a0da630630792b15fc4145c678dc522e272604468f05",
+    "packed_sha256": "620a2f0ece35a2ea7b64a0da630630792b15fc4145c678dc522e272604468f05",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/train/features/features.npz",
+      "cube_vig_population_bounded/train/features/features.npz"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/train/label_manifest.json",
+    "sha256": "deb41347465a51f821c03f0eda94d4e60b17d3a8db7fd3db2055f4a01080c804",
+    "packed_sha256": "deb41347465a51f821c03f0eda94d4e60b17d3a8db7fd3db2055f4a01080c804",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/train/label_manifest.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/train/labels/batches.sqlite.gz",
+    "sha256": "fb6688af787901e47e9250ec3f5e9d0bacc8cfa80980f070385b2663d4cae7a2",
+    "packed_sha256": "b4e2478cb87a1b7a21aff4485b68f84f43b1d623b1235895feda808677b0825e",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/train/labels/batches.sqlite"
+    ],
+    "compression": "gzip"
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/train/labels/labels.jsonl.gz",
+    "sha256": "2f6d60e63b13b07d7e19ef58203ab25cbe5b7e11470bde007ed9af29d4d14b0b",
+    "packed_sha256": "1c68ced65858af606e6433ae51115681468f591fbd93595fcf61b98b541e51ab",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/train/labels/labels.jsonl"
+    ],
+    "compression": "gzip"
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/train/labels/manifest.json",
+    "sha256": "bf5b545a8d05df4c682662762d330092e8b70d864a90d0b883d4a1039177171f",
+    "packed_sha256": "bf5b545a8d05df4c682662762d330092e8b70d864a90d0b883d4a1039177171f",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/train/labels/manifest.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/train/labels/reference_quality.json",
+    "sha256": "311bd210f36bfd62acecf2b300ac5926458e2e8f2641a3004d0ef1e4f4f38fdb",
+    "packed_sha256": "311bd210f36bfd62acecf2b300ac5926458e2e8f2641a3004d0ef1e4f4f38fdb",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/train/labels/reference_quality.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/train/manifest.json",
+    "sha256": "9b1f79ec4219b553f91925949c5d741bd00077cc703fc76a6d41dfae6eccf8ef",
+    "packed_sha256": "9b1f79ec4219b553f91925949c5d741bd00077cc703fc76a6d41dfae6eccf8ef",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/train/manifest.json",
+      "cube_vig_population_large/train/manifest.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/train/train.jsonl.gz",
+    "sha256": "885896056c03cd22d13cbcb5f11c7558593d88954bf470587e82f9095b6484b1",
+    "packed_sha256": "885896056c03cd22d13cbcb5f11c7558593d88954bf470587e82f9095b6484b1",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/train/train.jsonl.gz"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/validation/draw.jsonl.gz",
+    "sha256": "420f5745c70e9b6e2b31ce9181381a83b703052a6fad39d1338af8485ab0cc60",
+    "packed_sha256": "7bf25f5bc8b98252268fe7bf49fd2f6d644d944cb09641a06d906c5c3f710e59",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/validation/draw.jsonl",
+      "cube_vig_population_bounded/validation/draw.jsonl",
+      "cube_vig_population_large/validation/draw.jsonl"
+    ],
+    "compression": "gzip"
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/validation/features/features.json",
+    "sha256": "5558d7819b240f9c09694ad65a874cbb30458f3699834977777a83943327054b",
+    "packed_sha256": "5558d7819b240f9c09694ad65a874cbb30458f3699834977777a83943327054b",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/validation/features/features.json",
+      "cube_vig_population_bounded/validation/features/features.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/validation/features/features.npz",
+    "sha256": "d4fe16cbaac96d5fd35a834b515a8e0d5f5bca9b1752fc402174a36e2727e4f2",
+    "packed_sha256": "d4fe16cbaac96d5fd35a834b515a8e0d5f5bca9b1752fc402174a36e2727e4f2",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/validation/features/features.npz",
+      "cube_vig_population_bounded/validation/features/features.npz"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/validation/label_manifest.json",
+    "sha256": "f43b6e6a41bec98000360753e69a2c4026f17885c41fdd763d99f8db924cf2fd",
+    "packed_sha256": "f43b6e6a41bec98000360753e69a2c4026f17885c41fdd763d99f8db924cf2fd",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/validation/label_manifest.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/validation/labels/batches.sqlite.gz",
+    "sha256": "7d26d18d7ddb8944a955b09e415d8a6fc4b4720623daa90ecfe03dbd02123e80",
+    "packed_sha256": "9e7089ba22f002b2a3cd779540f07bcea2c029fd1c7bf42428944591c318e128",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/validation/labels/batches.sqlite"
+    ],
+    "compression": "gzip"
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/validation/labels/labels.jsonl.gz",
+    "sha256": "dc4b836da72ad19929cea3e5aaa19be245594a8cef16a1b038fe72945a61584a",
+    "packed_sha256": "2e215ac639f433bfed65545bea5d417229059fd912fa451ed750551eae394c42",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/validation/labels/labels.jsonl"
+    ],
+    "compression": "gzip"
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/validation/labels/manifest.json",
+    "sha256": "2024dcae90581ca9fcfc3192557346f9f9f6b8b68116dc2bcd897acce6e7effd",
+    "packed_sha256": "2024dcae90581ca9fcfc3192557346f9f9f6b8b68116dc2bcd897acce6e7effd",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/validation/labels/manifest.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/validation/labels/reference_quality.json",
+    "sha256": "0c39f19211bd935255055c959a5a83745072d83afea9097507c7e0c2590d9e14",
+    "packed_sha256": "0c39f19211bd935255055c959a5a83745072d83afea9097507c7e0c2590d9e14",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/validation/labels/reference_quality.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/validation/manifest.json",
+    "sha256": "0ce1465601a85443372220ba03e21199af2ceb05431a1f324f909f3917b877fb",
+    "packed_sha256": "0ce1465601a85443372220ba03e21199af2ceb05431a1f324f909f3917b877fb",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/validation/manifest.json",
+      "cube_vig_population_large/validation/manifest.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded_refresh/validation/validation.jsonl.gz",
+    "sha256": "914aff362fad9403f1369e8ef5f762ead9cd654a0c2ad38188862a143f88ba21",
+    "packed_sha256": "914aff362fad9403f1369e8ef5f762ead9cd654a0c2ad38188862a143f88ba21",
+    "destinations": [
+      "cube_vig_population_bounded_refresh/validation/validation.jsonl.gz"
+    ]
+  },
+  {
+    "file": "cube_vig/batch_audit.json",
+    "sha256": "a18555840b91e2aa725af5b5bae6381d2f0ff467ace60a6811e114bca867af61",
+    "packed_sha256": "a18555840b91e2aa725af5b5bae6381d2f0ff467ace60a6811e114bca867af61",
+    "destinations": [
+      "cube_vig/batch_audit.json"
+    ]
+  },
+  {
+    "file": "cube_vig/benchmark.jsonl.gz",
+    "sha256": "1a6c617b8f28bba2baf73c21804f7617dfb20d248a8b231416926f20091a73f7",
+    "packed_sha256": "1a6c617b8f28bba2baf73c21804f7617dfb20d248a8b231416926f20091a73f7",
+    "destinations": [
+      "cube_vig/benchmark.jsonl.gz"
+    ]
+  },
+  {
+    "file": "cube_vig/bounded_races.json",
+    "sha256": "d7445b3a8ca7b120642d8cab9a3cd621b07456654b707f978177ecc039e9f8d2",
+    "packed_sha256": "d7445b3a8ca7b120642d8cab9a3cd621b07456654b707f978177ecc039e9f8d2",
+    "destinations": [
+      "cube_vig/bounded_races.json"
+    ]
+  },
+  {
+    "file": "cube_vig/bounds_train.json",
+    "sha256": "f7518bb334ea476b14bb53a11da38ca14149ef283d2d0cc5fd3d37808fa6eb92",
+    "packed_sha256": "f7518bb334ea476b14bb53a11da38ca14149ef283d2d0cc5fd3d37808fa6eb92",
+    "destinations": [
+      "cube_vig/bounds_train.json"
+    ]
+  },
+  {
+    "file": "cube_vig/certified_checker_ids.txt.gz",
+    "sha256": "87be8ab1726bc16aaa307dd6454e3010d41e8fcd33aa36cef5fa73bd74e2aa5d",
+    "packed_sha256": "87be8ab1726bc16aaa307dd6454e3010d41e8fcd33aa36cef5fa73bd74e2aa5d",
+    "destinations": [
+      "cube_vig/certified_checker_ids.txt.gz"
+    ]
+  },
+  {
+    "file": "cube_vig/cube_life_distribution.json",
+    "sha256": "308c7b24c755e2c0cb70bca1218be7533aa2943c764630507a7d9c4a44a244fd",
+    "packed_sha256": "308c7b24c755e2c0cb70bca1218be7533aa2943c764630507a7d9c4a44a244fd",
+    "destinations": [
+      "cube_vig/cube_life_distribution.json"
+    ]
+  },
+  {
+    "file": "cube_vig/dataset_manifest.json",
+    "sha256": "2d0faf13141848f2a763cca4018070dadfe51696d2597bbe26159c4343022b85",
+    "packed_sha256": "2d0faf13141848f2a763cca4018070dadfe51696d2597bbe26159c4343022b85",
+    "destinations": [
+      "cube_vig/dataset_manifest.json"
+    ]
+  },
+  {
+    "file": "cube_vig/drivers.json",
+    "sha256": "ac05aa1670ad416aeacfc2cc2a0e2773319beb42ce58402ceaef79b0216bf340",
+    "packed_sha256": "ac05aa1670ad416aeacfc2cc2a0e2773319beb42ce58402ceaef79b0216bf340",
+    "destinations": [
+      "cube_vig/drivers.json"
+    ]
+  },
+  {
+    "file": "cube_vig/envelope_excess.json",
+    "sha256": "de4821869e32e9da3c07efa2b271086af2ec5ba5262d4869f93889f0399282da",
+    "packed_sha256": "de4821869e32e9da3c07efa2b271086af2ec5ba5262d4869f93889f0399282da",
+    "destinations": [
+      "cube_vig/envelope_excess.json"
+    ]
+  },
+  {
+    "file": "cube_vig/features.provenance.json",
+    "sha256": "5dc958ac53791f32a7972a6f4d2e46f68775753f9698f8affa0a932fba879f16",
+    "packed_sha256": "5dc958ac53791f32a7972a6f4d2e46f68775753f9698f8affa0a932fba879f16",
+    "destinations": [
+      "cube_vig/features.provenance.json"
+    ],
+    "original_sha256": "9a8e9bd8dadabb5be547338166ba61444c6afe2f6f34fb677bef34ca9ab4c547"
+  },
+  {
+    "file": "cube_vig/fit.json",
+    "sha256": "ec6825436efbbaa29e883fe42215a1e2873c2a1b135e1fca3d8dea07dd0bcc78",
+    "packed_sha256": "ec6825436efbbaa29e883fe42215a1e2873c2a1b135e1fca3d8dea07dd0bcc78",
+    "destinations": [
+      "cube_vig/fit.json"
+    ]
+  },
+  {
+    "file": "cube_vig/interval_exit_cases.json",
+    "sha256": "6e4f890e33f343917698bf12f8a41d33894bb88e546e7ba0dcac466d4db168c2",
+    "packed_sha256": "6e4f890e33f343917698bf12f8a41d33894bb88e546e7ba0dcac466d4db168c2",
+    "destinations": [
+      "cube_vig/interval_exit_cases.json"
+    ]
+  },
+  {
+    "file": "cube_vig/interval_exit_quality.json",
+    "sha256": "7c7d82ed14ba1acd8e6cb4df43889c954c5f61ff782330d82f2e1aef2b1f9238",
+    "packed_sha256": "7c7d82ed14ba1acd8e6cb4df43889c954c5f61ff782330d82f2e1aef2b1f9238",
+    "destinations": [
+      "cube_vig/interval_exit_quality.json"
+    ]
+  },
+  {
+    "file": "cube_vig/jump.json",
+    "sha256": "c6db150a65f3c6f548e728b2aeeb32782c7e619a6c1180e9284a357814d9a983",
+    "packed_sha256": "c6db150a65f3c6f548e728b2aeeb32782c7e619a6c1180e9284a357814d9a983",
+    "destinations": [
+      "cube_vig/jump.json"
+    ]
+  },
+  {
+    "file": "cube_vig/legacy_wrapper/provenance.json",
+    "sha256": "a68bb97c4a847fb2f156b9d1f3b151f8c2676eac48645444e852bb060628b66e",
+    "packed_sha256": "a68bb97c4a847fb2f156b9d1f3b151f8c2676eac48645444e852bb060628b66e",
+    "destinations": [
+      "cube_vig/legacy_wrapper/provenance.json"
+    ]
+  },
+  {
+    "file": "cube_vig/models.pkl",
+    "sha256": "a43df8ba0154507a7fbd3cf8ac5c8edde8845be5fbffaf5184f526caea6cb42f",
+    "packed_sha256": "a43df8ba0154507a7fbd3cf8ac5c8edde8845be5fbffaf5184f526caea6cb42f",
+    "destinations": [
+      "cube_vig/models.pkl"
+    ]
+  },
+  {
+    "file": "cube_vig/network_life_fit.json",
+    "sha256": "85deb2913a8ca51d30eb5b7e95c963ff137af19e5dc9cc01808e42d41070d47d",
+    "packed_sha256": "85deb2913a8ca51d30eb5b7e95c963ff137af19e5dc9cc01808e42d41070d47d",
+    "destinations": [
+      "cube_vig/network_life_fit.json"
+    ]
+  },
+  {
+    "file": "cube_vig/network_life_scores.json",
+    "sha256": "1a7635331b409b8ddda8504ed6522f865579a562745816361bd769a91114a1cb",
+    "packed_sha256": "1a7635331b409b8ddda8504ed6522f865579a562745816361bd769a91114a1cb",
+    "destinations": [
+      "cube_vig/network_life_scores.json"
+    ]
+  },
+  {
+    "file": "cube_vig/network_routes.json",
+    "sha256": "de69e85889a305116549c8c329d684bf16f681e87b7b1a4c488daa6cd0c3160f",
+    "packed_sha256": "de69e85889a305116549c8c329d684bf16f681e87b7b1a4c488daa6cd0c3160f",
+    "destinations": [
+      "cube_vig/network_routes.json"
+    ]
+  },
+  {
+    "file": "cube_vig/perspective_archive_pairs.json",
+    "sha256": "7b8efc13facd9801e1f9e6305a1da562a8701b467e65f2cd17130b314bcf59d6",
+    "packed_sha256": "7b8efc13facd9801e1f9e6305a1da562a8701b467e65f2cd17130b314bcf59d6",
+    "destinations": [
+      "cube_vig/perspective_archive_pairs.json"
+    ]
+  },
+  {
+    "file": "cube_vig/perspective_frozen_life.json",
+    "sha256": "593eca7483045a6bddd0b55abce413cc5788e41a17e709dd52fd50c5d02c27a1",
+    "packed_sha256": "593eca7483045a6bddd0b55abce413cc5788e41a17e709dd52fd50c5d02c27a1",
+    "destinations": [
+      "cube_vig/perspective_frozen_life.json"
+    ]
+  },
+  {
+    "file": "cube_vig/perspective_routing.json",
+    "sha256": "0215c467e35a92896677f1984d1358b08bbf215af7949af606b38401da25afd9",
+    "packed_sha256": "0215c467e35a92896677f1984d1358b08bbf215af7949af606b38401da25afd9",
+    "destinations": [
+      "cube_vig/perspective_routing.json"
+    ]
+  },
+  {
+    "file": "cube_vig/perspective_timing.json",
+    "sha256": "a57c12de55c513153c6410d3cafa4d2cc97fa5686a05e68bad9ae8788135b6fe",
+    "packed_sha256": "a57c12de55c513153c6410d3cafa4d2cc97fa5686a05e68bad9ae8788135b6fe",
+    "destinations": [
+      "cube_vig/perspective_timing.json"
+    ]
+  },
+  {
+    "file": "cube_vig/scores.json",
+    "sha256": "694e4824eb3236d02375bdb85dd156e45413de876873434929598359555bb816",
+    "packed_sha256": "694e4824eb3236d02375bdb85dd156e45413de876873434929598359555bb816",
+    "destinations": [
+      "cube_vig/scores.json"
+    ]
+  },
+  {
+    "file": "cube_vig/test_predictions.jsonl.gz",
+    "sha256": "8f04569edca1c72a65f14b6ca5238b5e0fff89db392b2de51a3ce4e0f666176a",
+    "packed_sha256": "c617e2b3839ad4eec2d23e11c593778747bab781eb9bd07714c17072c6ab6e66",
+    "destinations": [
+      "cube_vig/test_predictions.jsonl"
+    ],
+    "compression": "gzip"
+  },
+  {
+    "file": "cube_vig/train.jsonl.gz",
+    "sha256": "d3c3bb15ffde5ad3011e5d495fa22bb877247d9599dfeedb1e44ba133a3240f8",
+    "packed_sha256": "d3c3bb15ffde5ad3011e5d495fa22bb877247d9599dfeedb1e44ba133a3240f8",
+    "destinations": [
+      "cube_vig/train.jsonl.gz"
+    ]
+  },
+  {
+    "file": "cube_vig/validation.jsonl.gz",
+    "sha256": "fa9f491a3677d9d00c83886b0b2c29922460052c23f2dfd28d722f2684ee54f8",
+    "packed_sha256": "fa9f491a3677d9d00c83886b0b2c29922460052c23f2dfd28d722f2684ee54f8",
+    "destinations": [
+      "cube_vig/validation.jsonl.gz"
+    ]
+  },
+  {
+    "file": "cube_vig/verification.json",
+    "sha256": "2b447be67573cd716bc7d4303dcd07df2afa038b1152c78167fcd46beeec39fa",
+    "packed_sha256": "2b447be67573cd716bc7d4303dcd07df2afa038b1152c78167fcd46beeec39fa",
+    "destinations": [
+      "cube_vig/verification.json"
+    ]
+  },
+  {
+    "file": "cube_vig/verified_interval_exit_batches.json",
+    "sha256": "38e3fa71b4e062ef79ebaa84336c274a424ac8cbda4446af12056f66438032ae",
+    "packed_sha256": "38e3fa71b4e062ef79ebaa84336c274a424ac8cbda4446af12056f66438032ae",
+    "destinations": [
+      "cube_vig/verified_interval_exit_batches.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population/archive_coverage.json",
+    "sha256": "0fdebe52f0a6351f8201b8f1c80f1566d8b99932a59a46bc6163abc4975fe341",
+    "packed_sha256": "0fdebe52f0a6351f8201b8f1c80f1566d8b99932a59a46bc6163abc4975fe341",
+    "destinations": [
+      "cube_vig_population/archive_coverage.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population/cube_frame.jsonl.gz",
+    "sha256": "1033a2d14362bade0138310f96cae113662812bf7d0f44f55cc3f4273cf6aa96",
+    "packed_sha256": "9ecde82d0580c354d84835285bec260d558c5c448dca79c80280d8d297bb8ae9",
+    "destinations": [
+      "cube_vig_population/cube_frame.jsonl"
+    ],
+    "compression": "gzip"
+  },
+  {
+    "file": "cube_vig_population/draw.jsonl.gz",
+    "sha256": "35f21ea0c7b6dfdb0f96dbacf3ad3851e6dd0323dc6e106d5f8435aca0bbe75a",
+    "packed_sha256": "0ae1cded45c3d6187f5ad53ccfff26255d7638125dbcbcd5eda94b36b137ed29",
+    "destinations": [
+      "cube_vig_population/draw.jsonl"
+    ],
+    "compression": "gzip"
+  },
+  {
+    "file": "cube_vig_population/frame.jsonl.gz",
+    "sha256": "18f6a79c70fb1f05ee9419a1c821a4b80c38c5cfb9ea835fe18f72103dafb1d9",
+    "packed_sha256": "eb702b511cd16fd11c9d7c07d3c01cc068a74b19b4e4c39912276b1dc82f8f90",
+    "destinations": [
+      "cube_vig_population/frame.jsonl"
+    ],
+    "compression": "gzip"
+  },
+  {
+    "file": "cube_vig_population/manifest.json",
+    "sha256": "7b95c00ddc5870874087d177a96326d2cbadd9f997a5a5908591c43912155cd8",
+    "packed_sha256": "7b95c00ddc5870874087d177a96326d2cbadd9f997a5a5908591c43912155cd8",
+    "destinations": [
+      "cube_vig_population/manifest.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population/perspective_population.json",
+    "sha256": "bbbef4a23534dadcb6fad00746c3768dbb9162d3e05b48eb83d26c3c57470f44",
+    "packed_sha256": "bbbef4a23534dadcb6fad00746c3768dbb9162d3e05b48eb83d26c3c57470f44",
+    "destinations": [
+      "cube_vig_population/perspective_population.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded/label_audit/REPORT.md",
+    "sha256": "05cd3b8505cd68b640e1c2ca01cccaf153851cd25dc404d4b4e25d5629e59693",
+    "packed_sha256": "05cd3b8505cd68b640e1c2ca01cccaf153851cd25dc404d4b4e25d5629e59693",
+    "destinations": [
+      "cube_vig_population_bounded/label_audit/REPORT.md"
+    ],
+    "original_sha256": "dbb580f67a2426f27b3388040add856d1a25f7833f7e2390100c4a1d8d25bbee"
+  },
+  {
+    "file": "cube_vig_population_bounded/label_audit/audit.json",
+    "sha256": "9cd9d1a4ee8ac51a07e97631d9b793a52170e3a3f243821725f57390deabad0d",
+    "packed_sha256": "9cd9d1a4ee8ac51a07e97631d9b793a52170e3a3f243821725f57390deabad0d",
+    "destinations": [
+      "cube_vig_population_bounded/label_audit/audit.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded/label_audit/panel.json",
+    "sha256": "391e4ee9b3a36de844dee9dbce0b9044247a6f8b4e3ec4b5e20aa08d5ad39a6e",
+    "packed_sha256": "391e4ee9b3a36de844dee9dbce0b9044247a6f8b4e3ec4b5e20aa08d5ad39a6e",
+    "destinations": [
+      "cube_vig_population_bounded/label_audit/panel.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded/models/fits.pkl",
+    "sha256": "4e0f17f9e619657e1424f1d1bdad52433ed00caa19d9b8bd79d209812aa19d02",
+    "packed_sha256": "4e0f17f9e619657e1424f1d1bdad52433ed00caa19d9b8bd79d209812aa19d02",
+    "destinations": [
+      "cube_vig_population_bounded/models/fits.pkl"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded/models/lock.json",
+    "sha256": "a29f78504d32cdeaedcd34f7ea9f2b308988a0735b1837ec8a8ecec1df7e4cea",
+    "packed_sha256": "a29f78504d32cdeaedcd34f7ea9f2b308988a0735b1837ec8a8ecec1df7e4cea",
+    "destinations": [
+      "cube_vig_population_bounded/models/lock.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded/models/test_predictions.jsonl.gz",
+    "sha256": "caa6c5b3c067d950b7535dd629a5c3e98fc7a6923a7bf669dd589ce514799e7d",
+    "packed_sha256": "e0e858b4b5221a967e4ec460642ac05f0d8bed8577bf962e15297aae0d75802a",
+    "destinations": [
+      "cube_vig_population_bounded/models/test_predictions.jsonl"
+    ],
+    "compression": "gzip"
+  },
+  {
+    "file": "cube_vig_population_bounded/models/train_predictions.jsonl.gz",
+    "sha256": "85e1b2f9623527085dd180f76d3830a599924ef4372081ed2e34062a896f4250",
+    "packed_sha256": "67d5aec149b70a92a7eae9abf5625a3a35612b709a07971fc572c2f7ceb4a085",
+    "destinations": [
+      "cube_vig_population_bounded/models/train_predictions.jsonl"
+    ],
+    "compression": "gzip"
+  },
+  {
+    "file": "cube_vig_population_bounded/models/validation_predictions.jsonl.gz",
+    "sha256": "0f5a45fc787f6aeb91285d7894616b0ba4ceffe001780781c40fa3c3710ddf21",
+    "packed_sha256": "6eb8f74fd2ed75310e501121456e9e2f6a133afa24bd8e8b6761d7b97386aac5",
+    "destinations": [
+      "cube_vig_population_bounded/models/validation_predictions.jsonl"
+    ],
+    "compression": "gzip"
+  },
+  {
+    "file": "cube_vig_population_bounded/models/winner.pkl",
+    "sha256": "f4f295f9eb12d0d2108ff1d3818b5fdb728a037a7497725602cd4760585a0e24",
+    "packed_sha256": "f4f295f9eb12d0d2108ff1d3818b5fdb728a037a7497725602cd4760585a0e24",
+    "destinations": [
+      "cube_vig_population_bounded/models/winner.pkl"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded/public_api_manifest.json",
+    "sha256": "c9f616e16174ee70a6b3300db58f758554c94e5023fc8c1c144321df8d01012a",
+    "packed_sha256": "c9f616e16174ee70a6b3300db58f758554c94e5023fc8c1c144321df8d01012a",
+    "destinations": [
+      "cube_vig_population_bounded/public_api_manifest.json"
+    ],
+    "original_sha256": "a6ec70a4e004f16ab74adee498c4befcc7d4b3e6abdcb345d675d6e8d90a0a29"
+  },
+  {
+    "file": "cube_vig_population_bounded/public_api_test_predictions.jsonl.gz",
+    "sha256": "89a993e667143078a5f97ae97e7c76b79fb551c5b0cf3a6e778acc171261f526",
+    "packed_sha256": "6486c977c9255e1cda72665266d7835c0c1ee05ad7c75483d7068818af6a9ed1",
+    "destinations": [
+      "cube_vig_population_bounded/public_api_test_predictions.jsonl"
+    ],
+    "compression": "gzip"
+  },
+  {
+    "file": "cube_vig_population_bounded/score_comparison.json",
+    "sha256": "47dabd41e696301614b5033b97d33881ee6ab2affc85c0232d0d66743a3d98a2",
+    "packed_sha256": "47dabd41e696301614b5033b97d33881ee6ab2affc85c0232d0d66743a3d98a2",
+    "destinations": [
+      "cube_vig_population_bounded/score_comparison.json"
+    ],
+    "original_sha256": "076853b50ec76264f7d77f3d825fec0fba61eb390c0598ced51d615b21e902bd"
+  },
+  {
+    "file": "cube_vig_population_bounded_pooled/models/fits.pkl",
+    "sha256": "cfc4c8a9a49adfe304264aefdf645ddf332bca42ad4289c0b9a2093c969d62cb",
+    "packed_sha256": "cfc4c8a9a49adfe304264aefdf645ddf332bca42ad4289c0b9a2093c969d62cb",
+    "destinations": [
+      "cube_vig_population_bounded_pooled/models/fits.pkl"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded_pooled/models/lock.json",
+    "sha256": "447016d3629f6cbb9a26505a92786c7bb0e6ea5fb51eff01b73cd7820cf8bc82",
+    "packed_sha256": "447016d3629f6cbb9a26505a92786c7bb0e6ea5fb51eff01b73cd7820cf8bc82",
+    "destinations": [
+      "cube_vig_population_bounded_pooled/models/lock.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded_pooled/models/winner.pkl",
+    "sha256": "7ab9f9123601e1f637e62314614aff1b6d76a4e72cec47a3434f447905480b81",
+    "packed_sha256": "7ab9f9123601e1f637e62314614aff1b6d76a4e72cec47a3434f447905480b81",
+    "destinations": [
+      "cube_vig_population_bounded_pooled/models/winner.pkl"
+    ]
+  },
+  {
+    "file": "cube_vig_population_bounded_pooled/pooled_sensitivity.json",
+    "sha256": "4d8e527ee2780df6cfd0ce84f4a574d5c8fff4fd3267ce1610afa571a3d8f15e",
+    "packed_sha256": "4d8e527ee2780df6cfd0ce84f4a574d5c8fff4fd3267ce1610afa571a3d8f15e",
+    "destinations": [
+      "cube_vig_population_bounded_pooled/pooled_sensitivity.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_confirmation/analysis_plan.json",
+    "sha256": "748b39a4a530a1625ab26caf525cbfb7df2e5706e92de25299e5fe0ec0969764",
+    "packed_sha256": "748b39a4a530a1625ab26caf525cbfb7df2e5706e92de25299e5fe0ec0969764",
+    "destinations": [
+      "cube_vig_population_confirmation/analysis_plan.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_confirmation/benchmark.jsonl.gz",
+    "sha256": "003f588f7c1e36515a14b0aee27f7454c9a966aae9d74311a2815d6cf623211d",
+    "packed_sha256": "003f588f7c1e36515a14b0aee27f7454c9a966aae9d74311a2815d6cf623211d",
+    "destinations": [
+      "cube_vig_population_confirmation/benchmark.jsonl.gz"
+    ]
+  },
+  {
+    "file": "cube_vig_population_confirmation/draw.jsonl.gz",
+    "sha256": "6a80a60941df0523b39a2fe31b7e653576fefbb54da1c63da2fbedea4a77636d",
+    "packed_sha256": "4508cd5031433ea5d3c978aef5a14a789bbea24f3ef64bcd910e6ac06d2705cf",
+    "destinations": [
+      "cube_vig_population_confirmation/draw.jsonl"
+    ],
+    "compression": "gzip"
+  },
+  {
+    "file": "cube_vig_population_confirmation/exact_forecasts.json",
+    "sha256": "6dcf137453736a13f5af5db3847bf7026612a8b4381d71c7762ba7715b7fd3ba",
+    "packed_sha256": "6dcf137453736a13f5af5db3847bf7026612a8b4381d71c7762ba7715b7fd3ba",
+    "destinations": [
+      "cube_vig_population_confirmation/exact_forecasts.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_confirmation/exact_scores.json",
+    "sha256": "ed2c6e0f0bb93a498cbc3d14f9354991f10e98c19f4ce693c315079f1e959a9c",
+    "packed_sha256": "ed2c6e0f0bb93a498cbc3d14f9354991f10e98c19f4ce693c315079f1e959a9c",
+    "destinations": [
+      "cube_vig_population_confirmation/exact_scores.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_confirmation/label_manifest.json",
+    "sha256": "6925ae489470ab33d6d8a4a4f5dcbb8840d8191286bcb0c3544c56e30ff69f7c",
+    "packed_sha256": "6925ae489470ab33d6d8a4a4f5dcbb8840d8191286bcb0c3544c56e30ff69f7c",
+    "destinations": [
+      "cube_vig_population_confirmation/label_manifest.json"
+    ],
+    "original_sha256": "33d85488e3381e64d791218c2a23a37fd259a604b63e2e282a54facd2a91718d"
+  },
+  {
+    "file": "cube_vig_population_confirmation/labels/reference_quality.json",
+    "sha256": "9c3bee67e5d45dcb22d83718939f9748af78b8776949bbbcc95348e5ffec7a3a",
+    "packed_sha256": "9c3bee67e5d45dcb22d83718939f9748af78b8776949bbbcc95348e5ffec7a3a",
+    "destinations": [
+      "cube_vig_population_confirmation/labels/reference_quality.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_confirmation/manifest.json",
+    "sha256": "ec42aa57d946358f381b17fe6d2f445002e95702d3c8b29d4dbb5ade5f0a8680",
+    "packed_sha256": "ec42aa57d946358f381b17fe6d2f445002e95702d3c8b29d4dbb5ade5f0a8680",
+    "destinations": [
+      "cube_vig_population_confirmation/manifest.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_confirmation/protocol.json",
+    "sha256": "ca9a5ef5a15798379ca5033792cd9a27aa1898f94d1510479cd1fb3c1d6f3a62",
+    "packed_sha256": "ca9a5ef5a15798379ca5033792cd9a27aa1898f94d1510479cd1fb3c1d6f3a62",
+    "destinations": [
+      "cube_vig_population_confirmation/protocol.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_confirmation/sample_qa.json",
+    "sha256": "9add27c5357b7bdfde17fffc60033db6f27ab35de96d3aa699a4e061b7798e49",
+    "packed_sha256": "9add27c5357b7bdfde17fffc60033db6f27ab35de96d3aa699a4e061b7798e49",
+    "destinations": [
+      "cube_vig_population_confirmation/sample_qa.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_confirmation/scores.json",
+    "sha256": "1106de408b464718b8b593944c07629c599d23ffd51936a1991427f61c69e87a",
+    "packed_sha256": "1106de408b464718b8b593944c07629c599d23ffd51936a1991427f61c69e87a",
+    "destinations": [
+      "cube_vig_population_confirmation/scores.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_confirmation/settlement_and_errors.json",
+    "sha256": "d487c85576c48b92d63b68b5e9b6d9f435b2986de578f0cf9069eeac42b840b9",
+    "packed_sha256": "d487c85576c48b92d63b68b5e9b6d9f435b2986de578f0cf9069eeac42b840b9",
+    "destinations": [
+      "cube_vig_population_confirmation/settlement_and_errors.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_large/aws/receipt.json",
+    "sha256": "9948a45c28884a00472c9faaf5ad2230b594f0b4763a9ab38fcdfe170b8a12a5",
+    "packed_sha256": "9948a45c28884a00472c9faaf5ad2230b594f0b4763a9ab38fcdfe170b8a12a5",
+    "destinations": [
+      "cube_vig_population_large/aws/receipt.json"
+    ],
+    "original_sha256": "313db71ab62238bf3447976fe7c75d3f03a463abdfd044902c7acb8db606b008"
+  },
+  {
+    "file": "cube_vig_population_large/benchmark_comparison.png",
+    "sha256": "3b49f8530e7f891eacb292e04ba7874d7dcc09f199ce53acfa9fc9b106e9ab37",
+    "packed_sha256": "3b49f8530e7f891eacb292e04ba7874d7dcc09f199ce53acfa9fc9b106e9ab37",
+    "destinations": [
+      "cube_vig_population_large/benchmark_comparison.png"
+    ]
+  },
+  {
+    "file": "cube_vig_population_large/cloud_parity/jobs.json",
+    "sha256": "452a9cd5f9cb244c6e6928a88b3594dad0e6be7546e226bbc783a78839e277f2",
+    "packed_sha256": "452a9cd5f9cb244c6e6928a88b3594dad0e6be7546e226bbc783a78839e277f2",
+    "destinations": [
+      "cube_vig_population_large/cloud_parity/jobs.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_large/cloud_parity/result_comparison.json",
+    "sha256": "e2f7a6ad51deaeb889c0f384ef360053b1d399fc6f8c5f456b6df671b5302697",
+    "packed_sha256": "e2f7a6ad51deaeb889c0f384ef360053b1d399fc6f8c5f456b6df671b5302697",
+    "destinations": [
+      "cube_vig_population_large/cloud_parity/result_comparison.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_large/manifest.json",
+    "sha256": "ff0319cbc6526b9e4c5bb7315ed6a7b45ec28d72da3139dc65c11d808849c6d2",
+    "packed_sha256": "ff0319cbc6526b9e4c5bb7315ed6a7b45ec28d72da3139dc65c11d808849c6d2",
+    "destinations": [
+      "cube_vig_population_large/manifest.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_large/models/fits.pkl",
+    "sha256": "7b9228251caade792867990d96189a1ca09a309e980e484ba2e87e0cc6c211ee",
+    "packed_sha256": "7b9228251caade792867990d96189a1ca09a309e980e484ba2e87e0cc6c211ee",
+    "destinations": [
+      "cube_vig_population_large/models/fits.pkl"
+    ]
+  },
+  {
+    "file": "cube_vig_population_large/models/lock.json",
+    "sha256": "c939499d5f530d220ce1d238e891d139d0c19523e82fd243078047869931fd43",
+    "packed_sha256": "c939499d5f530d220ce1d238e891d139d0c19523e82fd243078047869931fd43",
+    "destinations": [
+      "cube_vig_population_large/models/lock.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_large/models/test_predictions.jsonl.gz",
+    "sha256": "7c609bade45b9d8bd7f78a98a9c2ee88aed11a0ffa845da532c4f64099fc3bfb",
+    "packed_sha256": "bd30cd1eb981161c6c8dffefb4b33f9cffc1397c86039a3f2ed77b2e4cbb3fb5",
+    "destinations": [
+      "cube_vig_population_large/models/test_predictions.jsonl"
+    ],
+    "compression": "gzip"
+  },
+  {
+    "file": "cube_vig_population_large/models/train_predictions.jsonl.gz",
+    "sha256": "980d6854e6ad72b2649ad37b24997c4f2e7eb61f78782f6b01563ada14f1eeda",
+    "packed_sha256": "a4133842e0b668535d98a3c34353afa2140e658f5e5925e1b254f90e99fb2b55",
+    "destinations": [
+      "cube_vig_population_large/models/train_predictions.jsonl"
+    ],
+    "compression": "gzip"
+  },
+  {
+    "file": "cube_vig_population_large/models/validation_predictions.jsonl.gz",
+    "sha256": "37983128ddafb6c7302664447274cfedbb5334b415d113644784fa796c1467b0",
+    "packed_sha256": "d6dab9857c48a0d395ee7610d651f8d33aef1fae5668c82c62bd9d5d0803a9cd",
+    "destinations": [
+      "cube_vig_population_large/models/validation_predictions.jsonl"
+    ],
+    "compression": "gzip"
+  },
+  {
+    "file": "cube_vig_population_large/models/winner.pkl",
+    "sha256": "b363d9d167b17b39723d086e71bf8f8992e97559dee155c44fe5a33de5f93460",
+    "packed_sha256": "b363d9d167b17b39723d086e71bf8f8992e97559dee155c44fe5a33de5f93460",
+    "destinations": [
+      "cube_vig_population_large/models/winner.pkl"
+    ]
+  },
+  {
+    "file": "cube_vig_population_large/models/winner_replay.json",
+    "sha256": "971382b2aa6fcd56f593d782751f03ee673d6b1a557a18917699d6b8a037665f",
+    "packed_sha256": "971382b2aa6fcd56f593d782751f03ee673d6b1a557a18917699d6b8a037665f",
+    "destinations": [
+      "cube_vig_population_large/models/winner_replay.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_large/race_diagnostic.json",
+    "sha256": "3e71d5220ab051ed3e6121069f5cd880223a757c198a007d3588228573fd15ba",
+    "packed_sha256": "3e71d5220ab051ed3e6121069f5cd880223a757c198a007d3588228573fd15ba",
+    "destinations": [
+      "cube_vig_population_large/race_diagnostic.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_large/rebuilt_board_bounds_audit.json",
+    "sha256": "7c35fd1fb8bf4d49320216995097bdf4f775e44b274d774556d1dcc01813b05d",
+    "packed_sha256": "7c35fd1fb8bf4d49320216995097bdf4f775e44b274d774556d1dcc01813b05d",
+    "destinations": [
+      "cube_vig_population_large/rebuilt_board_bounds_audit.json"
+    ],
+    "original_sha256": "5cd961f7180169fd833011ded784d9d15f5c8d810fd94f75a381cd57e8b35413"
+  },
+  {
+    "file": "cube_vig_population_large/sampling_plan.json",
+    "sha256": "2b0670829f71bd19e33a9c19e4f71757aeb46855d26620eb8c0f81f466ebd4cf",
+    "packed_sha256": "2b0670829f71bd19e33a9c19e4f71757aeb46855d26620eb8c0f81f466ebd4cf",
+    "destinations": [
+      "cube_vig_population_large/sampling_plan.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_large/scores.json",
+    "sha256": "2d8d955a4af6f258350aa1c496a561f333f9ec05b14f79390c7e10a0066fdaad",
+    "packed_sha256": "2d8d955a4af6f258350aa1c496a561f333f9ec05b14f79390c7e10a0066fdaad",
+    "destinations": [
+      "cube_vig_population_large/scores.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_large/test/benchmark.jsonl.gz",
+    "sha256": "7dd3b43d83bcf9b9a26fa36d5ba61111888f93f2978d3081af3b871394f07b4d",
+    "packed_sha256": "7dd3b43d83bcf9b9a26fa36d5ba61111888f93f2978d3081af3b871394f07b4d",
+    "destinations": [
+      "cube_vig_population_large/test/benchmark.jsonl.gz"
+    ]
+  },
+  {
+    "file": "cube_vig_population_large/test/features/features.json",
+    "sha256": "d0b1474dac26cc424ad01578005c6ba28c406af7c778f625862ea8aea2c8a3e6",
+    "packed_sha256": "d0b1474dac26cc424ad01578005c6ba28c406af7c778f625862ea8aea2c8a3e6",
+    "destinations": [
+      "cube_vig_population_large/test/features/features.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_large/test/features/features.npz",
+    "sha256": "c6019d0fd069237abdd9a7666fd9f828dd50337ade51dfbea5ed64a199e0669e",
+    "packed_sha256": "c6019d0fd069237abdd9a7666fd9f828dd50337ade51dfbea5ed64a199e0669e",
+    "destinations": [
+      "cube_vig_population_large/test/features/features.npz"
+    ]
+  },
+  {
+    "file": "cube_vig_population_large/test/label_manifest.json",
+    "sha256": "c9fa6693badfde9c63f3718d426fe9c10b41171f46471fbbac1e142964893923",
+    "packed_sha256": "c9fa6693badfde9c63f3718d426fe9c10b41171f46471fbbac1e142964893923",
+    "destinations": [
+      "cube_vig_population_large/test/label_manifest.json"
+    ],
+    "original_sha256": "cd5cf50e32acf591a809602072f79c1a5b5eb99222da73f878bcd2cb2e405244"
+  },
+  {
+    "file": "cube_vig_population_large/test/labels/labels.jsonl.gz",
+    "sha256": "cf9e0640f477d0b20b1f4cd76d75cd937c5f3a2786197d38a8d7a08688171fff",
+    "packed_sha256": "ca6a64dc938a337df8b722662f3a91618d44d53a2a90dda39f1399a323f89606",
+    "destinations": [
+      "cube_vig_population_large/test/labels/labels.jsonl"
+    ],
+    "compression": "gzip"
+  },
+  {
+    "file": "cube_vig_population_large/test/labels/manifest.json",
+    "sha256": "ab3def3d6a486b3fa5969c3d1e23f66658462631844ca05ffe6db5a054678432",
+    "packed_sha256": "ab3def3d6a486b3fa5969c3d1e23f66658462631844ca05ffe6db5a054678432",
+    "destinations": [
+      "cube_vig_population_large/test/labels/manifest.json"
+    ],
+    "original_sha256": "8ff58431fe4769320a439ba0dd04683663906b294389822b04fe758c27950235"
+  },
+  {
+    "file": "cube_vig_population_large/test/labels/reference_quality.json",
+    "sha256": "4fea1aacbffa449b94df50fa4fb80e31eb13ef7fdb4d199c6b4344a332458607",
+    "packed_sha256": "4fea1aacbffa449b94df50fa4fb80e31eb13ef7fdb4d199c6b4344a332458607",
+    "destinations": [
+      "cube_vig_population_large/test/labels/reference_quality.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_large/train/features/features.json",
+    "sha256": "df52a8a4f621b30c6d47af4747ceeb7e270dcfed7560ebc83641c40b21a37d2a",
+    "packed_sha256": "df52a8a4f621b30c6d47af4747ceeb7e270dcfed7560ebc83641c40b21a37d2a",
+    "destinations": [
+      "cube_vig_population_large/train/features/features.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_large/train/features/features.npz",
+    "sha256": "dbafc6f20da559ba6fb172814fb3fd476934a8731257aefd31c60df267a7fa7c",
+    "packed_sha256": "dbafc6f20da559ba6fb172814fb3fd476934a8731257aefd31c60df267a7fa7c",
+    "destinations": [
+      "cube_vig_population_large/train/features/features.npz"
+    ]
+  },
+  {
+    "file": "cube_vig_population_large/train/label_manifest.json",
+    "sha256": "d46315612687a88b586404590ed2cd5b55c6aab1bd728b5b2d8d1f175ce89243",
+    "packed_sha256": "d46315612687a88b586404590ed2cd5b55c6aab1bd728b5b2d8d1f175ce89243",
+    "destinations": [
+      "cube_vig_population_large/train/label_manifest.json"
+    ],
+    "original_sha256": "321ca5b1a7164a5b79ca33f7da1253f2747ecafd0567537ed6b1204dddcdba21"
+  },
+  {
+    "file": "cube_vig_population_large/train/labels/labels.jsonl.gz",
+    "sha256": "aea8018641366700c2a8aab0e27d31f3e31166da4997cac09abc22349f551e57",
+    "packed_sha256": "8bf80fa270f1d771fc357f8a97897eb14b4e052e34e7c7007d317decff6b37e1",
+    "destinations": [
+      "cube_vig_population_large/train/labels/labels.jsonl"
+    ],
+    "compression": "gzip"
+  },
+  {
+    "file": "cube_vig_population_large/train/labels/manifest.json",
+    "sha256": "adb54c8efb709507cd7346d4e3b49a605c40c0e2bd247aea4f3e47c5116ceba8",
+    "packed_sha256": "adb54c8efb709507cd7346d4e3b49a605c40c0e2bd247aea4f3e47c5116ceba8",
+    "destinations": [
+      "cube_vig_population_large/train/labels/manifest.json"
+    ],
+    "original_sha256": "e9ff9f25a84ae1e9f77f1978ec16affa5dcb0123772fddc2d9579fb78db5f479"
+  },
+  {
+    "file": "cube_vig_population_large/train/labels/reference_quality.json",
+    "sha256": "c28074efe94ad3454dbd52870f756f0e1bd10c7e7b9ac7d2b9c418d21bfa72df",
+    "packed_sha256": "c28074efe94ad3454dbd52870f756f0e1bd10c7e7b9ac7d2b9c418d21bfa72df",
+    "destinations": [
+      "cube_vig_population_large/train/labels/reference_quality.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_large/train/train.jsonl.gz",
+    "sha256": "b1f808c625d3d8ddf1f577dfcd7953911e340266d2018aed3054d71148980653",
+    "packed_sha256": "b1f808c625d3d8ddf1f577dfcd7953911e340266d2018aed3054d71148980653",
+    "destinations": [
+      "cube_vig_population_large/train/train.jsonl.gz"
+    ]
+  },
+  {
+    "file": "cube_vig_population_large/validation/features/features.json",
+    "sha256": "af7cdc0a55d25b87c4c35968e6ce0f88cb16f97e118cdb2cc098776800c0c554",
+    "packed_sha256": "af7cdc0a55d25b87c4c35968e6ce0f88cb16f97e118cdb2cc098776800c0c554",
+    "destinations": [
+      "cube_vig_population_large/validation/features/features.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_large/validation/features/features.npz",
+    "sha256": "02ba62793cd33f35593a634e1198764f5970c341ec6cdd50b74d4bcaeb14412e",
+    "packed_sha256": "02ba62793cd33f35593a634e1198764f5970c341ec6cdd50b74d4bcaeb14412e",
+    "destinations": [
+      "cube_vig_population_large/validation/features/features.npz"
+    ]
+  },
+  {
+    "file": "cube_vig_population_large/validation/label_manifest.json",
+    "sha256": "5cf60ec380664110a1b3c31b38748a503a686778ee924e2e4e0650c1b5c42072",
+    "packed_sha256": "5cf60ec380664110a1b3c31b38748a503a686778ee924e2e4e0650c1b5c42072",
+    "destinations": [
+      "cube_vig_population_large/validation/label_manifest.json"
+    ],
+    "original_sha256": "7c221d6cb03156d3968d8ed28570aa3316c4f426abc0e1ee85f8905f72ac8c9a"
+  },
+  {
+    "file": "cube_vig_population_large/validation/labels/labels.jsonl.gz",
+    "sha256": "4787325774e890bd9ff66214e1e61056d1486a33c06d54bd6faaac914bc4796b",
+    "packed_sha256": "551695f5fa38f9f57be9e62375afbeba3c85c7425f7a05b874ad552ffa192f4a",
+    "destinations": [
+      "cube_vig_population_large/validation/labels/labels.jsonl"
+    ],
+    "compression": "gzip"
+  },
+  {
+    "file": "cube_vig_population_large/validation/labels/manifest.json",
+    "sha256": "4fe1f95b972c948fed330f2ff430cdba981f66e00526924b6178b5d7a1feb948",
+    "packed_sha256": "4fe1f95b972c948fed330f2ff430cdba981f66e00526924b6178b5d7a1feb948",
+    "destinations": [
+      "cube_vig_population_large/validation/labels/manifest.json"
+    ],
+    "original_sha256": "98c8a14dccb782ae0112d3a82d0811fa6d667123f66f012463f1f02033424c3c"
+  },
+  {
+    "file": "cube_vig_population_large/validation/labels/reference_quality.json",
+    "sha256": "e625e4f2fbf72f0ae5e7d61cb340c15cfb617ee9a37543def07c52115fefc3fb",
+    "packed_sha256": "e625e4f2fbf72f0ae5e7d61cb340c15cfb617ee9a37543def07c52115fefc3fb",
+    "destinations": [
+      "cube_vig_population_large/validation/labels/reference_quality.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_large/validation/validation.jsonl.gz",
+    "sha256": "9448d8f16373a2fc69c2968ee01fb4c6aa730c0d2e663b1aea4902b9a4e72476",
+    "packed_sha256": "9448d8f16373a2fc69c2968ee01fb4c6aa730c0d2e663b1aea4902b9a4e72476",
+    "destinations": [
+      "cube_vig_population_large/validation/validation.jsonl.gz"
+    ]
+  },
+  {
+    "file": "cube_vig_population_preroll/beaver_response_qa.json",
+    "sha256": "2c25d9c085978419844ab66e3ed6c3bae495d5400436eae1a11ee67cbe99f0c2",
+    "packed_sha256": "2c25d9c085978419844ab66e3ed6c3bae495d5400436eae1a11ee67cbe99f0c2",
+    "destinations": [
+      "cube_vig_population_preroll/beaver_response_qa.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_preroll/benchmark.jsonl.gz",
+    "sha256": "d0859b3876a93d68195c0c6e9e927e729e09436d49b4a431936166581ab6af59",
+    "packed_sha256": "d0859b3876a93d68195c0c6e9e927e729e09436d49b4a431936166581ab6af59",
+    "destinations": [
+      "cube_vig_population_preroll/benchmark.jsonl.gz"
+    ]
+  },
+  {
+    "file": "cube_vig_population_preroll/checker_view/checker_base_scores.json",
+    "sha256": "e8fb5a0da2e4720ac0d25031eb6d046f7bd649af035ba11017672d62ca707265",
+    "packed_sha256": "e8fb5a0da2e4720ac0d25031eb6d046f7bd649af035ba11017672d62ca707265",
+    "destinations": [
+      "cube_vig_population_preroll/checker_view/checker_base_scores.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_preroll/depth_reference_qa.json",
+    "sha256": "43b915ef9677a7fa8ededcdee19601978411bb12dfaa8c444e0d4a768b68a66b",
+    "packed_sha256": "43b915ef9677a7fa8ededcdee19601978411bb12dfaa8c444e0d4a768b68a66b",
+    "destinations": [
+      "cube_vig_population_preroll/depth_reference_qa.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_preroll/label_manifest.json",
+    "sha256": "ae8f63e27d770514bbb5f36fed19705f4d5dd70dd1b5827ec8b5288ac481af02",
+    "packed_sha256": "ae8f63e27d770514bbb5f36fed19705f4d5dd70dd1b5827ec8b5288ac481af02",
+    "destinations": [
+      "cube_vig_population_preroll/label_manifest.json"
+    ],
+    "original_sha256": "da000c8f5a3676ba9f3baccb90caaa9c9587d8bfd60693f4e5d4f4f51c653e6c"
+  },
+  {
+    "file": "cube_vig_population_preroll/labels/reference_quality.json",
+    "sha256": "b0e60859004333bd47eebcc085005b0ce27e463a9a627dfa48615671b47ff59f",
+    "packed_sha256": "b0e60859004333bd47eebcc085005b0ce27e463a9a627dfa48615671b47ff59f",
+    "destinations": [
+      "cube_vig_population_preroll/labels/reference_quality.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_preroll/labels/vr_sensitivity.json",
+    "sha256": "9c2fd192261a337c8428901927d84bc73fd9fc01f48823e161e70a358c0f78cd",
+    "packed_sha256": "9c2fd192261a337c8428901927d84bc73fd9fc01f48823e161e70a358c0f78cd",
+    "destinations": [
+      "cube_vig_population_preroll/labels/vr_sensitivity.json"
+    ],
+    "original_sha256": "7a4d17be4e89884e179452085979c1845f0961aefb4d7bdeca840ee5b891358a"
+  },
+  {
+    "file": "cube_vig_population_preroll/manifest.json",
+    "sha256": "f5b167b55e206731c6368e811b2bfabf914ea09d770075088a06a1750674a3a0",
+    "packed_sha256": "f5b167b55e206731c6368e811b2bfabf914ea09d770075088a06a1750674a3a0",
+    "destinations": [
+      "cube_vig_population_preroll/manifest.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_preroll/models/features.json",
+    "sha256": "535f376cba368c1ae539e4358dffae9f0a726eba15c4ec3c9369cf16117c42d0",
+    "packed_sha256": "535f376cba368c1ae539e4358dffae9f0a726eba15c4ec3c9369cf16117c42d0",
+    "destinations": [
+      "cube_vig_population_preroll/models/features.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_preroll/models/features.npz",
+    "sha256": "e41db01d2fc5f7e96540c65f96df54ec750cf44fe04c7c9d3234832c03fa5d82",
+    "packed_sha256": "e41db01d2fc5f7e96540c65f96df54ec750cf44fe04c7c9d3234832c03fa5d82",
+    "destinations": [
+      "cube_vig_population_preroll/models/features.npz"
+    ]
+  },
+  {
+    "file": "cube_vig_population_preroll/models/fit.json",
+    "sha256": "3ab6b3d7de64a125f06efb494a9f6c0cfe7d2afdd7fcbfcfcfea6161f86c6303",
+    "packed_sha256": "3ab6b3d7de64a125f06efb494a9f6c0cfe7d2afdd7fcbfcfcfea6161f86c6303",
+    "destinations": [
+      "cube_vig_population_preroll/models/fit.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_preroll/models/fit.pkl",
+    "sha256": "1b4bf863a48deb96f87067f403cdb7434261ff858e597ca94535c63da41518c3",
+    "packed_sha256": "1b4bf863a48deb96f87067f403cdb7434261ff858e597ca94535c63da41518c3",
+    "destinations": [
+      "cube_vig_population_preroll/models/fit.pkl"
+    ]
+  },
+  {
+    "file": "cube_vig_population_preroll/models/ridge_validation_learning_curve.json",
+    "sha256": "66221bce7f9f028cea0f255aa0c3830f5e0c4cd4f5048fb317753a2bd371ca7d",
+    "packed_sha256": "66221bce7f9f028cea0f255aa0c3830f5e0c4cd4f5048fb317753a2bd371ca7d",
+    "destinations": [
+      "cube_vig_population_preroll/models/ridge_validation_learning_curve.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_preroll/models/score.json",
+    "sha256": "58297459323e15de450a4b7477af4b0832d000d9bba32e5f9ffe4be09e19eeaa",
+    "packed_sha256": "58297459323e15de450a4b7477af4b0832d000d9bba32e5f9ffe4be09e19eeaa",
+    "destinations": [
+      "cube_vig_population_preroll/models/score.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_preroll/sample_qa.json",
+    "sha256": "b6ee44a53050804a2ec567658845bff4ce20b5f55ea48672498b754fe150a528",
+    "packed_sha256": "b6ee44a53050804a2ec567658845bff4ce20b5f55ea48672498b754fe150a528",
+    "destinations": [
+      "cube_vig_population_preroll/sample_qa.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_preroll/selection/cube_life_distribution.json",
+    "sha256": "f4892ae564bfc84175c90b7f9bdd9569143e546d5bd98c59e06f3d98f8911ffc",
+    "packed_sha256": "f4892ae564bfc84175c90b7f9bdd9569143e546d5bd98c59e06f3d98f8911ffc",
+    "destinations": [
+      "cube_vig_population_preroll/selection/cube_life_distribution.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_preroll/selection/cube_life_distribution.png",
+    "sha256": "567e464cb45b2ee1a28e4b81ae29e9437fbf70b0c0366b4f070612ed51297340",
+    "packed_sha256": "567e464cb45b2ee1a28e4b81ae29e9437fbf70b0c0366b4f070612ed51297340",
+    "destinations": [
+      "cube_vig_population_preroll/selection/cube_life_distribution.png"
+    ]
+  },
+  {
+    "file": "cube_vig_population_preroll/selection/direct_branch.pkl",
+    "sha256": "0b8a9cb3661cbb7b040bb5454c4f2f6e1eaa2f5ec7e7e4daa583d19530306d72",
+    "packed_sha256": "0b8a9cb3661cbb7b040bb5454c4f2f6e1eaa2f5ec7e7e4daa583d19530306d72",
+    "destinations": [
+      "cube_vig_population_preroll/selection/direct_branch.pkl"
+    ]
+  },
+  {
+    "file": "cube_vig_population_preroll/selection/selection.json",
+    "sha256": "d3f40e6fc431079943924cbe994ca0acb2433b059edaa42513a7405aa8e5495f",
+    "packed_sha256": "d3f40e6fc431079943924cbe994ca0acb2433b059edaa42513a7405aa8e5495f",
+    "destinations": [
+      "cube_vig_population_preroll/selection/selection.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_preroll/selection/test_scores.json",
+    "sha256": "9869d0a1f89cd08250360721199d3428eb1461b91dd776d5adadce52b6de2113",
+    "packed_sha256": "9869d0a1f89cd08250360721199d3428eb1461b91dd776d5adadce52b6de2113",
+    "destinations": [
+      "cube_vig_population_preroll/selection/test_scores.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_preroll/selection/verification.json",
+    "sha256": "3ea32b5d59518dd7d2d1eb7d8f6e37af2391cf72288e882fe7ce4beeb4f11245",
+    "packed_sha256": "3ea32b5d59518dd7d2d1eb7d8f6e37af2391cf72288e882fe7ce4beeb4f11245",
+    "destinations": [
+      "cube_vig_population_preroll/selection/verification.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_preroll/selection/winner.pkl",
+    "sha256": "59b588086c635491ba3d0461a11504688e37c6bf2626978082de8d9705b5b3e7",
+    "packed_sha256": "59b588086c635491ba3d0461a11504688e37c6bf2626978082de8d9705b5b3e7",
+    "destinations": [
+      "cube_vig_population_preroll/selection/winner.pkl"
+    ]
+  },
+  {
+    "file": "cube_vig_population_preroll/settlement_and_errors.json",
+    "sha256": "e0fc28f15f8e4d53361034f6afa7da91929d3e75d55c428c95523a2a84721493",
+    "packed_sha256": "e0fc28f15f8e4d53361034f6afa7da91929d3e75d55c428c95523a2a84721493",
+    "destinations": [
+      "cube_vig_population_preroll/settlement_and_errors.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_preroll/train.jsonl.gz",
+    "sha256": "b110c6db1e6a2427dd6c201e7ec48ca88db7fefa33f56616f6a3075ef204b9cb",
+    "packed_sha256": "b110c6db1e6a2427dd6c201e7ec48ca88db7fefa33f56616f6a3075ef204b9cb",
+    "destinations": [
+      "cube_vig_population_preroll/train.jsonl.gz"
+    ]
+  },
+  {
+    "file": "cube_vig_population_preroll/validation.jsonl.gz",
+    "sha256": "427cce05d00fafe465354ef0f47ea5f64400fc9baac102ce6a971ec8848ada03",
+    "packed_sha256": "427cce05d00fafe465354ef0f47ea5f64400fc9baac102ce6a971ec8848ada03",
+    "destinations": [
+      "cube_vig_population_preroll/validation.jsonl.gz"
+    ]
+  },
+  {
+    "file": "cube_vig_population_replication/beaver_response_qa.json",
+    "sha256": "2ae49d36d563b1602a9a23b459e97799b8dd5252e5f9fd5796ab514bef9a79f9",
+    "packed_sha256": "2ae49d36d563b1602a9a23b459e97799b8dd5252e5f9fd5796ab514bef9a79f9",
+    "destinations": [
+      "cube_vig_population_replication/beaver_response_qa.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_replication/benchmark.jsonl.gz",
+    "sha256": "5e580efc368897bc7ca61cfd5dac7c9cf774f6cd728ea46c7693ef28486a2102",
+    "packed_sha256": "5e580efc368897bc7ca61cfd5dac7c9cf774f6cd728ea46c7693ef28486a2102",
+    "destinations": [
+      "cube_vig_population_replication/benchmark.jsonl.gz"
+    ]
+  },
+  {
+    "file": "cube_vig_population_replication/draw.jsonl.gz",
+    "sha256": "d3a4d24780c6825d263e08c405a8ccad83eb545fca34b9d8c30b57df3ce6a7fa",
+    "packed_sha256": "9e3483c6f869d27e3ea9c363fab57cadb7537d0374d3f21a6855d6e18a15e32d",
+    "destinations": [
+      "cube_vig_population_replication/draw.jsonl"
+    ],
+    "compression": "gzip"
+  },
+  {
+    "file": "cube_vig_population_replication/label_manifest.json",
+    "sha256": "d370d5501af784d74cc8f1919d63dafb1445d4904d9a29870ee63595716541e4",
+    "packed_sha256": "d370d5501af784d74cc8f1919d63dafb1445d4904d9a29870ee63595716541e4",
+    "destinations": [
+      "cube_vig_population_replication/label_manifest.json"
+    ],
+    "original_sha256": "217c0d08e323e468b568f174ced1bc70dcd90af746451588fd3b2beb10c0fbbb"
+  },
+  {
+    "file": "cube_vig_population_replication/labels/reference_quality.json",
+    "sha256": "5e740d47f7f8a4b259887fb6382ebf7f26c97ee68afb0ea49539572f5b562bf0",
+    "packed_sha256": "5e740d47f7f8a4b259887fb6382ebf7f26c97ee68afb0ea49539572f5b562bf0",
+    "destinations": [
+      "cube_vig_population_replication/labels/reference_quality.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_replication/manifest.json",
+    "sha256": "e31a38a19f694c7e489c0b8693e36ef3fa332e99152182500c760b3502dd1f75",
+    "packed_sha256": "e31a38a19f694c7e489c0b8693e36ef3fa332e99152182500c760b3502dd1f75",
+    "destinations": [
+      "cube_vig_population_replication/manifest.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_replication/sample_qa.json",
+    "sha256": "564619d4d198491df5693991cb6e20929d7c5a7acd9402affef067c0ae3fd6ec",
+    "packed_sha256": "564619d4d198491df5693991cb6e20929d7c5a7acd9402affef067c0ae3fd6ec",
+    "destinations": [
+      "cube_vig_population_replication/sample_qa.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_replication/scores.json",
+    "sha256": "508205de5725e68bc9c353538869a43f097ae7de85f5b6ae70146e1f3cf91822",
+    "packed_sha256": "508205de5725e68bc9c353538869a43f097ae7de85f5b6ae70146e1f3cf91822",
+    "destinations": [
+      "cube_vig_population_replication/scores.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_replication/settlement_and_errors.json",
+    "sha256": "52e9681673de9ebe7a54e06aa7ee684e8718f89fe530aa3fae524775923a4cd4",
+    "packed_sha256": "52e9681673de9ebe7a54e06aa7ee684e8718f89fe530aa3fae524775923a4cd4",
+    "destinations": [
+      "cube_vig_population_replication/settlement_and_errors.json"
+    ]
+  },
+  {
+    "file": "cube_vig_population_large/train/source_games.jsonl.gz",
+    "sha256": "d2a2df154c303d29984f29bbca6000006ab0db9b46eb7de06b59f33e04a41af4",
+    "packed_sha256": "e11375bec3216f00f55b4491382fc90a70c2644d475602af9dd9f7dac74853ba",
+    "games": "cube_vig_population_large/train"
+  },
+  {
+    "file": "cube_vig_population_large/validation/source_games.jsonl.gz",
+    "sha256": "508349f276efbd2a545ac0ce013f11b403730544aa52718daeb5a7d8ba8e265b",
+    "packed_sha256": "e32c1783bd0ef7ba0a0830a0e9dc9893cd47b9ca6fc53050bbb0da40d0f1c8ed",
+    "games": "cube_vig_population_large/validation"
+  },
+  {
+    "file": "cube_vig_population_large/test/source_games.jsonl.gz",
+    "sha256": "a32eee624d33bcec572c916496fc91bc01286521c47cc6248bf0fb855684ffe0",
+    "packed_sha256": "78ce72adf9ff882bd0364e43b346e85c011d7f0e18fa5da13e085438dfd75f59",
+    "games": "cube_vig_population_large/test"
+  }
+]

@@ -1,0 +1,56 @@
+{
+  "test": {
+    "occurrences": 4000,
+    "split_states": 3907,
+    "root_actions": {
+      "nd": 3908,
+      "dt": 56,
+      "dp": 36
+    },
+    "root_half_disagreements": 15,
+    "vig_precision_jackknife": {
+      "mean": 0.00707692249014397,
+      "rms": 0.009815144597407715,
+      "median_abs": 0.005115135445672943,
+      "p90_abs": 0.016327451583119455,
+      "max_abs": 0.04474988310105551
+    },
+    "cl_precision_jackknife": {
+      "mean": 0.004794088870060136,
+      "rms": 0.006006529303360507,
+      "median_abs": 0.004443034222487309,
+      "p90_abs": 0.009458600523428883,
+      "max_abs": 0.023226282830227995
+    },
+    "cf_precision_jackknife": {
+      "mean": 0.008557653675456547,
+      "rms": 0.011446264706562995,
+      "median_abs": 0.006758694904100826,
+      "p90_abs": 0.01860265138986558,
+      "max_abs": 0.04592432598501534
+    },
+    "split_half_noise_rms_for_pooled_vig": 0.009463622563381242,
+    "mean_mc_variance_fixed_action_paired": 9.65137533873589e-05,
+    "mean_mc_variance_fixed_action_independent_dice": 0.0001673038920720071,
+    "crossfit_minus_pooled_vig": {
+      "mean": -1.1319298297166825e-05,
+      "rms": 0.0010520569631309318,
+      "median_abs": 0.0,
+      "p90_abs": 0.0,
+      "max_abs": 0.036284297704696655
+    },
+    "cf_paths_proxy_cl_minus_true_cubeless": {
+      "mean": 0.0014613720217629014,
+      "rms": 0.006869147348674862,
+      "median_abs": 0.0030531941679484698,
+      "p90_abs": 0.01063354907196478,
+      "max_abs": 0.08485988999819027
+    }
+  },
+  "settings": {
+    "replicates": 15628,
+    "seed_collisions": 0,
+    "per_rep_paths": 144,
+    "comments": "Occurrence-weighted within each partition. Precision uses independent batches. The two policies share a dice stream within each batch."
+  }
+}

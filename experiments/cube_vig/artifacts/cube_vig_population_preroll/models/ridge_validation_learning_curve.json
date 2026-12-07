@@ -1,0 +1,37 @@
+{
+  "seed": 271828,
+  "nested_training_subsets": 100,
+  "training_draw": "uniformly subsample training turns without replacement, entire original validation games held out",
+  "alpha": 64,
+  "validation_turns": 192,
+  "validation_games": 55,
+  "exact_validation_settlements": 4,
+  "frozen_ridge_rmse": 0.029706581358776015,
+  "janowski": 0.03683734994059445,
+  "scores": {
+    "80": {
+      "mean": 0.03268960762680637,
+      "median": 0.03250008810452222,
+      "p10": 0.03150184269411138,
+      "p90": 0.03396087257799696
+    },
+    "160": {
+      "mean": 0.03130727881718054,
+      "median": 0.031206654103670864,
+      "p10": 0.030566932776142,
+      "p90": 0.03207500605984822
+    },
+    "320": {
+      "mean": 0.030371583966216028,
+      "median": 0.030334190684754146,
+      "p10": 0.029958694604846386,
+      "p90": 0.030800883786820502
+    },
+    "640": {
+      "mean": 0.029706581358776015,
+      "median": 0.029706581358776015,
+      "p10": 0.029706581358776015,
+      "p90": 0.029706581358776015
+    }
+  }
+}

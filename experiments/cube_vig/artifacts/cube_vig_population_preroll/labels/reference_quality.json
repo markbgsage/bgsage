@@ -1,0 +1,152 @@
+{
+  "train": {
+    "occurrences": 640,
+    "split_states": 627,
+    "root_actions": {
+      "nd": 617,
+      "dp": 12,
+      "dt": 11
+    },
+    "root_half_disagreements": 5,
+    "vig_precision_jackknife": {
+      "mean": 0.0073713009182897835,
+      "rms": 0.0100517606587521,
+      "median_abs": 0.005526990325679262,
+      "p90_abs": 0.018208354510924687,
+      "max_abs": 0.037935454115425635
+    },
+    "cl_precision_jackknife": {
+      "mean": 0.004836894146723621,
+      "rms": 0.006028144624234193,
+      "median_abs": 0.0044564938583455515,
+      "p90_abs": 0.010322921499959517,
+      "max_abs": 0.017718091699899925
+    },
+    "cf_precision_jackknife": {
+      "mean": 0.008749112905834844,
+      "rms": 0.011570973949216593,
+      "median_abs": 0.006796247847631923,
+      "p90_abs": 0.019168419649329155,
+      "max_abs": 0.039839428467406596
+    },
+    "split_half_noise_rms_for_pooled_vig": 0.009693355118764554,
+    "mean_mc_variance_fixed_action_paired": 0.0001010282738665817,
+    "mean_mc_variance_fixed_action_independent_dice": 0.00017021750722483243,
+    "crossfit_minus_pooled_vig": {
+      "mean": -7.701008580625057e-05,
+      "rms": 0.0015174126291256122,
+      "median_abs": 0.0,
+      "p90_abs": 0.0,
+      "max_abs": 0.02790270745754242
+    },
+    "cf_paths_proxy_cl_minus_true_cubeless": {
+      "mean": 0.0012564215765476588,
+      "rms": 0.0070758431263625195,
+      "median_abs": 0.0029096415018493027,
+      "p90_abs": 0.010016161836001397,
+      "max_abs": 0.05619084590304213
+    }
+  },
+  "validation": {
+    "occurrences": 192,
+    "split_states": 190,
+    "root_actions": {
+      "nd": 182,
+      "dt": 6,
+      "dp": 4
+    },
+    "root_half_disagreements": 0,
+    "vig_precision_jackknife": {
+      "mean": 0.007207270227066122,
+      "rms": 0.010182756659847176,
+      "median_abs": 0.00513354560038453,
+      "p90_abs": 0.016534373677910504,
+      "max_abs": 0.03326472877171554
+    },
+    "cl_precision_jackknife": {
+      "mean": 0.004311046561133153,
+      "rms": 0.005478809618735411,
+      "median_abs": 0.00426787827067763,
+      "p90_abs": 0.008725626390253064,
+      "max_abs": 0.015027037267996186
+    },
+    "cf_precision_jackknife": {
+      "mean": 0.008618870386048043,
+      "rms": 0.011817162272836709,
+      "median_abs": 0.005962754939196308,
+      "p90_abs": 0.020320391150338086,
+      "max_abs": 0.03417779343060893
+    },
+    "split_half_noise_rms_for_pooled_vig": 0.010161396906471611,
+    "mean_mc_variance_fixed_action_paired": 0.000103688533193662,
+    "mean_mc_variance_fixed_action_independent_dice": 0.00016966267902090296,
+    "crossfit_minus_pooled_vig": {
+      "mean": 0.0,
+      "rms": 0.0,
+      "median_abs": 0.0,
+      "p90_abs": 0.0,
+      "max_abs": 0.0
+    },
+    "cf_paths_proxy_cl_minus_true_cubeless": {
+      "mean": 0.0017379063611885428,
+      "rms": 0.007129137023124218,
+      "median_abs": 0.0030749469695093984,
+      "p90_abs": 0.010020571101611005,
+      "max_abs": 0.0501179203374017
+    }
+  },
+  "test": {
+    "occurrences": 320,
+    "split_states": 319,
+    "root_actions": {
+      "nd": 307,
+      "dp": 4,
+      "dt": 9
+    },
+    "root_half_disagreements": 3,
+    "vig_precision_jackknife": {
+      "mean": 0.006125110832030977,
+      "rms": 0.007769617513106591,
+      "median_abs": 0.0051428130805526925,
+      "p90_abs": 0.012974718634534825,
+      "max_abs": 0.02292092156086605
+    },
+    "cl_precision_jackknife": {
+      "mean": 0.0036519618417993685,
+      "rms": 0.0042488872631405205,
+      "median_abs": 0.0036902392115665157,
+      "p90_abs": 0.006580375218281958,
+      "max_abs": 0.009343695935842269
+    },
+    "cf_precision_jackknife": {
+      "mean": 0.007297685264544887,
+      "rms": 0.009014567946580138,
+      "median_abs": 0.006230213830369093,
+      "p90_abs": 0.014319086092323526,
+      "max_abs": 0.024029474765260395
+    },
+    "split_half_noise_rms_for_pooled_vig": 0.006787291881338394,
+    "mean_mc_variance_fixed_action_paired": 6.050371071824616e-05,
+    "mean_mc_variance_fixed_action_independent_dice": 9.947280337253358e-05,
+    "crossfit_minus_pooled_vig": {
+      "mean": 7.509277202188968e-06,
+      "rms": 0.000992435081145564,
+      "median_abs": 0.0,
+      "p90_abs": 0.0,
+      "max_abs": 0.015158958733081818
+    },
+    "cf_paths_proxy_cl_minus_true_cubeless": {
+      "mean": 0.0019081650892783758,
+      "rms": 0.0072633207530438315,
+      "median_abs": 0.002678738471622588,
+      "p90_abs": 0.009422976453161983,
+      "max_abs": 0.06636050453533632
+    }
+  },
+  "settings": {
+    "replicates": 5820,
+    "seed_collisions": 0,
+    "per_rep_paths": 144,
+    "comments": "Occurrence-weighted within each partition. Precision uses independent batches. The two policies share a dice stream within each batch."
+  }
+}

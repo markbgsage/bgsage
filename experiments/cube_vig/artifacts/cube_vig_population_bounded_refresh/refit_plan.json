@@ -1,0 +1,12 @@
+{
+  "source_sha256": "349db06b479213d93af40eeeb09122fbee2b045f0fdc67f883588b33a552c56b",
+  "primary_lock_sha256": "a29f78504d32cdeaedcd34f7ea9f2b308988a0735b1837ec8a8ecec1df7e4cea",
+  "candidate_plan_sha256": "232a823aea586a0b923df38da12659c318ba64825d67766c2ef6ad8eabf319b9",
+  "feature_sha256": {
+    "train": "620a2f0ece35a2ea7b64a0da630630792b15fc4145c678dc522e272604468f05",
+    "validation": "d4fe16cbaac96d5fd35a834b515a8e0d5f5bca9b1752fc402174a36e2727e4f2",
+    "test": "da38de8c9ed70db3296f291330cacc6e13cb0eb7a37d08b3eac42fe3a5540223"
+  },
+  "label_policy": "replay both rollout policies with the bounded native engine",
+  "selection": "Select within and across families by validation vig RMSE; score test after lock."
+}

@@ -1,0 +1,146 @@
+{
+  "label_sha256": "a1a8ffc24839ad15295d1d4e84722db33e35a9a67eec12807a5855b5864c652a",
+  "overlap_sha256": "57d7b0809d2bc9d0b4a1925ad7566f4aaf02c694b5a7f7bc22e4b8eaa7b94620",
+  "agreement": {
+    "checker": {
+      "all": {
+        "n": 362,
+        "games": 220,
+        "cf_new_minus_archive": -0.002032145194174941,
+        "cf_rmse": 0.014398226821158867,
+        "cf_mae": 0.0091290037295773,
+        "bias_game_bootstrap_95": [
+          -0.003413978101782166,
+          -0.0006936262895905302
+        ],
+        "rmse_game_bootstrap_95": [
+          0.011911352313285816,
+          0.01712793148888611
+        ],
+        "true_cl_minus_deeper_cubeful_policy_cl": -0.002903759503653779,
+        "mean_old_cl_se": 0.002158641756669786
+      },
+      "train": {
+        "n": 200,
+        "games": 134,
+        "cf_new_minus_archive": -0.0028930540796729036,
+        "cf_rmse": 0.013328163628201266,
+        "cf_mae": 0.008968800154243098,
+        "bias_game_bootstrap_95": [
+          -0.004729327756563762,
+          -0.0010983733243013498
+        ],
+        "rmse_game_bootstrap_95": [
+          0.011261113663730034,
+          0.015395043047532465
+        ],
+        "true_cl_minus_deeper_cubeful_policy_cl": -0.003093822091999692,
+        "mean_old_cl_se": 0.002153083835684118
+      },
+      "validation": {
+        "n": 59,
+        "games": 38,
+        "cf_new_minus_archive": 0.002420020079244677,
+        "cf_rmse": 0.012634428763521357,
+        "cf_mae": 0.009173343268518883,
+        "bias_game_bootstrap_95": [
+          -0.0008278079195032706,
+          0.0056597383643364405
+        ],
+        "rmse_game_bootstrap_95": [
+          0.010010460271811749,
+          0.015045135809645104
+        ],
+        "true_cl_minus_deeper_cubeful_policy_cl": -0.000753268288829482,
+        "mean_old_cl_se": 0.00217627600545615
+      },
+      "test": {
+        "n": 103,
+        "games": 48,
+        "cf_new_minus_archive": -0.002910746883807605,
+        "cf_rmse": 0.017094752196567285,
+        "cf_mae": 0.009414680256463562,
+        "bias_game_bootstrap_95": [
+          -0.0053305049444112304,
+          -0.0008043377321645766
+        ],
+        "rmse_game_bootstrap_95": [
+          0.01048068643391776,
+          0.02431731297347696
+        ],
+        "true_cl_minus_deeper_cubeful_policy_cl": -0.0037665407075901944,
+        "mean_old_cl_se": 0.0021593326646187003
+      }
+    },
+    "direct_cube": {
+      "all": {
+        "n": 23,
+        "games": 22,
+        "cf_new_minus_archive": -0.008851500956908516,
+        "cf_rmse": 0.016606083642999384,
+        "cf_mae": 0.011280613748923592,
+        "bias_game_bootstrap_95": [
+          -0.015366434509103948,
+          -0.003443268225104972
+        ],
+        "rmse_game_bootstrap_95": [
+          0.010075069625938453,
+          0.022716063711484318
+        ],
+        "true_cl_minus_deeper_cubeful_policy_cl": -0.007732992285457898,
+        "mean_old_cl_se": null
+      },
+      "train": {
+        "n": 13,
+        "games": 12,
+        "cf_new_minus_archive": -0.008276988680546101,
+        "cf_rmse": 0.014941443629354801,
+        "cf_mae": 0.010388533656413738,
+        "bias_game_bootstrap_95": [
+          -0.015916819447794786,
+          -0.001645188794604376
+        ],
+        "rmse_game_bootstrap_95": [
+          0.008355227580764778,
+          0.020518172297648678
+        ],
+        "true_cl_minus_deeper_cubeful_policy_cl": -0.007550394058010019,
+        "mean_old_cl_se": null
+      },
+      "validation": {
+        "n": 4,
+        "games": 4,
+        "cf_new_minus_archive": -0.015277456492185593,
+        "cf_rmse": 0.024758523374565026,
+        "cf_mae": 0.017654497176408768,
+        "bias_game_bootstrap_95": [
+          -0.03793996199965477,
+          0.0012604743242263794
+        ],
+        "rmse_game_bootstrap_95": [
+          0.006180992320032775,
+          0.04143632435694202
+        ],
+        "true_cl_minus_deeper_cubeful_policy_cl": -0.0119291315334564,
+        "mean_old_cl_se": null
+      },
+      "test": {
+        "n": 6,
+        "games": 6,
+        "cf_new_minus_archive": -0.005812307198842366,
+        "cf_rmse": 0.012834723810856137,
+        "cf_mae": 0.008964198331038157,
+        "bias_game_bootstrap_95": [
+          -0.015586566179990768,
+          0.0024190458158651986
+        ],
+        "rmse_game_bootstrap_95": [
+          0.004358438871419636,
+          0.020473247205632508
+        ],
+        "true_cl_minus_deeper_cubeful_policy_cl": -0.0053311956129293014,
+        "mean_old_cl_se": null
+      }
+    }
+  }
+}

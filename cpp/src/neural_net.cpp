@@ -2669,8 +2669,11 @@ BackgamePhase backgame_phase(const Board& board) {
 BackgameAwarePairStrategy::BackgameAwarePairStrategy(
     const std::vector<std::string>& weight_paths,
     const std::vector<int>& hidden_sizes,
-    bool phase_containment)
+    bool phase_containment, CubeVigModel cube_vig)
+    : cube_vig_(cube_vig)
 {
+    if (cube_vig != CubeVigModel::Janowski && !phase_containment)
+        throw std::invalid_argument("Fitted cube vig requires a phased S11 strategy");
     const int n = static_cast<int>(weight_paths.size());
     if (phase_containment) {
         if ((n != NUM_BACKGAME_PAIR_NNS_PHASED &&
@@ -2821,19 +2824,7 @@ std::array<float, NN_OUTPUTS> BackgameAwarePairStrategy::blended_backgame_probs(
 }
 
 double BackgameAwarePairStrategy::evaluate_with_nn(const Board& board, int nn_idx) const {
-    if (nn_idx >= BLENDED_SENTINEL_BASE)
-        return NeuralNetwork::compute_equity(
-            blended_backgame_probs(board, nn_idx == BLENDED_PLAYER_BG_IDX));
-    const auto& nn = *nns_[nn_idx];
-    if (nn_idx == 0) {
-        auto inputs = compute_tesauro_inputs(board);
-        auto outputs = nn.forward(inputs);
-        return NeuralNetwork::compute_equity(outputs);
-    } else {
-        auto inputs = compute_extended_contact_inputs(board);
-        auto outputs = nn.forward(inputs.data());
-        return NeuralNetwork::compute_equity(outputs);
-    }
+    return NeuralNetwork::compute_equity(probs_with_nn(board, nn_idx));
 }
 
 std::array<float, NN_OUTPUTS> BackgameAwarePairStrategy::probs_with_nn(
@@ -2842,13 +2833,16 @@ std::array<float, NN_OUTPUTS> BackgameAwarePairStrategy::probs_with_nn(
     if (nn_idx >= BLENDED_SENTINEL_BASE)
         return blended_backgame_probs(board, nn_idx == BLENDED_PLAYER_BG_IDX);
     const auto& nn = *nns_[nn_idx];
+    std::array<float, NN_OUTPUTS> probs;
     if (nn_idx == 0) {
         auto inputs = compute_tesauro_inputs(board);
-        return nn.forward(inputs);
+        probs = nn.forward(inputs);
     } else {
         auto inputs = compute_extended_contact_inputs(board);
-        return nn.forward(inputs.data());
+        probs = nn.forward(inputs.data());
     }
+    bound_nn_probs(probs, board);
+    return probs;
 }
 
 double BackgameAwarePairStrategy::evaluate(const Board& board, bool /*pre_move_is_race*/) const {
@@ -2985,6 +2979,7 @@ int BackgameAwarePairStrategy::batch_evaluate_candidates_equity(
         auto inp = compute_extended_contact_inputs(candidates[nn_indices[0]]);
         out0 = nn.forward_save_base(inp.data(), saved_base.data(), saved_inputs.data());
     }
+    bound_nn_probs(out0, candidates[nn_indices[0]]);
     double val0 = NeuralNetwork::compute_equity(out0);
     equities[nn_indices[0]] = val0;
     if (val0 > best_val) { best_val = val0; best_idx = nn_indices[0]; }
@@ -2994,6 +2989,7 @@ int BackgameAwarePairStrategy::batch_evaluate_candidates_equity(
         out = nn.forward_board_from_base(
             candidates[nn_indices[j]], candidates[nn_indices[0]],
             saved_base.data(), saved_inputs.data());
+        bound_nn_probs(out, candidates[nn_indices[j]]);
         double val = NeuralNetwork::compute_equity(out);
         equities[nn_indices[j]] = val;
         if (val > best_val) { best_val = val; best_idx = nn_indices[j]; }
@@ -3077,6 +3073,7 @@ int BackgameAwarePairStrategy::batch_evaluate_candidates_equity_probs(
         auto inp = compute_extended_contact_inputs(candidates[nn_indices[0]]);
         out0 = nn.forward_save_base(inp.data(), saved_base.data(), saved_inputs.data());
     }
+    bound_nn_probs(out0, candidates[nn_indices[0]]);
     probs_out[nn_indices[0]] = out0;
     equities[nn_indices[0]] = NeuralNetwork::compute_equity(out0);
     if (equities[nn_indices[0]] > best_val) {
@@ -3088,6 +3085,7 @@ int BackgameAwarePairStrategy::batch_evaluate_candidates_equity_probs(
         out = nn.forward_board_from_base(
             candidates[nn_indices[j]], candidates[nn_indices[0]],
             saved_base.data(), saved_inputs.data());
+        bound_nn_probs(out, candidates[nn_indices[j]]);
         probs_out[nn_indices[j]] = out;
         equities[nn_indices[j]] = NeuralNetwork::compute_equity(out);
         if (equities[nn_indices[j]] > best_val) {
@@ -3186,6 +3184,7 @@ int BackgameAwarePairStrategy::batch_evaluate_candidates_best_prob(
         auto inp = compute_extended_contact_inputs(candidates[nn_indices[0]]);
         out0 = nn.forward_save_base(inp.data(), saved_base.data(), saved_inputs.data());
     }
+    bound_nn_probs(out0, candidates[nn_indices[0]]);
     double val0 = NeuralNetwork::compute_equity(out0);
     if (equities) equities[nn_indices[0]] = val0;
     if (val0 > best_val) {
@@ -3198,6 +3197,7 @@ int BackgameAwarePairStrategy::batch_evaluate_candidates_best_prob(
         out = nn.forward_board_from_base(
             candidates[nn_indices[j]], candidates[nn_indices[0]],
             saved_base.data(), saved_inputs.data());
+        bound_nn_probs(out, candidates[nn_indices[j]]);
         double val = NeuralNetwork::compute_equity(out);
         if (equities) equities[nn_indices[j]] = val;
         if (val > best_val) {

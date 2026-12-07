@@ -37,6 +37,22 @@ if sys.platform == "win32":
     os.add_dll_directory(build_dir)
 
 import bgbot_cpp  # noqa: E402
+from bgsage.types import Probabilities
+
+
+def bounded_specialist_probs(board, raw):
+    """Expected S11 analytics for an independently evaluated specialist."""
+    probs = Probabilities.clamp_list(raw)
+    if sum(max(0, p) for p in board[1:25]) + board[25] < 15:
+        probs[3] = probs[4] = 0.0
+    if sum(max(0, -p) for p in board[1:25]) + board[0] < 15:
+        probs[1] = probs[2] = 0.0
+    if bgbot_cpp.is_race(board):
+        if not any(p < 0 for p in board[1:7]):
+            probs[2] = 0.0
+        if not any(p > 0 for p in board[19:25]):
+            probs[4] = 0.0
+    return probs
 
 
 def backgame_board(anchor_depths):
@@ -199,7 +215,7 @@ class TestStage11Selection(unittest.TestCase):
 
         routed = self.s11.evaluate_board(exit_board, pre)["probs"]
         deep_nn = bgbot_cpp.NNStrategy(self.paths[17], 400, 244)
-        direct = deep_nn.evaluate_board(exit_board, exit_board)["probs"]
+        direct = bounded_specialist_probs(exit_board, deep_nn.evaluate_board(exit_board, exit_board)["probs"])
         for r, d in zip(routed, direct):
             self.assertAlmostEqual(r, d, places=5)
 
@@ -278,7 +294,7 @@ class TestStage11Selection(unittest.TestCase):
                 if n_cont <= 20:
                     want = bgbot_cpp.NNStrategy(extras[1], 400, 244).evaluate_board(b, b)["probs"]
                     got = phased.evaluate_board(b, b)["probs"]
-                    for g, w in zip(got, want):
+                    for g, w in zip(got, bounded_specialist_probs(b, want)):
                         self.assertAlmostEqual(g, w, places=5)
         self.assertGreater(n_cont, 2500)
         self.assertGreater(n_anchored, 100)
@@ -388,7 +404,7 @@ class TestStage11Selection(unittest.TestCase):
                 if n_snake <= 20:
                     want = bgbot_cpp.NNStrategy(extras[2], 400, 244).evaluate_board(b, b)["probs"]
                     got = snaked.evaluate_board(b, b)["probs"]
-                    for g, w in zip(got, want):
+                    for g, w in zip(got, bounded_specialist_probs(b, want)):
                         self.assertAlmostEqual(g, w, places=5)
         self.assertGreater(n_snake, 0.9 * n_total)
 

@@ -38,7 +38,7 @@ from dataclasses import dataclass
 
 import bgbot_cpp
 
-from .analyzer import resolve_owner
+from .analyzer import _cube_vig_kwargs, _load_bearoff_db, _validate_cube_limit, resolve_owner
 from .types import CheckerPlayResult, CubeActionResult, MoveAnalysis, PostMoveAnalysis, Probabilities
 from .weights import WeightConfig, WeightConfigPair, default_weights
 
@@ -59,16 +59,25 @@ class PositionEval:
     is_beaver: bool = False
 
 
+def _batch_strategy_1ply(weights, vig_kwargs, db):
+    strategy = bgbot_cpp.create_strategy(
+        weights.strategy_type, weights.weight_paths_list, weights.hidden_sizes_list,
+        **vig_kwargs)
+    return bgbot_cpp.BearoffStrategy(strategy, db) if db is not None else strategy
+
+
 def batch_evaluate(
     positions: list[dict],
     eval_level: str = "1ply",
     weights: WeightConfig | WeightConfigPair | None = None,
     *,
+    cube_vig: str = "janowski",
     n_threads: int = 0,
     filter_max_moves: int = 5,
     filter_threshold: float = 0.08,
     jacoby: bool = True,
     beaver: bool = True,
+    max_cube_value: int = 0,
 ) -> list[PositionEval]:
     """Evaluate a batch of pre-roll positions in parallel.
 
@@ -86,6 +95,8 @@ def batch_evaluate(
         positions: List of position dicts.
         eval_level: ``"1ply"``, ``"2ply"``, ``"3ply"``, or ``"4ply"``.
         weights: Weight configuration (defaults to production model).
+        cube_vig: S11 1-ply cube estimator, ``"janowski"`` (default), ``"ridge"``,
+            or ``"branch_net"``.
         n_threads: Number of threads for position-level parallelism
             (0 = auto-detect all cores).
         filter_max_moves: Max moves for N-ply move filter.
@@ -94,13 +105,21 @@ def batch_evaluate(
             centered (money games only). Auto-disabled for match play.
         beaver: If True, opponent can beaver after being doubled
             (money games only). Auto-disabled for match play.
+        max_cube_value: Maximum cube, or 0 for uncapped play. Each position
+            can override this value using its own ``max_cube_value`` field.
 
     Returns:
-        List of :class:`PositionEval`, one per input position.
+        List of :class:`PositionEval`, one per input position. The
+        ``cubeful_equity`` field holds the no-double continuation.
+        :func:`batch_cube_action` reports the optimal legal cube equity.
     """
     if weights is None:
         weights = default_weights()
+    vig_kwargs = _cube_vig_kwargs(weights, cube_vig)
+    db = _load_bearoff_db(cube_vig == "branch_net")
     is_pair = isinstance(weights, WeightConfigPair)
+    _validate_cube_limit(1, max_cube_value)
+    cap_kwargs = {"max_cube_value": max_cube_value} if max_cube_value else {}
 
     # Build (board, cube_value, CubeOwner[, away1, away2, is_crawford]) tuples for C++
     cpp_positions = []
@@ -108,32 +127,33 @@ def batch_evaluate(
         board = list(p["board"])
         cube_value = p.get("cube_value", 1)
         cube_owner = resolve_owner(p.get("cube_owner", "centered"))
+        cap = p.get("max_cube_value", max_cube_value)
+        _validate_cube_limit(cube_value, cap)
         away1 = p.get("away1", 0)
         away2 = p.get("away2", 0)
         is_crawford = p.get("is_crawford", False)
-        if away1 > 0 or away2 > 0:
+        if cap != max_cube_value:
+            # An explicit keyword also rejects a stale native build which
+            # would otherwise ignore the seventh tuple element.
+            cap_kwargs["max_cube_value"] = max_cube_value
+            cpp_positions.append((board, cube_value, cube_owner, away1, away2, is_crawford, cap))
+        elif away1 > 0 or away2 > 0 or is_crawford:
             cpp_positions.append((board, cube_value, cube_owner,
                                   away1, away2, is_crawford))
         else:
             cpp_positions.append((board, cube_value, cube_owner))
 
-    # Auto-disable Jacoby and beaver for match play positions
+    # Native fitted estimators dispatch by each row's rules, including mixed batches.
+    # Preserve legacy batch-wide rule handling for the default API.
     has_match = any(p.get("away1", 0) > 0 or p.get("away2", 0) > 0 for p in positions)
-    effective_jacoby = jacoby and not has_match
-    effective_beaver = beaver and not has_match
+    effective_jacoby = jacoby and (bool(vig_kwargs) or not has_match)
+    effective_beaver = beaver and (bool(vig_kwargs) or not has_match)
 
     if eval_level == "1ply":
-        if is_pair:
-            # Same dispatch bug as batch_checker_play had: hardcoding
-            # GamePlanPairStrategy rejects every backgame-aware model.
-            paths, hiddens = weights.weight_args
-            strategy = bgbot_cpp.create_strategy(
-                getattr(weights, "strategy_type", "pair"), paths, hiddens)
-        else:
-            strategy = bgbot_cpp.GamePlanStrategy(*weights.weight_args)
+        strategy = _batch_strategy_1ply(weights, vig_kwargs, db)
         raw_results = bgbot_cpp.batch_evaluate_positions(
             cpp_positions, strategy, n_threads,
-            jacoby=effective_jacoby, beaver=effective_beaver,
+            jacoby=effective_jacoby, beaver=effective_beaver, **cap_kwargs,
         )
     elif eval_level in ("2ply", "3ply", "4ply"):
         n_plies = int(eval_level[0])
@@ -148,6 +168,7 @@ def batch_evaluate(
                 filter_threshold=filter_threshold,
                 parallel_evaluate=False,
                 parallel_threads=0,
+                **vig_kwargs,
             )
         else:
             strategy = bgbot_cpp.create_multipy_5nn(
@@ -158,9 +179,11 @@ def batch_evaluate(
                 parallel_evaluate=False,
                 parallel_threads=0,
             )
+        if db is not None:
+            bgbot_cpp.multipy_set_bearoff_db(strategy, db)
         raw_results = bgbot_cpp.batch_evaluate_positions(
             cpp_positions, strategy, n_threads,
-            jacoby=effective_jacoby, beaver=effective_beaver,
+            jacoby=effective_jacoby, beaver=effective_beaver, **cap_kwargs,
         )
     else:
         raise ValueError(
@@ -190,10 +213,13 @@ def batch_post_move_evaluate(
     eval_level: str = "1ply",
     weights: WeightConfig | WeightConfigPair | None = None,
     *,
+    cube_vig: str = "janowski",
     n_threads: int = 0,
     filter_max_moves: int = 5,
     filter_threshold: float = 0.08,
     jacoby: bool = True,
+    beaver: bool = True,
+    max_cube_value: int = 0,
 ) -> list[PostMoveAnalysis]:
     """Evaluate a batch of post-move positions in parallel.
 
@@ -221,13 +247,17 @@ def batch_post_move_evaluate(
         filter_threshold: Equity threshold for N-ply move filter.
         jacoby: If True, gammons/backgammons don't count when cube is
             centered (money games only). Auto-disabled for match play.
+        beaver: Allow a beaver in unlimited play.
+        max_cube_value: Maximum cube value, or 0 for an unlimited cube.
 
     Returns:
         List of :class:`~bgsage.types.PostMoveAnalysis`, one per input position.
     """
     if weights is None:
         weights = default_weights()
+    vig_kwargs = _cube_vig_kwargs(weights, cube_vig)
 
+    db = _load_bearoff_db(cube_vig == "branch_net")
     # Build (board, CubeOwner[, cube_value, away1, away2, is_crawford]) tuples for C++
     cpp_positions = []
     for p in positions:
@@ -237,29 +267,26 @@ def batch_post_move_evaluate(
         away2 = p.get("away2", 0)
         is_crawford = p.get("is_crawford", False)
         cube_value = p.get("cube_value", 1)
+        _validate_cube_limit(cube_value, max_cube_value)
         if away1 > 0 or away2 > 0:
             cpp_positions.append((board, cube_owner, cube_value,
                                   away1, away2, is_crawford))
         else:
-            cpp_positions.append((board, cube_owner))
+            cpp_positions.append((board, cube_owner, cube_value))
 
     # Auto-disable Jacoby for match play positions
     has_match = any(p.get("away1", 0) > 0 or p.get("away2", 0) > 0 for p in positions)
-    effective_jacoby = jacoby and not has_match
+    effective_jacoby = jacoby and (bool(vig_kwargs) or not has_match)
 
     # Strategy construction goes through the unified ``create_strategy`` /
     # ``create_multipy`` factories — same path BgBotAnalyzer uses — so all
     # registered model types (5nn, pair, 19-NN backgame_pair) work
     # transparently against the production model.
     if eval_level == "1ply":
-        strategy = bgbot_cpp.create_strategy(
-            weights.strategy_type,
-            weights.weight_paths_list,
-            weights.hidden_sizes_list,
-        )
+        strategy = _batch_strategy_1ply(weights, vig_kwargs, db)
         raw_results = bgbot_cpp.batch_evaluate_post_move(
             cpp_positions, strategy, n_threads,
-            jacoby=effective_jacoby,
+            jacoby=effective_jacoby, beaver=beaver, max_cube_value=max_cube_value,
         )
         level_label = "1-ply"
     elif eval_level in ("2ply", "3ply", "4ply"):
@@ -275,10 +302,13 @@ def batch_post_move_evaluate(
             filter_threshold=filter_threshold,
             parallel_evaluate=False,
             parallel_threads=0,
+            **vig_kwargs,
         )
+        if db is not None:
+            bgbot_cpp.multipy_set_bearoff_db(strategy, db)
         raw_results = bgbot_cpp.batch_evaluate_post_move(
             cpp_positions, strategy, n_threads,
-            jacoby=effective_jacoby,
+            jacoby=effective_jacoby, beaver=beaver, max_cube_value=max_cube_value,
         )
         level_label = f"{n_plies}-ply"
     else:
@@ -303,11 +333,13 @@ def batch_cube_action(
     eval_level: str = "1ply",
     weights: WeightConfig | WeightConfigPair | None = None,
     *,
+    cube_vig: str = "janowski",
     n_threads: int = 0,
     filter_max_moves: int = 5,
     filter_threshold: float = 0.08,
     jacoby: bool = True,
     beaver: bool = True,
+    max_cube_value: int = 0,
 ) -> list[CubeActionResult]:
     """Evaluate cube decisions for a batch of pre-roll positions in parallel.
 
@@ -315,10 +347,9 @@ def batch_cube_action(
     :class:`~bgsage.types.CubeActionResult` objects (the same type returned by
     ``BgBotAnalyzer.cube_action()``).
 
-    Cube decisions use Janowski interpolation on the N-ply cubeless probs
-    (same approach as ``batch_evaluate``), **not** the expensive recursive
-    N-ply cubeful search from ``cube_decision_nply``.  This is much faster
-    and adequate for most use cases.
+    At 1-ply, S11 supports the same ``cube_vig`` choice as
+    :class:`BgBotAnalyzer`. The deeper batch levels apply Janowski to the
+    probabilities returned by the requested search depth.
 
     Each position dict must contain:
         board: list[int]  — 26-element board from mover's perspective
@@ -346,11 +377,13 @@ def batch_cube_action(
         positions,
         eval_level=eval_level,
         weights=weights,
+        cube_vig=cube_vig,
         n_threads=n_threads,
         filter_max_moves=filter_max_moves,
         filter_threshold=filter_threshold,
         jacoby=jacoby,
         beaver=beaver,
+        max_cube_value=max_cube_value,
     )
 
     n_plies = int(eval_level[0])
@@ -383,10 +416,13 @@ def batch_checker_play(
     eval_level: str = "1ply",
     weights: WeightConfig | WeightConfigPair | None = None,
     *,
+    cube_vig: str = "janowski",
     n_threads: int = 0,
     filter_max_moves: int = 5,
     filter_threshold: float = 0.08,
     jacoby: bool = True,
+    beaver: bool = True,
+    max_cube_value: int = 0,
 ) -> list[CheckerPlayResult]:
     """Evaluate checker play for a batch of positions in parallel.
 
@@ -414,6 +450,9 @@ def batch_checker_play(
             (0 = auto-detect all cores).
         filter_max_moves: Max moves for N-ply move filter.
         filter_threshold: Equity threshold for N-ply move filter.
+        jacoby: Apply the Jacoby rule in unlimited play.
+        beaver: Allow a beaver in unlimited play.
+        max_cube_value: Maximum cube value, or 0 for an unlimited cube.
 
     Returns:
         List of :class:`~bgsage.types.CheckerPlayResult`, one per input
@@ -423,6 +462,8 @@ def batch_checker_play(
     """
     if weights is None:
         weights = default_weights()
+    vig_kwargs = _cube_vig_kwargs(weights, cube_vig)
+    db = _load_bearoff_db(cube_vig == "branch_net")
     is_pair = isinstance(weights, WeightConfigPair)
 
     # Build input dicts with CubeOwner enum for C++
@@ -435,6 +476,7 @@ def batch_checker_play(
             "cube_value": p.get("cube_value", 1),
             "cube_owner": resolve_owner(p.get("cube_owner", "centered")),
         }
+        _validate_cube_limit(d["cube_value"], max_cube_value)
         away1 = p.get("away1", 0)
         away2 = p.get("away2", 0)
         is_crawford = p.get("is_crawford", False)
@@ -444,26 +486,17 @@ def batch_checker_play(
             d["is_crawford"] = is_crawford
         cpp_inputs.append(d)
 
-    if is_pair:
-        # Dispatch on the config's own strategy type. Hardcoding
-        # GamePlanPairStrategy here rejected every backgame-aware model
-        # ("requires exactly 17 weight paths, got 19"), which silently pushed
-        # the production model off the batch path onto the serial one.
-        paths, hiddens = weights.weight_args
-        strategy_1ply = bgbot_cpp.create_strategy(
-            getattr(weights, "strategy_type", "pair"), paths, hiddens)
-    else:
-        strategy_1ply = bgbot_cpp.GamePlanStrategy(*weights.weight_args)
+    strategy_1ply = _batch_strategy_1ply(weights, vig_kwargs, db)
 
     # Auto-disable Jacoby for match play positions
     has_match = any(p.get("away1", 0) > 0 or p.get("away2", 0) > 0 for p in positions)
-    effective_jacoby = jacoby and not has_match
+    effective_jacoby = jacoby and (bool(vig_kwargs) or not has_match)
 
     if eval_level == "1ply":
         raw_results = bgbot_cpp.batch_checker_play(
             cpp_inputs, strategy_1ply,
             filter_max_moves, filter_threshold, n_threads,
-            jacoby=effective_jacoby,
+            jacoby=effective_jacoby, beaver=beaver, max_cube_value=max_cube_value,
         )
         level_label = "1-ply"
     elif eval_level in ("2ply", "3ply", "4ply"):
@@ -477,6 +510,7 @@ def batch_checker_play(
                 filter_threshold=filter_threshold,
                 parallel_evaluate=False,
                 parallel_threads=0,
+                **vig_kwargs,
             )
         else:
             strategy_nply = bgbot_cpp.create_multipy_5nn(
@@ -487,10 +521,12 @@ def batch_checker_play(
                 parallel_evaluate=False,
                 parallel_threads=0,
             )
+        if db is not None:
+            bgbot_cpp.multipy_set_bearoff_db(strategy_nply, db)
         raw_results = bgbot_cpp.batch_checker_play(
             cpp_inputs, strategy_1ply, strategy_nply,
             filter_max_moves, filter_threshold, n_threads,
-            jacoby=effective_jacoby,
+            jacoby=effective_jacoby, beaver=beaver, max_cube_value=max_cube_value,
         )
         level_label = f"{n_plies}-ply"
     else:

@@ -2,10 +2,10 @@
 # Copyright (C) 2026 Mark Higgins
 """Tests for the symmetry between checker_play and cube_action analytics.
 
-For any post-move position M produced by a checker play, the cubeful equity
-reported by `analyzer.checker_play(...).moves[i]` must equal the negative of
-`analyzer.cube_action(flip(M), ...).optimal_equity` at the same eval level —
-because they're computing the same thing from inverted perspectives. The
+At fixed probabilities a nonterminal checker's cubeful equity equals the
+negative of the next roller's optimal cube value. At 1P, a fresh cube call
+can select a different network from the parent used to score the checker
+candidate. The public-call comparisons at 1P use a forced fan. The
 multi-ply path enforces this via `cubeful_equity_nply`; the rollout path
 enforces it via the C++ `cubeful_rollout_position`, which delegates to
 `cubeful_cube_decision` on the flipped position.
@@ -18,7 +18,7 @@ position).
 import sys
 import os
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'build'))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'build'))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'python'))
 if sys.platform == "win32":
     _cuda = r"C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.1\bin\x64"
@@ -26,8 +26,9 @@ if sys.platform == "win32":
         os.add_dll_directory(_cuda)
 
 import pytest
+import bgbot_cpp as native
 
-from bgsage import BgBotAnalyzer, flip_board
+from bgsage import BgBotAnalyzer, batch_checker_play, batch_post_move_evaluate, flip_board
 
 
 # --- Symmetry test positions -----------------------------------------------
@@ -83,6 +84,78 @@ SYMMETRY_CASES = [
 
 
 _FLIP_OWNER = {"player": "opponent", "opponent": "player", "centered": "centered"}
+
+
+# Game 327, turn 5. The mover fans on 6-2, so both public entry points use
+# the same network. A centered unlimited cube gives the next roller a take.
+FAN = [0, -1, -1, 0, 2, 0, 3, 0, 3, 0, 0, 2, -2, 3, 0, 0, 0, -1, -2, -4, 1, -2, 0, -2, 0, 1]
+
+
+@pytest.mark.parametrize("owner,cv,away1,away2,craw,cap,action", [
+    ("centered", 1, 0, 0, False, 0, "Double/Take"),
+    ("opponent", 2, 0, 0, False, 0, "Double/Take"),
+    ("player", 2, 0, 0, False, 0, "No Double"),
+    ("opponent", 2, 0, 0, False, 2, "No Double"),
+    ("centered", 1, 2, 5, False, 0, "Double/Pass"),
+    ("centered", 1, 1, 3, True, 0, "No Double"),
+])
+def test_1ply_checker_includes_next_cube(owner, cv, away1, away2, craw, cap, action):
+    engine = BgBotAnalyzer(eval_level="1ply", cubeful=True)
+    pos = dict(board=FAN, cube_owner=owner, cube_value=cv,
+               away1=away1, away2=away2, is_crawford=craw)
+    move = engine.checker_play(**pos, die1=6, die2=2, max_cube_value=cap).moves[0]
+    roller = engine.cube_action(flip_board(FAN), cv, _FLIP_OWNER[owner],
+                                away1=away2, away2=away1, is_crawford=craw, max_cube_value=cap)
+    assert move.board == FAN
+    assert roller.optimal_action == action
+    if roller.should_double:
+        assert roller.optimal_equity > roller.equity_nd + .01
+    expected = -roller.optimal_equity
+    assert move.equity == pytest.approx(expected, abs=2e-6)
+    assert engine.post_move_analytics(**pos, max_cube_value=cap).cubeful_equity == pytest.approx(expected, abs=2e-6)
+    batched = batch_checker_play([dict(pos, die1=6, die2=2)], max_cube_value=cap)
+    assert batched[0].moves[0].equity == pytest.approx(expected, abs=2e-6)
+    assert batch_post_move_evaluate([pos], max_cube_value=cap)[0].cubeful_equity == pytest.approx(expected, abs=2e-6)
+
+
+def test_1ply_keeps_parent_network_when_checker_play_breaks_contact():
+    # In game 357, turn 49, the parent is contact and this endpoint is a race.
+    parent = [0, 2, 2, 2, 3, 2, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, -1, 1]
+    end = [0, 2, 2, 2, 3, 2, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, -1, 0]
+    engine = BgBotAnalyzer(eval_level="1ply", cubeful=True)
+    cubeless = BgBotAnalyzer(eval_level="1ply", cubeful=False)
+    move = next(m for m in engine.checker_play(parent, 5, 5, 2, "player").moves if m.board == end)
+    parent_move = next(m for m in cubeless.checker_play(parent, 5, 5).moves if m.board == end)
+    assert move.probs == parent_move.probs
+    assert move.cubeless_equity == parent_move.equity
+    assert not native.is_race(parent) and native.is_race(end)
+
+
+@pytest.mark.parametrize("loser_on_bar,score", [(False, 2), (True, 3)])
+def test_post_move_terminal_settles_before_next_cube(loser_on_bar, score):
+    ended = [0] * 26
+    ended[0] = int(loser_on_bar)
+    ended[24] = -(15 - ended[0])
+    # Supply unrelated probabilities to prove the payoff comes from the board.
+    probs = [.5, 0, 0, 0, 0]
+    value = native.post_move_cubeful_equity_1ply
+    assert value(ended, probs, jacoby=True) == 1
+    assert value(ended, probs, jacoby=False) == score
+    assert value(flip_board(ended), probs, 2, native.CubeOwner.OPPONENT) == -score
+    expected_mwc = native.get_met_after(5, 4, 2 * score, True, False)
+    assert value(ended, probs, 2, native.CubeOwner.PLAYER, 5, 4) == pytest.approx(
+        native.mwc2eq(expected_mwc, 5, 4, 2, False), abs=2e-6)
+
+
+def test_take_and_beaver_at_the_cube_limit():
+    engine = BgBotAnalyzer(eval_level="1ply", cubeful=True)
+    ordinary = engine.cube_action(FAN, beaver=False)
+    at_two = engine.cube_action(FAN, max_cube_value=2, beaver=True)
+    at_four = engine.cube_action(FAN, max_cube_value=4, beaver=True)
+    assert at_two.equity_dt == pytest.approx(2 * ordinary.cubeless_equity, abs=2e-6)
+    assert not at_two.is_beaver
+    assert at_four.equity_dt == pytest.approx(
+        min(ordinary.equity_dt, 4 * ordinary.cubeless_equity), abs=2e-6)
 
 
 def _opp_after(post_move_board):

@@ -1,0 +1,13 @@
+{
+  "game_master_seed": 1794292371,
+  "label_master_seed": 428723151,
+  "game_count": 512,
+  "draw_size": 384,
+  "draw_key": "confirmation-turn-draw-v1",
+  "game_seed_key": "confirmation-game-v1",
+  "group_prefix": "confirmation",
+  "eligibility": "All realized nonopening nonterminal pre-roll occurrences in the 512 complete standard games, including cashes and no-offer states.",
+  "sampling": "Uniform SHA256 rank of [draw_key, occurrence ID], without replacement. Freeze the selected rows before new labels.",
+  "reference": "Corrected S11R2 2P, unlimited Jacoby and beavers, four independent batches of 144 dice paths per each of full cubeful and separate true cubeless policies.",
+  "evaluation": "Fixed-size final test after all reference labels. All forecasts, parameters and decision rules inherited from the earlier lock. No interim scores."
+}

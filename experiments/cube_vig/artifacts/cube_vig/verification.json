@@ -1,0 +1,27 @@
+{
+  "matched_cases": 78,
+  "max_vig_discrepancy": 7.450580596923828e-09,
+  "test_sha256": "8f04569edca1c72a65f14b6ca5238b5e0fff89db392b2de51a3ce4e0f666176a",
+  "versions": {
+    "python": "3.14.2",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "torch": "2.10.0+cu130",
+    "scikit_learn": "1.8.0"
+  },
+  "source_sha256": {
+    "audit_batches.py": "df4f840edddc39de3db6f36332ef8573dbdc4ac77580a7018511dd04a7c1bdbd",
+    "benchmark.py": "e96c20c64816e51c6a7f5ca177bf23ec871b48ef19ec76e084f3d15e3bd73c86",
+    "bounds_audit.py": "2cd03558cad6a1933d93034cbfba5a7f715872df5e0275558156e2976e44afca",
+    "drivers.py": "56c5df787433f2af1fcaf4801804a1bce3785af6c6388d9ce6da4876429f2245",
+    "features.py": "c8d2c67725a8c8035679624f0f5fb48749b042e90c026af178927b0d6204b656",
+    "jump_model.py": "bbf6f66bd8712fd512e2d933a6bdcc2ea152993a3b85b1b5b392ad0fc2621803",
+    "models.py": "6e64fae4da935633b635f7eb26e5fb347798c8eb29040e762794b89391a5171c",
+    "plot_results.py": "516ec37968a06737239e0776ab050eb47fd862621b7ad4f971eae47d6ac0645e",
+    "predict.py": "99b96913b88da716926b90459abf7e49f3edd475811ebd2074a4edb2945b8256",
+    "prepare_data.py": "58102662b8ee8a8a364e90db01eebef211c11bda0f7a43f18727602065da3663",
+    "verify_features.py": "129a32b2c6e3952ee66f5e3a83eed957711036e96c0ebf81b06262ac0e38533c",
+    "verify_jump.py": "5a049d5374dae4deaeeabdc0304ca1c37dad20c1c701b18921f423b3e7df626f",
+    "verify_run.py": "483077388350242044b0f47277a1a93adde65b3f9276d9617b0d43157ec47c4a"
+  }
+}

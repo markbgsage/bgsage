@@ -161,6 +161,7 @@ public:
     BearoffStrategy(std::shared_ptr<Strategy> base, const BearoffDB* db);
 
     uint64_t eval_identity() const override;
+    CubeVigModel cube_vig_model() const override { return base_->cube_vig_model(); }
     int root_pin_for(const Board& root) const override { return base_->root_pin_for(root); }
 
     double evaluate(const Board& board, bool pre_move_is_race) const override;
@@ -178,7 +179,7 @@ public:
                         const Board& pre_move_board) const override;
 
     // Cube-aware overrides. When all candidates are bearoff positions, use
-    // exact DB probs and apply cl2cf per cube directly (no NN call). Otherwise
+    // exact DB probs and score the next cube decision directly. Otherwise
     // delegate to the wrapped base strategy's cubeful selection.
     int best_move_index_cubeful(
         const std::vector<Board>& candidates,

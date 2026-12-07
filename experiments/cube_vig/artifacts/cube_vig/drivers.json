@@ -1,0 +1,287 @@
+{
+  "validation_rmse_nested_inputs": {
+    "win": 0.18644330815336155,
+    "gammon_and_bg": 0.14465280155591534,
+    "cube_rights_score_timing": 0.06442565133561584,
+    "race_pips": 0.05965277089554986,
+    "game_plans_structure": 0.062310265028341784
+  },
+  "unlimited_training_matched_branches": {
+    "player": {
+      "n": 131,
+      "mean_nd_minus_dt_vig": 0.30595704859108414,
+      "median_nd_minus_dt_vig": 0.3451150357723236
+    },
+    "centered": {
+      "n": 452,
+      "mean_nd_minus_dt_vig": 0.34411983969345133,
+      "median_nd_minus_dt_vig": 0.3727547712624073
+    }
+  },
+  "train_best_x_by_group": {
+    "standard/player/all": {
+      "n": 9641,
+      "x": 0.7010457334737051
+    },
+    "standard/player/anchoring": {
+      "n": 4035,
+      "x": 0.7011280648893065
+    },
+    "standard/player/attacking": {
+      "n": 1048,
+      "x": 0.647091354431713
+    },
+    "standard/player/priming": {
+      "n": 275,
+      "x": 0.7911567248338298
+    },
+    "standard/player/purerace": {
+      "n": 3078,
+      "x": 0.6552094025218597
+    },
+    "standard/player/racing": {
+      "n": 1205,
+      "x": 0.6643596420464848
+    },
+    "standard/centered/all": {
+      "n": 6336,
+      "x": 0.9242375111691313
+    },
+    "standard/centered/anchoring": {
+      "n": 1668,
+      "x": 1.0
+    },
+    "standard/centered/attacking": {
+      "n": 976,
+      "x": 0.8837028999410552
+    },
+    "standard/centered/priming": {
+      "n": 363,
+      "x": 0.9142443328837292
+    },
+    "standard/centered/purerace": {
+      "n": 370,
+      "x": 0.8997803115661412
+    },
+    "standard/centered/racing": {
+      "n": 2959,
+      "x": 0.9026847101487678
+    },
+    "standard/opponent/all": {
+      "n": 4931,
+      "x": 0.724837268140221
+    },
+    "standard/opponent/anchoring": {
+      "n": 43,
+      "x": 0.8261257315374058
+    },
+    "standard/opponent/attacking": {
+      "n": 1321,
+      "x": 0.7611290299992998
+    },
+    "standard/opponent/priming": {
+      "n": 836,
+      "x": 0.659292474959997
+    },
+    "standard/opponent/purerace": {
+      "n": 1227,
+      "x": 0.6313483710150709
+    },
+    "standard/opponent/racing": {
+      "n": 1504,
+      "x": 0.7228689926400418
+    },
+    "pasko/player/all": {
+      "n": 1424,
+      "x": 0.8470343441059812
+    },
+    "pasko/player/anchoring": {
+      "n": 802,
+      "x": 0.8601049363909067
+    },
+    "pasko/player/attacking": {
+      "n": 113,
+      "x": 0.8373905354520779
+    },
+    "pasko/player/priming": {
+      "n": 154,
+      "x": 0.889417604205757
+    },
+    "pasko/player/purerace": {
+      "n": 186,
+      "x": 0.363165633149298
+    },
+    "pasko/player/racing": {
+      "n": 169,
+      "x": 0.6006352402767212
+    },
+    "pasko/centered/all": {
+      "n": 768,
+      "x": 0.8218059182011149
+    },
+    "pasko/centered/anchoring": {
+      "n": 224,
+      "x": 0.8388016757984071
+    },
+    "pasko/centered/attacking": {
+      "n": 157,
+      "x": 0.6972229062057756
+    },
+    "pasko/centered/priming": {
+      "n": 117,
+      "x": 0.8250501219288534
+    },
+    "pasko/centered/racing": {
+      "n": 270,
+      "x": 0.8774444516911719
+    },
+    "pasko/opponent/all": {
+      "n": 1284,
+      "x": 0.8369455756093752
+    },
+    "pasko/opponent/anchoring": {
+      "n": 32,
+      "x": 1.0
+    },
+    "pasko/opponent/attacking": {
+      "n": 280,
+      "x": 0.8000334782209957
+    },
+    "pasko/opponent/priming": {
+      "n": 144,
+      "x": 0.7193814190823895
+    },
+    "pasko/opponent/purerace": {
+      "n": 61,
+      "x": 0.23698049109777972
+    },
+    "pasko/opponent/racing": {
+      "n": 767,
+      "x": 0.8540272761499882
+    },
+    "match5/player/all": {
+      "n": 5820,
+      "x": 0.6183016620106621
+    },
+    "match5/player/anchoring": {
+      "n": 1993,
+      "x": 0.6145361775274202
+    },
+    "match5/player/attacking": {
+      "n": 784,
+      "x": 0.5385702921186641
+    },
+    "match5/player/priming": {
+      "n": 334,
+      "x": 0.6819525046137057
+    },
+    "match5/player/purerace": {
+      "n": 1694,
+      "x": 0.5665023895201134
+    },
+    "match5/player/racing": {
+      "n": 1015,
+      "x": 0.6290674251157699
+    },
+    "match5/centered/all": {
+      "n": 11797,
+      "x": 0.822407853555516
+    },
+    "match5/centered/anchoring": {
+      "n": 4217,
+      "x": 0.8654996772666012
+    },
+    "match5/centered/attacking": {
+      "n": 2393,
+      "x": 0.8092966200874193
+    },
+    "match5/centered/priming": {
+      "n": 1158,
+      "x": 0.7837454417727099
+    },
+    "match5/centered/purerace": {
+      "n": 1273,
+      "x": 0.7189758325341375
+    },
+    "match5/centered/racing": {
+      "n": 2756,
+      "x": 0.8289140325285188
+    },
+    "match5/opponent/all": {
+      "n": 5191,
+      "x": 0.6542192512634704
+    },
+    "match5/opponent/anchoring": {
+      "n": 977,
+      "x": 0.6305984511031015
+    },
+    "match5/opponent/attacking": {
+      "n": 1001,
+      "x": 0.6274846765067777
+    },
+    "match5/opponent/priming": {
+      "n": 880,
+      "x": 0.6372422227598671
+    },
+    "match5/opponent/purerace": {
+      "n": 816,
+      "x": 0.6744236101283031
+    },
+    "match5/opponent/racing": {
+      "n": 1517,
+      "x": 0.6863272484627372
+    },
+    "special/player/all": {
+      "n": 16564,
+      "x": 0.8566551529018087
+    },
+    "special/player/anchoring": {
+      "n": 13880,
+      "x": 0.8465277050998068
+    },
+    "special/player/attacking": {
+      "n": 103,
+      "x": 0.7496638711288859
+    },
+    "special/player/priming": {
+      "n": 2215,
+      "x": 0.9038963540358698
+    },
+    "special/player/racing": {
+      "n": 364,
+      "x": 0.7286488749984088
+    },
+    "special/centered/all": {
+      "n": 7897,
+      "x": 0.7366129981981648
+    },
+    "special/centered/anchoring": {
+      "n": 5114,
+      "x": 0.5414350290290677
+    },
+    "special/centered/priming": {
+      "n": 1174,
+      "x": 1.0
+    },
+    "special/centered/racing": {
+      "n": 1608,
+      "x": 0.7604218171132004
+    },
+    "special/opponent/all": {
+      "n": 12132,
+      "x": 0.8119195743511373
+    },
+    "special/opponent/anchoring": {
+      "n": 1287,
+      "x": 0.5585125433707743
+    },
+    "special/opponent/priming": {
+      "n": 642,
+      "x": 0.3708539377647194
+    },
+    "special/opponent/racing": {
+      "n": 10187,
+      "x": 0.8278926282773805
+    }
+  }
+}

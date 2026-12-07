@@ -943,7 +943,7 @@ int MultiPlyStrategy::best_move_index_impl(
 //      (one call per survivor; shares its NN tree across all cube states).
 //      For each cube state, return the survivor with the highest cubeful equity.
 //
-// cube_x is used at the 1-ply filter (passed to cl2cf). At N-ply leaves,
+// cube_x is used at the 1-ply filter for both cube actions. At N-ply leaves,
 // cubeful_equity_nply_multi computes its own per-leaf cube efficiency.
 
 void MultiPlyStrategy::best_move_index_cubeful_multi(
@@ -977,7 +977,7 @@ void MultiPlyStrategy::best_move_index_cubeful_multi_scored(
     }
 
     // 1-ply shortcut: delegate to base strategy's cubeful selection (it knows
-    // how to batch evaluate + apply cl2cf per cube).
+    // how to score each endpoint under each cube).
     if (n_plies_ == 1) {
         base_->best_move_index_cubeful_multi(candidates, pre_move_board,
                                               cubes, n_cubes, cube_x, out_indices);
@@ -997,7 +997,7 @@ void MultiPlyStrategy::best_move_index_cubeful_multi_scored(
     // correctness bug at extreme match scores.
     //
     // We compute 1-ply probs once per candidate, then for each cube state
-    // apply cl2cf and union the top max_moves within threshold into the
+    // score the opponent's cube decision and union the top max_moves within threshold into the
     // survivor set. Each cube's cubeful-1-ply best is guaranteed in the
     // set that reaches the N-ply rescore.
     //
@@ -1017,9 +1017,8 @@ void MultiPlyStrategy::best_move_index_cubeful_multi_scored(
 
     // Optional score output (recorded rollouts). Every candidate starts with
     // its 1-ply screen value for cubes[0]; full-depth survivors are
-    // overwritten below. Money values are cl2cf's equity per cube; match
-    // values are MWC (cl2cf_match), which ranks identically to cl2cf's
-    // mwc2eq'd equity.
+    // overwritten below. Money values are equity per current cube. Match
+    // values are the mover's MWC.
     auto exact_board = [&](const Board& b) {
         return check_game_over(b) != GameResult::NOT_OVER ||
                (bearoff_db_ && bearoff_db_->is_bearoff(b));
@@ -1028,9 +1027,11 @@ void MultiPlyStrategy::best_move_index_cubeful_multi_scored(
         scores->resize(n);
         for (int i = 0; i < n; ++i) {
             ScoredCandidate& s = (*scores)[i];
+            const CubeInfo& cube = cubes[0];
+            const float cf = evaluate_checker_vig_1ply(candidates[i], probs_per[i], cube, *filter_s, cube_x);
             s.probs = probs_per[i];
-            s.value = cubes[0].is_money() ? cl2cf(probs_per[i], cubes[0], cube_x)
-                                          : cl2cf_match(probs_per[i], cubes[0], cube_x);
+            s.value = cube.is_money() ? cf : eq2mwc(cf, cube.match.away1, cube.match.away2,
+                                                    cube.cube_value, cube.match.is_crawford);
             s.ply = exact_board(candidates[i]) ? 255 : 1;
             s.survivor = false;
         }
@@ -1050,7 +1051,7 @@ void MultiPlyStrategy::best_move_index_cubeful_multi_scored(
         for (int c = 0; c < n_cubes; ++c) {
             cube_eqs.clear();
             for (int i = 0; i < n; ++i) {
-                float cf = cl2cf(probs_per[i], cubes[c], cube_x);
+                float cf = evaluate_checker_vig_1ply(candidates[i], probs_per[i], cubes[c], *filter_s, cube_x);
                 cube_eqs.emplace_back(cf, i);
             }
             // Ties broken on money cubeless equity. This decides WHICH

@@ -30,6 +30,7 @@
 #include "bgbot/multipy.h"
 #include "bgbot/rollout.h"
 #include "bgbot/cube.h"
+#include "bgbot/cube_vig_ridge.h"
 #include "bgbot/bearoff.h"
 
 #include "bgbot/cuda_nn.h"
@@ -403,8 +404,10 @@ static py::dict recorded_paths_to_dict(const RolloutStrategy::RecordedPaths& rp)
 static std::shared_ptr<Strategy> make_strategy_from_type(
     const std::string& strategy_type,
     const std::vector<std::string>& weight_paths,
-    const std::vector<int>& hidden_sizes)
+    const std::vector<int>& hidden_sizes,
+    const std::string& cube_vig = "janowski")
 {
+    const auto mode = parse_cube_vig_model(cube_vig, strategy_type);
     if (strategy_type == "5nn")
         return std::make_shared<GamePlanStrategy>(weight_paths, hidden_sizes);
     if (strategy_type == "pair")
@@ -412,7 +415,7 @@ static std::shared_ptr<Strategy> make_strategy_from_type(
     if (strategy_type == "backgame_pair")
         return std::make_shared<BackgameAwarePairStrategy>(weight_paths, hidden_sizes);
     if (strategy_type == "backgame_pair_phased")
-        return std::make_shared<BackgameAwarePairStrategy>(weight_paths, hidden_sizes, true);
+        return std::make_shared<BackgameAwarePairStrategy>(weight_paths, hidden_sizes, true, mode);
     throw std::invalid_argument("Unknown strategy type: " + strategy_type +
         ". Valid types: 5nn, pair, backgame_pair, backgame_pair_phased");
 }
@@ -2930,6 +2933,37 @@ PYBIND11_MODULE(bgbot_cpp, m) {
        py::arg("away1") = 0, py::arg("away2") = 0, py::arg("is_crawford") = false,
        py::arg("jacoby") = true);
 
+    m.def("post_move_cubeful_equity_1ply", [](const std::vector<int>& board,
+            const std::array<float, NUM_OUTPUTS>& probs, int cube_value, CubeOwner owner,
+            int away1, int away2, bool is_crawford, bool jacoby, bool beaver,
+            int max_cube_value, float cube_x_override) {
+        const CubeInfo cube{cube_value, owner, {away1, away2, is_crawford},
+                            cube_x_override, jacoby, beaver, max_cube_value};
+        return post_move_cubeful_equity_1ply(list_to_board(board), probs, cube);
+    }, "Mover equity after a checker play, including the next player's cube option. "
+       "Board, probabilities, owner and scores are mover-relative.",
+       py::arg("board"), py::arg("probs"), py::arg("cube_value") = 1,
+       py::arg("owner") = CubeOwner::CENTERED, py::arg("away1") = 0, py::arg("away2") = 0,
+       py::arg("is_crawford") = false, py::arg("jacoby") = true, py::arg("beaver") = true,
+       py::arg("max_cube_value") = 0, py::arg("cube_x_override") = -1.0f);
+
+    m.def("post_move_evaluate_1ply", [](const std::vector<int>& board,
+            std::array<float, NUM_OUTPUTS> probs, int cube_value, CubeOwner owner,
+            int away1, int away2, bool is_crawford, bool jacoby, bool beaver,
+            int max_cube_value, const Strategy& loaded_strategy) {
+        const CubeInfo cube{cube_value, owner, {away1, away2, is_crawford},
+                            -1.0f, jacoby, beaver, max_cube_value};
+        const float cf = evaluate_checker_vig_1ply(list_to_board(board), probs, cube, loaded_strategy);
+        py::dict result;
+        result["probs"] = probs;
+        result["cubeless_equity"] = cubeless_equity(probs);
+        result["cubeful_equity"] = cf;
+        return result;
+    }, "Evaluate a completed checker play with the chosen strategy's 1-ply cube model.",
+       py::arg("board"), py::arg("probs"), py::arg("cube_value"), py::arg("owner"),
+       py::arg("away1"), py::arg("away2"), py::arg("is_crawford"), py::arg("jacoby"),
+       py::arg("beaver"), py::arg("max_cube_value"), py::arg("loaded_strategy"));
+
     // Live-cube cash points for match play (GNUbg GetPoints recursion).
     // Returns (player_cp, opp_cp) each in the respective player's P(win) space.
     // Player's live-cube take point = 1 - opp_cp.
@@ -3698,13 +3732,14 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             std::shared_ptr<MultiPlyStrategy> strategy,
             int n_threads,
             bool jacoby,
-            bool beaver) {
+            bool beaver, int max_cube_value) {
         // Parse positions into C++ structs
         struct PosInput {
             Board board;
             int cube_value;
             CubeOwner owner;
             MatchInfo match;
+            int max_cube_value;
         };
         const int n = static_cast<int>(py::len(positions));
         std::vector<PosInput> inputs(n);
@@ -3714,6 +3749,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             inputs[i].board = list_to_board(checkers);
             inputs[i].cube_value = pos[1].cast<int>();
             inputs[i].owner = pos[2].cast<CubeOwner>();
+            inputs[i].max_cube_value = py::len(pos) >= 7 ? pos[6].cast<int>() : max_cube_value;
             if (py::len(pos) >= 6) {
                 inputs[i].match.away1 = pos[3].cast<int>();
                 inputs[i].match.away2 = pos[4].cast<int>();
@@ -3744,7 +3780,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 auto& out = results[i];
 
                 const bool race = is_race(inp.board);
-                CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver};
+                CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver, inp.max_cube_value};
                 out.probs = cubeful_probs_nply(
                     inp.board, ci, strategy->base_strategy(), strategy->n_plies(),
                     MoveFilters::TINY, 1);
@@ -3824,7 +3860,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
        py::arg("strategy"),
        py::arg("n_threads") = 0,
        py::arg("jacoby") = true,
-       py::arg("beaver") = true);
+       py::arg("beaver") = true,
+       py::arg("max_cube_value") = 0);
 
     // Overload that takes a GamePlanStrategy (1-ply) directly
     m.def("batch_evaluate_positions", [](
@@ -3832,12 +3869,13 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             GamePlanStrategy& strategy,
             int n_threads,
             bool jacoby,
-            bool beaver) {
+            bool beaver, int max_cube_value) {
         struct PosInput {
             Board board;
             int cube_value;
             CubeOwner owner;
             MatchInfo match;
+            int max_cube_value;
         };
         const int n = static_cast<int>(py::len(positions));
         std::vector<PosInput> inputs(n);
@@ -3847,6 +3885,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             inputs[i].board = list_to_board(checkers);
             inputs[i].cube_value = pos[1].cast<int>();
             inputs[i].owner = pos[2].cast<CubeOwner>();
+            inputs[i].max_cube_value = py::len(pos) >= 7 ? pos[6].cast<int>() : max_cube_value;
             if (py::len(pos) >= 6) {
                 inputs[i].match.away1 = pos[3].cast<int>();
                 inputs[i].match.away2 = pos[4].cast<int>();
@@ -3883,10 +3922,11 @@ PYBIND11_MODULE(bgbot_cpp, m) {
 
                 auto [_pp, _op] = pip_counts(inp.board);
                 float x = cube_efficiency(out.probs, race, _pp, _op);
-                CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver};
-                out.cubeful_equity = cl2cf(out.probs, ci, x);
-
-                out.cube_decision = cube_decision_1ply(out.probs, ci, x);
+                CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver, inp.max_cube_value};
+                out.cube_decision = evaluate_cube_vig_1ply(inp.board, out.probs, ci, strategy, x);
+                out.cubeless_equity = cubeless_equity(out.probs);
+                out.cubeful_equity = strategy.cube_vig_model() != CubeVigModel::Janowski && fitted_cube_vig_supported(ci)
+                    ? out.cube_decision.equity_nd : cl2cf(out.probs, ci, x);
             };
 
             if (n_threads <= 1) {
@@ -3949,7 +3989,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
        py::arg("strategy"),
        py::arg("n_threads") = 0,
        py::arg("jacoby") = true,
-       py::arg("beaver") = true);
+       py::arg("beaver") = true,
+       py::arg("max_cube_value") = 0);
 
     // Overload that takes a GamePlanPairStrategy (1-ply) directly
     m.def("batch_evaluate_positions", [](
@@ -3958,12 +3999,13 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                       // derive from Strategy, not GamePlanPairStrategy
             int n_threads,
             bool jacoby,
-            bool beaver) {
+            bool beaver, int max_cube_value) {
         struct PosInput {
             Board board;
             int cube_value;
             CubeOwner owner;
             MatchInfo match;
+            int max_cube_value;
         };
         const int n = static_cast<int>(py::len(positions));
         std::vector<PosInput> inputs(n);
@@ -3973,6 +4015,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             inputs[i].board = list_to_board(checkers);
             inputs[i].cube_value = pos[1].cast<int>();
             inputs[i].owner = pos[2].cast<CubeOwner>();
+            inputs[i].max_cube_value = py::len(pos) >= 7 ? pos[6].cast<int>() : max_cube_value;
             if (py::len(pos) >= 6) {
                 inputs[i].match.away1 = pos[3].cast<int>();
                 inputs[i].match.away2 = pos[4].cast<int>();
@@ -4009,10 +4052,11 @@ PYBIND11_MODULE(bgbot_cpp, m) {
 
                 auto [_pp, _op] = pip_counts(inp.board);
                 float x = cube_efficiency(out.probs, race, _pp, _op);
-                CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver};
-                out.cubeful_equity = cl2cf(out.probs, ci, x);
-
-                out.cube_decision = cube_decision_1ply(out.probs, ci, x);
+                CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver, inp.max_cube_value};
+                out.cube_decision = evaluate_cube_vig_1ply(inp.board, out.probs, ci, strategy, x);
+                out.cubeless_equity = cubeless_equity(out.probs);
+                out.cubeful_equity = strategy.cube_vig_model() != CubeVigModel::Janowski && fitted_cube_vig_supported(ci)
+                    ? out.cube_decision.equity_nd : cl2cf(out.probs, ci, x);
             };
 
             if (n_threads <= 1) {
@@ -4075,7 +4119,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
        py::arg("strategy"),
        py::arg("n_threads") = 0,
        py::arg("jacoby") = true,
-       py::arg("beaver") = true);
+       py::arg("beaver") = true,
+       py::arg("max_cube_value") = 0);
 
     // ======================== Batch post-move position evaluation ========================
 
@@ -4088,7 +4133,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             py::list positions,
             GamePlanStrategy& strategy,
             int n_threads,
-            bool jacoby) {
+            bool jacoby, bool beaver, int max_cube_value) {
         struct PosInput {
             Board board;
             CubeOwner owner;
@@ -4136,13 +4181,9 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 // Post-move: evaluate directly (NN returns mover's perspective probs)
                 bool race = is_race(inp.board);
                 out.probs = strategy.evaluate_probs(inp.board, race);
+                CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver, max_cube_value};
+                out.cubeful_equity = evaluate_checker_vig_1ply(inp.board, out.probs, ci, strategy);
                 out.cubeless_equity = NeuralNetwork::compute_equity(out.probs);
-
-                // Cubeful equity via Janowski (unified money/match)
-                auto [_pp, _op] = pip_counts(inp.board);
-                float x = cube_efficiency(out.probs, race, _pp, _op);
-                CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby};
-                out.cubeful_equity = cl2cf(out.probs, ci, x);
             };
 
             if (n_threads <= 1) {
@@ -4187,7 +4228,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
        py::arg("positions"),
        py::arg("strategy"),
        py::arg("n_threads") = 0,
-       py::arg("jacoby") = true);
+       py::arg("jacoby") = true, py::arg("beaver") = true, py::arg("max_cube_value") = 0);
 
     // Overload that takes a GamePlanPairStrategy (1-ply) directly
     m.def("batch_evaluate_post_move", [](
@@ -4195,7 +4236,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             Strategy& strategy,   // widened: backgame-aware models (19/21 NNs)
                       // derive from Strategy, not GamePlanPairStrategy
             int n_threads,
-            bool jacoby) {
+            bool jacoby, bool beaver, int max_cube_value) {
         struct PosInput {
             Board board;
             CubeOwner owner;
@@ -4242,12 +4283,9 @@ PYBIND11_MODULE(bgbot_cpp, m) {
 
                 bool race = is_race(inp.board);
                 out.probs = strategy.evaluate_probs(inp.board, race);
+                CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver, max_cube_value};
+                out.cubeful_equity = evaluate_checker_vig_1ply(inp.board, out.probs, ci, strategy);
                 out.cubeless_equity = NeuralNetwork::compute_equity(out.probs);
-
-                auto [_pp, _op] = pip_counts(inp.board);
-                float x = cube_efficiency(out.probs, race, _pp, _op);
-                CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby};
-                out.cubeful_equity = cl2cf(out.probs, ci, x);
             };
 
             if (n_threads <= 1) {
@@ -4291,14 +4329,14 @@ PYBIND11_MODULE(bgbot_cpp, m) {
        py::arg("positions"),
        py::arg("strategy"),
        py::arg("n_threads") = 0,
-       py::arg("jacoby") = true);
+       py::arg("jacoby") = true, py::arg("beaver") = true, py::arg("max_cube_value") = 0);
 
     // Overload for MultiPlyStrategy
     m.def("batch_evaluate_post_move", [](
             py::list positions,
             std::shared_ptr<MultiPlyStrategy> strategy,
             int n_threads,
-            bool jacoby) {
+            bool jacoby, bool beaver, int max_cube_value) {
         struct PosInput {
             Board board;
             CubeOwner owner;
@@ -4343,16 +4381,13 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 const auto& inp = inputs[i];
                 auto& out = results[i];
 
-                const bool race = is_race(inp.board);
-                CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby};
+                CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver, max_cube_value};
                 out.probs = invert_probs(cubeful_probs_nply(
                     flip(inp.board), flip_cube_perspective(ci), strategy->base_strategy(),
                     strategy->n_plies(), MoveFilters::TINY, 1));
                 out.cubeless_equity = cubeless_equity(out.probs);
 
-                auto [_pp, _op] = pip_counts(inp.board);
-                const float x = cube_efficiency(out.probs, race, _pp, _op);
-                out.cubeful_equity = cl2cf(out.probs, ci, x);
+                out.cubeful_equity = post_move_cubeful_equity_1ply(inp.board, out.probs, ci);
             };
 
             if (n_threads <= 1) {
@@ -4398,7 +4433,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
        py::arg("positions"),
        py::arg("strategy"),
        py::arg("n_threads") = 0,
-       py::arg("jacoby") = true);
+       py::arg("jacoby") = true, py::arg("beaver") = true, py::arg("max_cube_value") = 0);
 
     // ======================== Batch checker play ========================
 
@@ -4432,7 +4467,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             float filter_threshold,
             int n_threads,
             bool jacoby,
-            bool beaver) {
+            bool beaver, int max_cube_value) {
 
         struct CPInput {
             Board board;
@@ -4497,15 +4532,12 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                     float cubeful_equity;
                 };
                 std::vector<Scored> scored(candidates.size());
-                CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver};
+                CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver, max_cube_value};
                 for (size_t j = 0; j < candidates.size(); ++j) {
                     auto post_probs = strategy_1ply.evaluate_probs(
                         candidates[j], inp.board);
+                    float cf_eq = evaluate_checker_vig_1ply(candidates[j], post_probs, ci, strategy_1ply);
                     float cl_eq = NeuralNetwork::compute_equity(post_probs);
-                    bool race = is_race(candidates[j]);
-                    auto [_pp, _op] = pip_counts(candidates[j]);
-                    float x = cube_efficiency(post_probs, race, _pp, _op);
-                    float cf_eq = cl2cf(post_probs, ci, x);
                     scored[j] = {candidates[j], post_probs, cl_eq, cf_eq};
                 }
 
@@ -4590,7 +4622,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
        py::arg("filter_threshold") = 0.08f,
        py::arg("n_threads") = 0,
        py::arg("jacoby") = true,
-       py::arg("beaver") = true);
+       py::arg("beaver") = true, py::arg("max_cube_value") = 0);
 
     // 1-ply overload: GamePlanPairStrategy
     m.def("batch_checker_play", [](
@@ -4606,7 +4638,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             float filter_threshold,
             int n_threads,
             bool jacoby,
-            bool beaver) {
+            bool beaver, int max_cube_value) {
 
         struct CPInput {
             Board board;
@@ -4671,15 +4703,12 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                     float cubeful_equity;
                 };
                 std::vector<Scored> scored(candidates.size());
-                CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver};
+                CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver, max_cube_value};
                 for (size_t j = 0; j < candidates.size(); ++j) {
                     auto post_probs = strategy_1ply.evaluate_probs(
                         candidates[j], inp.board);
+                    float cf_eq = evaluate_checker_vig_1ply(candidates[j], post_probs, ci, strategy_1ply);
                     float cl_eq = NeuralNetwork::compute_equity(post_probs);
-                    bool race = is_race(candidates[j]);
-                    auto [_pp, _op] = pip_counts(candidates[j]);
-                    float x = cube_efficiency(post_probs, race, _pp, _op);
-                    float cf_eq = cl2cf(post_probs, ci, x);
                     scored[j] = {candidates[j], post_probs, cl_eq, cf_eq};
                 }
 
@@ -4760,7 +4789,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
        py::arg("filter_threshold") = 0.08f,
        py::arg("n_threads") = 0,
        py::arg("jacoby") = true,
-       py::arg("beaver") = true);
+       py::arg("beaver") = true, py::arg("max_cube_value") = 0);
 
     // N-ply probabilities and equities share the score-aware tree.
     m.def("batch_checker_play", [](
@@ -4771,7 +4800,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             float /*filter_threshold*/,
             int n_threads,
             bool jacoby,
-            bool beaver) {
+            bool beaver, int max_cube_value) {
 
         struct CPInput {
             Board board;
@@ -4827,7 +4856,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 auto& out = results[i];
 
                 const auto candidates = possible_boards(inp.board, inp.die1, inp.die2);
-                const CubeInfo cube{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver};
+                const CubeInfo cube{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver, max_cube_value};
                 const auto values = cubeful_checker_endpoints_nply(
                     inp.board, candidates, flip_cube_perspective(cube),
                     strategy_1ply, n_plies, 1);
@@ -4900,7 +4929,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
        py::arg("filter_threshold") = 0.08f,
        py::arg("n_threads") = 0,
        py::arg("jacoby") = true,
-       py::arg("beaver") = true);
+       py::arg("beaver") = true, py::arg("max_cube_value") = 0);
 
     // ======================== Bearoff Database ========================
 
@@ -5253,9 +5282,14 @@ PYBIND11_MODULE(bgbot_cpp, m) {
     // =====================================================================
 
     py::class_<BackgameAwarePairStrategy, Strategy, std::shared_ptr<BackgameAwarePairStrategy>>(m, "BackgameAwarePairStrategy")
-        .def(py::init<const std::vector<std::string>&, const std::vector<int>&, bool>(),
+        .def(py::init([](const std::vector<std::string>& paths, const std::vector<int>& hidden,
+                         bool phase_containment, const std::string& cube_vig) {
+                 const auto mode = parse_cube_vig_model(cube_vig, phase_containment
+                     ? "backgame_pair_phased" : "backgame_pair");
+                 return std::make_shared<BackgameAwarePairStrategy>(paths, hidden, phase_containment, mode);
+             }),
              py::arg("weight_paths"), py::arg("hidden_sizes"),
-             py::arg("phase_containment") = false,
+             py::arg("phase_containment") = false, py::arg("cube_vig") = "janowski",
              "Create 19-NN strategy: [0]=purerace, [1-16]=contact pairs, "
              "[17]=player backgame, [18]=opponent backgame. 20 NNs = the Stage 11 "
              "category trio; 21 NNs = the Stage 10 hybrid, or with "
@@ -5391,12 +5425,13 @@ PYBIND11_MODULE(bgbot_cpp, m) {
 
     m.def("create_strategy", [](const std::string& strategy_type,
                                                const std::vector<std::string>& weight_paths,
-                                               const std::vector<int>& hidden_sizes) {
-        return make_strategy_from_type(strategy_type, weight_paths, hidden_sizes);
+                                               const std::vector<int>& hidden_sizes,
+                                               const std::string& cube_vig) {
+        return make_strategy_from_type(strategy_type, weight_paths, hidden_sizes, cube_vig);
     }, "Create a base Strategy by type (5nn, pair, backgame_pair)",
        py::arg("strategy_type"),
        py::arg("weight_paths"),
-       py::arg("hidden_sizes"));
+       py::arg("hidden_sizes"), py::arg("cube_vig") = "janowski");
 
     m.def("create_multipy", [](const std::string& strategy_type,
                                               const std::vector<std::string>& weight_paths,
@@ -5404,8 +5439,9 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                                               int n_plies,
                                               int filter_max_moves, float filter_threshold,
                                               bool full_depth_opponent,
-                                              bool parallel_evaluate, int parallel_threads) {
-        auto base = make_strategy_from_type(strategy_type, weight_paths, hidden_sizes);
+                                              bool parallel_evaluate, int parallel_threads,
+                                              const std::string& cube_vig) {
+        auto base = make_strategy_from_type(strategy_type, weight_paths, hidden_sizes, cube_vig);
         MoveFilter filter{filter_max_moves, filter_threshold};
         auto strat = std::make_shared<MultiPlyStrategy>(
             base, n_plies, filter, full_depth_opponent,
@@ -5424,7 +5460,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
        py::arg("filter_threshold") = 0.08f,
        py::arg("full_depth_opponent") = false,
        py::arg("parallel_evaluate") = false,
-       py::arg("parallel_threads") = 0);
+       py::arg("parallel_threads") = 0, py::arg("cube_vig") = "janowski");
 
     m.def("create_rollout", [](const std::string& strategy_type,
                                               const std::vector<std::string>& weight_paths,
@@ -5443,8 +5479,9 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                                               int cubeful_late_threshold,
                                               double target_se,
                                               int max_batches, int truncation_ply,
-                                              bool move1_full_ply) {
-        auto base = make_strategy_from_type(strategy_type, weight_paths, hidden_sizes);
+                                              bool move1_full_ply,
+                                              const std::string& cube_vig) {
+        auto base = make_strategy_from_type(strategy_type, weight_paths, hidden_sizes, cube_vig);
         RolloutConfig rc;
         rc.n_trials = n_trials;
         rc.truncation_depth = truncation_depth;
@@ -5493,7 +5530,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
        py::arg("target_se") = 0.0,
        py::arg("max_batches") = 50,
        py::arg("truncation_ply") = -1,
-       py::arg("move1_full_ply") = false);
+       py::arg("move1_full_ply") = false,
+       py::arg("cube_vig") = "janowski");
 
     // --- Unified cubeful_equity_nply (accepts any Strategy via shared_ptr) ---
     m.def("cubeful_equity_nply", [](const std::vector<int>& board_vec,
@@ -5683,7 +5721,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             x = cube_efficiency(pre_roll_probs, race, pp, op);
         }
         CubeInfo ci{cube_value, owner, {away1, away2, is_crawford}, cube_x_override, jacoby, beaver, max_cube_value};
-        auto cd = cube_decision_1ply(pre_roll_probs, ci, x);
+        auto cd = evaluate_cube_vig_1ply(board, pre_roll_probs, ci, *strat, x);
         float cl_eq = cubeless_equity(pre_roll_probs);
         py::dict result;
         result["probs"] = pre_roll_probs;

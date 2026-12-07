@@ -21,6 +21,10 @@ typedef struct {
 BgsageMobileEngine* bgsage_mobile_create(const char* strategy_type,
     const char* const* paths, const int* hidden_sizes, int count,
     const char* bearoff_path);
+// The original constructor uses "janowski". S11 also accepts "ridge" and "branch_net".
+BgsageMobileEngine* bgsage_mobile_create_with_cube_vig(const char* strategy_type,
+    const char* const* paths, const int* hidden_sizes, int count,
+    const char* bearoff_path, const char* cube_vig);
 void bgsage_mobile_destroy(BgsageMobileEngine* engine);
 // operation: 0 checker; 1 cube. Null means invalid, over budget, or failure;
 // native caller falls back to the cloud. Does not produce a partial result.

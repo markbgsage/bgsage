@@ -58,14 +58,19 @@ void validate(const BgsageMobileRequest& r, int operation) {
 }
 extern "C" BgsageMobileEngine* bgsage_mobile_create(const char* type,
     const char* const* paths, const int* hidden, int count, const char* bearoff) {
+    return bgsage_mobile_create_with_cube_vig(type, paths, hidden, count, bearoff, "janowski");
+}
+extern "C" BgsageMobileEngine* bgsage_mobile_create_with_cube_vig(const char* type,
+    const char* const* paths, const int* hidden, int count, const char* bearoff, const char* cube_vig) {
     try {
-        if(!type || !paths || !hidden || !bearoff || count<5 || count>32)
+        if(!type || !paths || !hidden || !bearoff || !cube_vig || count<5 || count>32)
             throw std::invalid_argument("invalid model configuration");
+        const auto mode=parse_cube_vig_model(cube_vig,type);
         auto e=std::make_unique<BgsageMobileEngine>();
         std::vector<std::string> p; std::vector<int> h;
         for(int i=0;i<count;++i) { if(!paths[i] || hidden[i]<1 || hidden[i]>4096) throw std::invalid_argument("invalid model asset"); p.emplace_back(paths[i]); h.push_back(hidden[i]); }
         const std::string t(type);
-        if(t=="backgame_pair_phased") e->base=std::make_shared<BackgameAwarePairStrategy>(p,h,true);
+        if(t=="backgame_pair_phased") e->base=std::make_shared<BackgameAwarePairStrategy>(p,h,true,mode);
         else if(t=="backgame_pair") e->base=std::make_shared<BackgameAwarePairStrategy>(p,h);
         else if(t=="pair") e->base=std::make_shared<GamePlanPairStrategy>(p,h);
         else if(t=="5nn") e->base=std::make_shared<GamePlanStrategy>(p,h);
@@ -99,9 +104,11 @@ extern "C" char* bgsage_mobile_analyze(BgsageMobileEngine* e, int operation,
             for(const auto& b:candidates) {
                 check_budget(); Move m{}; m.board=b;
                 if(r.ply==1) {
-                    auto p=e->strategy->evaluate_probs(b,board); m.probs=widen(p);
-                    auto [pp,op]=pip_counts(b); const auto x=cube_efficiency(p,is_race(b),pp,op);
-                    m.equity=cl2cf(p,ci,x);
+                    const auto result=check_game_over(b);
+                    auto p=result==GameResult::NOT_OVER ? e->strategy->evaluate_probs(b,board)
+                                                       : terminal_probs(result);
+                    m.equity=evaluate_checker_vig_1ply(b,p,ci,*e->strategy);
+                    m.probs=widen(p);
                 } else {
                     // Mirrors BgBotAnalyzer's cube-aware rescore of EVERY
                     // candidate, including root routing and flipped match state.
@@ -127,7 +134,7 @@ extern "C" char* bgsage_mobile_analyze(BgsageMobileEngine* e, int operation,
             if(r.ply==1) {
                 p=invert_probs(e->strategy->evaluate_probs(flip(board),is_race(board)));
                 auto [pp,op]=pip_counts(board);
-                cd=cube_decision_1ply(p,ci,cube_efficiency(p,is_race(board),pp,op));
+                cd=evaluate_cube_vig_1ply(board,p,ci,*e->strategy,cube_efficiency(p,is_race(board),pp,op));
             } else {
                 PubEval prefilter;
                 cd=cube_decision_nply(board,ci,*e->strategy,r.ply,filter,1,&prefilter,&p);

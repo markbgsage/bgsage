@@ -1,0 +1,274 @@
+{
+  "n": 384,
+  "n_exact": 8,
+  "scores": {
+    "production": {
+      "vig_rmse": 0.02788223366009225,
+      "vig_mae": 0.01877613044787225,
+      "joint_cf_rmse": 0.04701796146771853,
+      "cf_rmse_if_added_to_original_cl": 0.0535341182846664,
+      "improvement_vs_exact_production_ci95": [
+        0.0,
+        0.0
+      ],
+      "excess_over_exact_transfer_life_ci95": [
+        -0.00546996766187663,
+        0.005543695400468594
+      ]
+    },
+    "guarded_production": {
+      "vig_rmse": 0.027893994879231516,
+      "vig_mae": 0.018791527464584467,
+      "joint_cf_rmse": 0.047018668401084825,
+      "cf_rmse_if_added_to_original_cl": 0.05353473917138256,
+      "improvement_vs_exact_production_ci95": [
+        -3.5171948784272575e-05,
+        6.994366089080675e-07
+      ],
+      "excess_over_exact_transfer_life_ci95": [
+        -0.005459736099122779,
+        0.0055593114375622485
+      ]
+    },
+    "network_life": {
+      "vig_rmse": 0.024915334166512388,
+      "vig_mae": 0.016414752386390615,
+      "joint_cf_rmse": 0.045318651771445784,
+      "cf_rmse_if_added_to_original_cl": 0.05204799053103161,
+      "improvement_vs_exact_production_ci95": [
+        0.0005611423201749908,
+        0.00533885207323573
+      ],
+      "excess_over_exact_transfer_life_ci95": [
+        -0.006865399004849186,
+        0.0016510908739831923
+      ]
+    },
+    "state_life": {
+      "vig_rmse": 0.024867087456161768,
+      "vig_mae": 0.017262746038932134,
+      "joint_cf_rmse": 0.04539016671177301,
+      "cf_rmse_if_added_to_original_cl": 0.052110271099461154,
+      "improvement_vs_exact_production_ci95": [
+        0.001126006265920478,
+        0.00501057897634572
+      ],
+      "excess_over_exact_transfer_life_ci95": [
+        -0.007976829167489092,
+        0.0019496362883901675
+      ]
+    },
+    "jump": {
+      "vig_rmse": 0.027301331883646314,
+      "vig_mae": 0.018623022590912808,
+      "joint_cf_rmse": 0.04649095412464352,
+      "cf_rmse_if_added_to_original_cl": 0.053071856339838894,
+      "improvement_vs_exact_production_ci95": [
+        -0.0018296602739468666,
+        0.0030345011147208806
+      ],
+      "excess_over_exact_transfer_life_ci95": [
+        -0.004711052455984164,
+        0.004099260399442537
+      ]
+    },
+    "direct": {
+      "vig_rmse": 0.023433382736315903,
+      "vig_mae": 0.015337258774220092,
+      "joint_cf_rmse": 0.04325457505850172,
+      "cf_rmse_if_added_to_original_cl": 0.05026103245485859,
+      "improvement_vs_exact_production_ci95": [
+        0.0010224073052889947,
+        0.007586323957590004
+      ],
+      "excess_over_exact_transfer_life_ci95": [
+        -0.00730153706317967,
+        -0.0005488386673668053
+      ]
+    },
+    "transfer_life": {
+      "vig_rmse": 0.02726699621960505,
+      "vig_mae": 0.01594099405895044,
+      "joint_cf_rmse": 0.04560542625440998,
+      "cf_rmse_if_added_to_original_cl": 0.052297877813379925,
+      "improvement_vs_exact_production_ci95": [
+        -0.00546996766187663,
+        0.005543695400468594
+      ],
+      "excess_over_exact_transfer_life_ci95": [
+        0.0,
+        0.0
+      ]
+    },
+    "transfer_net": {
+      "vig_rmse": 0.02736180398578256,
+      "vig_mae": 0.018396878966682642,
+      "joint_cf_rmse": 0.046873206838621125,
+      "cf_rmse_if_added_to_original_cl": 0.053407027995133256,
+      "improvement_vs_exact_production_ci95": [
+        -0.0016098846874159772,
+        0.0027346082744409855
+      ],
+      "excess_over_exact_transfer_life_ci95": [
+        -0.005148231335129081,
+        0.00466446978621333
+      ]
+    },
+    "optimal_net": {
+      "vig_rmse": 0.030221785653742096,
+      "vig_mae": 0.020650037527289458,
+      "joint_cf_rmse": 0.04754769243094892,
+      "cf_rmse_if_added_to_original_cl": 0.05399996458744123,
+      "improvement_vs_exact_production_ci95": [
+        -0.005605181528183962,
+        0.0009035163663770839
+      ],
+      "excess_over_exact_transfer_life_ci95": [
+        -0.001418773818035444,
+        0.007429016379805441
+      ]
+    }
+  },
+  "groups": {
+    "race": {
+      "n": 59,
+      "scores": {
+        "production": {
+          "vig_rmse": 0.012054031719514309,
+          "improvement_vs_production_ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "guarded_production": {
+          "vig_rmse": 0.012055092412168998,
+          "improvement_vs_production_ci95": [
+            -4.0463811863187465e-05,
+            3.331034793169068e-05
+          ]
+        },
+        "network_life": {
+          "vig_rmse": 0.012055092412168998,
+          "improvement_vs_production_ci95": [
+            -4.0463811863187465e-05,
+            3.331034793169068e-05
+          ]
+        },
+        "state_life": {
+          "vig_rmse": 0.013360659797536131,
+          "improvement_vs_production_ci95": [
+            -0.002549259329988081,
+            0.0005656710832749458
+          ]
+        },
+        "jump": {
+          "vig_rmse": 0.01171463474316763,
+          "improvement_vs_production_ci95": [
+            -0.0028559602909200375,
+            0.002964436558708967
+          ]
+        },
+        "direct": {
+          "vig_rmse": 0.008012789732333034,
+          "improvement_vs_production_ci95": [
+            -5.989361407163728e-06,
+            0.008856458199442004
+          ]
+        },
+        "transfer_life": {
+          "vig_rmse": 0.01206085967468944,
+          "improvement_vs_production_ci95": [
+            -0.002637824096486255,
+            0.003747422012397562
+          ]
+        },
+        "transfer_net": {
+          "vig_rmse": 0.011291517786469842,
+          "improvement_vs_production_ci95": [
+            -0.00212424621711347,
+            0.0032586850060277728
+          ]
+        },
+        "optimal_net": {
+          "vig_rmse": 0.015453994998591715,
+          "improvement_vs_production_ci95": [
+            -0.00790055170844559,
+            0.0008287065531452317
+          ]
+        }
+      }
+    },
+    "contact": {
+      "n": 325,
+      "scores": {
+        "production": {
+          "vig_rmse": 0.029869263704317466,
+          "improvement_vs_production_ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "guarded_production": {
+          "vig_rmse": 0.02988215783542908,
+          "improvement_vs_production_ci95": [
+            -3.841093151907074e-05,
+            7.275299049834537e-10
+          ]
+        },
+        "network_life": {
+          "vig_rmse": 0.02659109039304695,
+          "improvement_vs_production_ci95": [
+            0.0006184091094723601,
+            0.005913454282612399
+          ]
+        },
+        "state_life": {
+          "vig_rmse": 0.02642393648079282,
+          "improvement_vs_production_ci95": [
+            0.0013665144465762268,
+            0.0056463113588273075
+          ]
+        },
+        "jump": {
+          "vig_rmse": 0.029253405225778996,
+          "improvement_vs_production_ci95": [
+            -0.0019964624548937993,
+            0.0033115721330738757
+          ]
+        },
+        "direct": {
+          "vig_rmse": 0.0252419256003743,
+          "improvement_vs_production_ci95": [
+            0.00095309410286423,
+            0.008036810871884126
+          ]
+        },
+        "transfer_life": {
+          "vig_rmse": 0.02918995675444567,
+          "improvement_vs_production_ci95": [
+            -0.005997211228727859,
+            0.006146166872190798
+          ]
+        },
+        "transfer_net": {
+          "vig_rmse": 0.029350205335591233,
+          "improvement_vs_production_ci95": [
+            -0.0017984553987389616,
+            0.002946966658209814
+          ]
+        },
+        "optimal_net": {
+          "vig_rmse": 0.032183994983991056,
+          "improvement_vs_production_ci95": [
+            -0.005891566290345766,
+            0.001263929874358535
+          ]
+        }
+      }
+    }
+  },
+  "max_exact_cl_minus_rollout": 0.0,
+  "max_exact_cf_minus_rollout": 0.0,
+  "label_sha256": "cd85b606d65ab1b64366bf0c9764a28d11c30649d4524da97ea803e9151a1157",
+  "exact_forecast_sha256": "6dcf137453736a13f5af5db3847bf7026612a8b4381d71c7762ba7715b7fd3ba"
+}

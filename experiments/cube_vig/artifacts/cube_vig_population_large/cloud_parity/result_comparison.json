@@ -1,0 +1,410 @@
+{
+  "n": 24,
+  "passed": true,
+  "checks": {
+    "maximum": true,
+    "rms": true,
+    "signed_means": true,
+    "probabilities": true,
+    "standard_errors": true,
+    "gross_batch_count": true,
+    "stable_actions": true
+  },
+  "metrics": {
+    "cl": {
+      "max_abs": 5.575732127449662e-06,
+      "rms": 1.8400464982817357e-06,
+      "mean": -4.6161528070969476e-07
+    },
+    "nd": {
+      "max_abs": 4.470348358154297e-06,
+      "rms": 1.4695754784268644e-06,
+      "mean": -4.575898249944051e-07
+    },
+    "dt": {
+      "max_abs": 6.556510925292969e-06,
+      "rms": 2.833520223082217e-06,
+      "mean": -2.632538477579753e-07
+    },
+    "cf": {
+      "max_abs": 6.377696990966797e-06,
+      "rms": 1.6268589122177894e-06,
+      "mean": 1.5335778395334879e-07
+    },
+    "vig": {
+      "max_abs": 5.6353367722250525e-06,
+      "rms": 1.8525253963523658e-06,
+      "mean": 6.149730646630436e-07
+    },
+    "cf_policy_cl": {
+      "max_abs": 3.2186508178710938e-06,
+      "rms": 1.3823328716633869e-06,
+      "mean": -8.785476287206014e-08
+    },
+    "probs": {
+      "max_abs": 2.905726432800293e-06,
+      "rms": 1.5235741374590446e-06,
+      "mean": 1.1119215438763301e-06
+    },
+    "se": {
+      "max_abs": 1.0542571544647217e-06,
+      "rms": 3.2122267021480164e-07,
+      "mean": 1.8594744525974685e-07
+    }
+  },
+  "within_2e_5": 24,
+  "gross_batches": 0,
+  "changed_offers": [],
+  "changed_stable_offers": [],
+  "categories": {
+    "contact_offer": 4,
+    "contact_close": 4,
+    "specialist": 3,
+    "centered_race": 1,
+    "player_race": 2,
+    "opponent_race": 2,
+    "centered_contact": 3,
+    "player_contact": 2,
+    "opponent_contact": 3
+  },
+  "per_batch": [
+    {
+      "id": "large-validation/664/turn/13/cube",
+      "category": "contact_offer",
+      "nd": 1.1920928955078125e-07,
+      "dt": 2.384185791015625e-07,
+      "cl": 8.767672267095961e-07,
+      "cf": 0.0,
+      "vig": -8.767672267095961e-07,
+      "cf_policy_cl": 5.960464477539063e-08,
+      "probs": 8.642673492431641e-07,
+      "se": 2.9648487682304436e-08
+    },
+    {
+      "id": "large-validation/153/turn/13/cube",
+      "category": "contact_offer",
+      "nd": -4.470348358154297e-06,
+      "dt": -6.556510925292969e-06,
+      "cl": -2.3837267790760563e-06,
+      "cf": 0.0,
+      "vig": 2.3837267790760563e-06,
+      "cf_policy_cl": -3.2186508178710938e-06,
+      "probs": 2.4139881134033203e-06,
+      "se": 2.086162567138672e-07
+    },
+    {
+      "id": "large-validation/299/turn/10/cube",
+      "category": "contact_offer",
+      "nd": -3.0994415283203125e-06,
+      "dt": 7.152557373046875e-07,
+      "cl": 8.169975627136949e-07,
+      "cf": 7.152557373046875e-07,
+      "vig": -1.0174182540900745e-07,
+      "cf_policy_cl": 1.4901161193847656e-07,
+      "probs": 2.4139881134033203e-06,
+      "se": 3.0174851417541504e-07
+    },
+    {
+      "id": "large-validation/554/turn/27/cube",
+      "category": "contact_offer",
+      "nd": 1.1920928955078125e-07,
+      "dt": 3.5762786865234375e-07,
+      "cl": -5.806478934333725e-07,
+      "cf": 3.5762786865234375e-07,
+      "vig": 9.382757620857163e-07,
+      "cf_policy_cl": 1.7881393432617188e-07,
+      "probs": 1.1473894119262695e-06,
+      "se": 1.1175870895385742e-08
+    },
+    {
+      "id": "large-validation/690/turn/20/cube",
+      "category": "contact_close",
+      "nd": 5.960464477539063e-08,
+      "dt": 6.377696990966797e-06,
+      "cl": 2.62109170784397e-06,
+      "cf": 6.377696990966797e-06,
+      "vig": 3.756605283122827e-06,
+      "cf_policy_cl": 3.2186508178710938e-06,
+      "probs": 1.4156103134155273e-06,
+      "se": 4.842877388000488e-07
+    },
+    {
+      "id": "large-validation/490/turn/7/cube",
+      "category": "contact_close",
+      "nd": 1.7881393432617188e-07,
+      "dt": 2.980232238769531e-07,
+      "cl": -2.5888771382209796e-07,
+      "cf": 1.7881393432617188e-07,
+      "vig": 4.3770164814826984e-07,
+      "cf_policy_cl": 8.940696716308594e-08,
+      "probs": 3.2782554626464844e-07,
+      "se": 7.450580596923828e-09
+    },
+    {
+      "id": "large-validation/008/turn/23/cube",
+      "category": "contact_close",
+      "nd": -9.5367431640625e-07,
+      "dt": -9.5367431640625e-07,
+      "cl": -3.2495104123064777e-06,
+      "cf": -9.5367431640625e-07,
+      "vig": 2.2958360959002277e-06,
+      "cf_policy_cl": -4.76837158203125e-07,
+      "probs": 2.8014183044433594e-06,
+      "se": 1.2924513501100243e-07
+    },
+    {
+      "id": "large-validation/542/turn/26/cube",
+      "category": "contact_close",
+      "nd": 5.960464477539063e-08,
+      "dt": 3.5762786865234375e-07,
+      "cl": 6.212185668097447e-07,
+      "cf": 0.0,
+      "vig": -6.212185668097447e-07,
+      "cf_policy_cl": 5.960464477539063e-08,
+      "probs": 6.109476089477539e-07,
+      "se": 4.7459707507718774e-08
+    },
+    {
+      "id": "large-validation/514/turn/54/cube",
+      "category": "specialist",
+      "nd": 0.0,
+      "dt": 0.0,
+      "cl": 1.0127410021709693e-09,
+      "cf": 0.0,
+      "vig": -1.0127410021709693e-09,
+      "cf_policy_cl": 0.0,
+      "probs": 1.862645149230957e-09,
+      "se": 1.4901161193847656e-08
+    },
+    {
+      "id": "large-validation/184/turn/33/cube",
+      "category": "specialist",
+      "nd": 2.980232238769531e-07,
+      "dt": 0.0,
+      "cl": -1.6444234629542365e-06,
+      "cf": 2.980232238769531e-07,
+      "vig": 1.9424466868311896e-06,
+      "cf_policy_cl": 2.980232238769531e-07,
+      "probs": 1.6391277313232422e-06,
+      "se": 2.2351741790771484e-08
+    },
+    {
+      "id": "large-validation/691/turn/26/cube",
+      "category": "specialist",
+      "nd": -1.7881393432617188e-06,
+      "dt": -3.5762786865234375e-06,
+      "cl": -1.54822509912389e-06,
+      "cf": -1.7881393432617188e-06,
+      "vig": -2.399142441378288e-07,
+      "cf_policy_cl": -1.7285346984863281e-06,
+      "probs": 1.6093254089355469e-06,
+      "se": 1.0542571544647217e-06
+    },
+    {
+      "id": "large-validation/454/turn/34/cube",
+      "category": "centered_race",
+      "nd": 0.0,
+      "dt": 0.0,
+      "cl": -2.3276382488113256e-08,
+      "cf": 0.0,
+      "vig": 2.3276382488113256e-08,
+      "cf_policy_cl": 0.0,
+      "probs": 0.0,
+      "se": 5.587935447692871e-09
+    },
+    {
+      "id": "large-validation/011/turn/49/cube",
+      "category": "player_race",
+      "nd": 0.0,
+      "dt": 0.0,
+      "cl": 2.5929014491055113e-10,
+      "cf": 0.0,
+      "vig": -2.5929014491055113e-10,
+      "cf_policy_cl": 0.0,
+      "probs": 0.0,
+      "se": 6.467235635909674e-10
+    },
+    {
+      "id": "large-validation/194/turn/41/cube",
+      "category": "player_race",
+      "nd": 0.0,
+      "dt": 0.0,
+      "cl": 2.343486960043606e-09,
+      "cf": 0.0,
+      "vig": -2.343486960043606e-09,
+      "cf_policy_cl": 0.0,
+      "probs": 0.0,
+      "se": 4.656612873077393e-10
+    },
+    {
+      "id": "large-validation/158/turn/72/cube",
+      "category": "opponent_race",
+      "nd": 0.0,
+      "dt": 0.0,
+      "cl": 0.0,
+      "cf": 0.0,
+      "vig": 0.0,
+      "cf_policy_cl": 0.0,
+      "probs": 0.0,
+      "se": 0.0
+    },
+    {
+      "id": "large-validation/456/turn/36/cube",
+      "category": "opponent_race",
+      "nd": 0.0,
+      "dt": 0.0,
+      "cl": 1.2684942540808208e-08,
+      "cf": 0.0,
+      "vig": -1.2684942540808208e-08,
+      "cf_policy_cl": 1.1920928955078125e-07,
+      "probs": 5.960464477539063e-08,
+      "se": 3.259629011154175e-09
+    },
+    {
+      "id": "large-validation/769/turn/2/cube",
+      "category": "centered_contact",
+      "nd": -1.7881393432617188e-07,
+      "dt": 3.2782554626464844e-06,
+      "cl": 2.911966993549009e-06,
+      "cf": -1.7881393432617188e-07,
+      "vig": -3.0907809278751808e-06,
+      "cf_policy_cl": 1.735985279083252e-06,
+      "probs": 2.905726432800293e-06,
+      "se": 3.8743019104003906e-07
+    },
+    {
+      "id": "large-validation/200/turn/3/cube",
+      "category": "centered_contact",
+      "nd": -1.6391277313232422e-06,
+      "dt": -3.2782554626464844e-06,
+      "cl": -1.066614169209501e-07,
+      "cf": -1.6391277313232422e-06,
+      "vig": -1.532466314402292e-06,
+      "cf_policy_cl": -8.642673492431641e-07,
+      "probs": 5.960464477539063e-08,
+      "se": 1.7136335372924805e-07
+    },
+    {
+      "id": "large-validation/209/turn/12/cube",
+      "category": "centered_contact",
+      "nd": -4.470348358154297e-08,
+      "dt": -3.993511199951172e-06,
+      "cl": -1.9587037194263024e-06,
+      "cf": -4.470348358154297e-08,
+      "vig": 1.9140002358447594e-06,
+      "cf_policy_cl": -1.9371509552001953e-06,
+      "probs": 1.7881393432617188e-06,
+      "se": 1.4528632164001465e-07
+    },
+    {
+      "id": "large-validation/105/turn/38/cube",
+      "category": "player_contact",
+      "nd": -2.9802322387695312e-08,
+      "dt": 0.0,
+      "cl": -4.7313118978209445e-09,
+      "cf": -2.9802322387695312e-08,
+      "vig": -2.5071010489874368e-08,
+      "cf_policy_cl": 5.960464477539063e-08,
+      "probs": 1.4901161193847656e-08,
+      "se": 1.4901161193847656e-08
+    },
+    {
+      "id": "large-validation/149/turn/9/cube",
+      "category": "player_contact",
+      "nd": 2.9206275939941406e-06,
+      "dt": 5.4836273193359375e-06,
+      "cl": 9.440400108307045e-07,
+      "cf": 2.9206275939941406e-06,
+      "vig": 1.976587583163436e-06,
+      "cf_policy_cl": 2.7120113372802734e-06,
+      "probs": 1.9073486328125e-06,
+      "se": 6.407499313354492e-07
+    },
+    {
+      "id": "large-validation/337/turn/23/cube",
+      "category": "opponent_contact",
+      "nd": -2.592802047729492e-06,
+      "dt": -5.185604095458984e-06,
+      "cl": -2.551726807409338e-06,
+      "cf": -2.592802047729492e-06,
+      "vig": -4.1075240320154194e-08,
+      "cf_policy_cl": -2.6226043701171875e-06,
+      "probs": 2.5480985641479492e-06,
+      "se": 2.1606683731079102e-07
+    },
+    {
+      "id": "large-validation/192/turn/40/cube",
+      "category": "opponent_contact",
+      "nd": 5.960464477539063e-08,
+      "dt": 1.1920928955078125e-07,
+      "cl": -5.575732127449662e-06,
+      "cf": 5.960464477539063e-08,
+      "vig": 5.6353367722250525e-06,
+      "cf_policy_cl": 5.960464477539063e-08,
+      "probs": 2.1457672119140625e-06,
+      "se": 5.630446241189357e-07
+    },
+    {
+      "id": "large-validation/362/turn/31/cube",
+      "category": "opponent_contact",
+      "nd": 0.0,
+      "dt": 0.0,
+      "cl": -8.961398290097122e-10,
+      "cf": 0.0,
+      "vig": 8.961398290097122e-10,
+      "cf_policy_cl": 0.0,
+      "probs": 1.1175870895385742e-08,
+      "se": 2.7939677238464355e-09
+    }
+  ],
+  "identity": {
+    "model": "stage11r",
+    "engine_sha256": "9df3590c9eed359f5aa332d6bfb016808ecb73ebc780802b100a163c3e379104",
+    "weights": {
+      "sl_s9_purerace.weights.best": "9c5e64afa4b2d826b4af54ce3eb5c87e13de75f7a43e27ef812231451ce85545",
+      "sl_s9_race_race.weights.best": "e1bd7faa62adc6a87012357f3773fae89eec15f387200062e717af07506354f9",
+      "sl_s9_race_att.weights.best": "aa13ecc8dcfb7c2a46e00bff83947bfbacbc6832b625515dcea6a0582300e1e7",
+      "sl_s9_race_prim.weights.best": "ea4252b68134a5eea8fbdc5149a9b2e197a7d9f4025fea0432b7a296dc4e3754",
+      "sl_s9_race_anch.weights.best": "137d9da64e17898ba954a677d58bfed62d144d5de99431c5462ea0a55d7e90e0",
+      "sl_s9_att_race.weights.best": "cd40466951c3a78b4f7b22d98664aab66258857c6e7ff6f15d51f2222543ecb9",
+      "sl_s9_att_att.weights.best": "239447eb28eb48ce0800c395a0f066568cf863eb15241552264a751f2150b243",
+      "sl_s9_att_prim.weights.best": "fb112487b9ff4f4cc810f8f88f3ffab357c9f7ce8a900dd0aa45374189c2ae05",
+      "sl_s9_att_anch.weights.best": "58bdecf6930f4c1897a47c85a4f9863e533641b0029a5593bc0b6ac498dfd801",
+      "sl_s9_prim_race.weights.best": "6a466f82c474175a5a3f04e11568426c0b86538a08c99e2990c49af49c6d7ae4",
+      "sl_s9_prim_att.weights.best": "002d3486dc279ca0da611de325400deed58c9162ff147e710b6ddbe4b26d53f6",
+      "sl_s9_prim_anch.weights.best": "453fa330381d33480b6720e14ed189f08a156394d6e4ad965b283e8fd45b7b04",
+      "sl_s9_anch_race.weights.best": "522e1de2d65d7d8c0b2f571b9cfab8b5f3113c68d194b0ad3414025a86d065bf",
+      "sl_s9_anch_att.weights.best": "94345949736aed37fad339d56f7c3c5a386da3303e4c975bc20fe31de4b3c3b1",
+      "sl_s11r_bg_deep.weights.best": "6d0d7d62bbaf64fffdc4beb30cc2491285b3f290725426b0fc9e59eb63d0c05e",
+      "sl_s11r_bg_middle.weights.best": "821397c84bb96c9532304bbddb92948b62a3056d36090d5a11ab8f9023e9d551",
+      "sl_s11r_bg_double.weights.best": "b854f23bd39f95d0ca1b93240b018d56ee092f2d971ba8678cc8ce9690f3a50b",
+      "sl_s11r_bg_p3.weights.best": "09f9b98096af8f1fa8ae7b69bd54b33856cf651198662cdf73824970c61497d4",
+      "sl_s11r_bg_containment.weights.best": "4b7acf206e74986c1995424360f2bb937833c5bb5dec62e11f20223c2702a0e5",
+      "sl_s11r_bg_snake.weights.best": "2a2c0c60c3c5230bba5e3d5a21b1c43795b0e6183e261924dcefe3f0b798dd95",
+      "sl_s11r_bg_massive.weights.best": "1dc49300b8f1ed421b40e2645791fddf6aaff9a957f9dfe49fe61f1fc581c60d"
+    },
+    "bearoff_sha256": "907bbe0042dadfa14840a9f470b6b5adac213d5b2c17dc0e41aec27b087e3fe6",
+    "config": {
+      "n_trials": 144,
+      "truncation_depth": 0,
+      "decision_ply": 2,
+      "truncation_ply": 2,
+      "late_ply": 2,
+      "late_threshold": 3,
+      "ultra_late_threshold": 9999,
+      "cubeful_late_threshold": 0,
+      "cubeful_trial_moves": true,
+      "enable_vr": true,
+      "parallelize_trials": true,
+      "n_threads": 9,
+      "move1_full_ply": true,
+      "target_se": 0.0
+    },
+    "worker_sha256": "26e7b1441529d5589739fe724defc7bb6fd5de0ed35f9a8b78ccb00304bb729a",
+    "system": "Linux",
+    "machine": "x86_64",
+    "python_version": "3.14.10"
+  },
+  "result_sha256": "eb4e4a6f86a0af392c398bd512548343c039620edd7c2144d6f47b34f7303be2",
+  "protocol_sha256": "4c76c89d92df048742a933a96cfb1c098f0cf61dc90fc4dbc6503a93e7d3b1f8"
+}

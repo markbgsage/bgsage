@@ -1,0 +1,11 @@
+{
+  "winner": "branch_net",
+  "rows": 4000,
+  "perspectives": [
+    "pre_roll",
+    "post_move"
+  ],
+  "max_absolute_error": 5.960464477539063e-08,
+  "winner_sha256": "d6f350e6bfc2ffa08820c533cc27a9b7c910c515b047b442395b43032ed70c29",
+  "native_sha256": "e5644b535320afbfec6ab1b7f2248d615e22af30caa3714e2470bf6ab2ac44c6"
+}

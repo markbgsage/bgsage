@@ -1,0 +1,64 @@
+{
+  "original_sha256": {
+    "forecasts": "d1c4fad71097d7d747b241b2936cf13c675383b2a76baf74b3532e7e0ba2bee6"
+  },
+  "draw_sha256": "6a80a60941df0523b39a2fe31b7e653576fefbb54da1c63da2fbedea4a77636d",
+  "overrides": {
+    "confirmation/444/turn/46/cube": {
+      "cl": 2,
+      "nd": 2,
+      "dt": 4,
+      "cf": 2,
+      "vig": 0
+    },
+    "confirmation/116/turn/48/cube": {
+      "cl": 1,
+      "nd": 1,
+      "dt": 2,
+      "cf": 1,
+      "vig": 0
+    },
+    "confirmation/123/turn/47/cube": {
+      "cl": 2,
+      "nd": 2,
+      "dt": 4,
+      "cf": 2,
+      "vig": 0
+    },
+    "confirmation/069/turn/42/cube": {
+      "cl": 2,
+      "nd": 2,
+      "dt": 4,
+      "cf": 2,
+      "vig": 0
+    },
+    "confirmation/313/turn/73/cube": {
+      "cl": 2,
+      "nd": 2,
+      "dt": 4,
+      "cf": 2,
+      "vig": 0
+    },
+    "confirmation/086/turn/48/cube": {
+      "cl": 1,
+      "nd": 1,
+      "dt": 2,
+      "cf": 1,
+      "vig": 0
+    },
+    "confirmation/491/turn/45/cube": {
+      "cl": 1,
+      "nd": 1,
+      "dt": 2,
+      "cf": 1,
+      "vig": 0
+    },
+    "confirmation/259/turn/65/cube": {
+      "cl": 1,
+      "nd": 1,
+      "dt": 2,
+      "cf": 1,
+      "vig": 0
+    }
+  }
+}

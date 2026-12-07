@@ -1,0 +1,22 @@
+{
+  "metric": "minimum validation per-occurrence vig RMSE across all candidates and controls",
+  "winner": "transfer_life",
+  "validation_rmse": {
+    "production": 0.03683734994060004,
+    "guarded_production": 0.0368939785104053,
+    "network_life": 0.032395061145887034,
+    "state_life": 0.03175156762326402,
+    "jump": 0.0340334001532149,
+    "direct": 0.02984989573742013,
+    "transfer_life": 0.029214317395626455,
+    "transfer_net": 0.03197234034777998,
+    "optimal_net": 0.03402127032312021
+  },
+  "prediction_sha256": {
+    "models": "355230a14714b092bc06bce72f7a27fcaca7bf67e13e47a8cc7d0e2db7bcfc66",
+    "transfer": "fa026883cc7cf64572ca69213a8ff2ed1dc93ecfde30532f6b13a5df8cab7200",
+    "optimal_net": "488cb0f8c7edf861580aef2c919575af618c4e6228f3777639dd233809b19aaf"
+  },
+  "draw_sha256": "b7d6971ebceedf958427e5fe9fa4d35c902b3e13b37fc748832c855953b56161",
+  "package_sha256": "59b588086c635491ba3d0461a11504688e37c6bf2626978082de8d9705b5b3e7"
+}

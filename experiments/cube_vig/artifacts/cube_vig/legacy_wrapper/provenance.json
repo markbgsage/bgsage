@@ -1,0 +1,32 @@
+{
+  "engine_repository_revision": "74f0042ea4d00b2800009ff03fd66f1ba21016d9",
+  "analyzer_last_committed_change": "d37cb57f33e724940c95249e81e32d94bb12ca3e",
+  "committed_analyzer_lf_sha256": "66246e3dd49ca9536ada7b161a7a0e07a7f1a2398aff75ba27f5d2641d903010",
+  "analyzer_local_difference": "Five rollout-only truncate_at_race insertions (8 lines); Windows CRLF bytes.",
+  "actual_analyzer_sha256": "82f0e3c85436042db3ab1c05d3979943991cc5c3e67330b74b1505befc5e013f",
+  "native_sha256": "3e903f6c9aef9fcaf5dd38fdcad6d608e176b3ecf8bb038f58e8e524bca55aa4",
+  "package_files": {
+    "python/bgsage/__init__.py": "e8a3ca269b3898b350ea9dc8f71324294117c98c099544149f584fcf20ebcdba",
+    "python/bgsage/_xg_shard.py": "d4a87403641e795e8e84a1b0f7d606c91da473fbed18017d98559f1bf86482b2",
+    "python/bgsage/_xg_windows.py": "51ae411ad3f599b5a9d744027fb2aa99ebc627d3130107a4c1b5c67d7afa34de",
+    "python/bgsage/analyzer.py": "82f0e3c85436042db3ab1c05d3979943991cc5c3e67330b74b1505befc5e013f",
+    "python/bgsage/batch.py": "34fb4c66d1d0fde5c2992721efdcc7e5bf189e4da7e6aeda5b2a83e68bc6b6b4",
+    "python/bgsage/board.py": "18148b0a3e91db977a7f7d346a5e691821c5a0f75f1feb2b840f416c1161ef38",
+    "python/bgsage/cube_points.py": "6be1f0ea0a805c994a27b70194d0d03a4d940832713db6ef453d71b468b490b5",
+    "python/bgsage/data.py": "6c4f6a00b8da3b9474c860362de413e58b6a7cd4f132e4c58185cc493f3a9286",
+    "python/bgsage/gnubg.py": "1ce5e6756d436c1a2b78b19b05a92d67815c9d4bc4a9edec52f843f0e066a593",
+    "python/bgsage/h2h.py": "c0a57641efe3eb0f31c7442e203e7c760e226ae88e1197d3d9e87f4bb976b483",
+    "python/bgsage/luck.py": "57e918648c9c902d576bb1e21af14663ea81e8b5e5a036978669a9ce081d7f51",
+    "python/bgsage/matchinfo.py": "defbf71de9a2ca905ab7dc2f4804a644d0e44ba4fe770d5c1d0fb3f5499538ec",
+    "python/bgsage/move_arrays.py": "87269c3090502de13f218256bc43a895f357d06fb2fc2221ba9565387201df13",
+    "python/bgsage/simulation.py": "d4018eda4ae7c56773124574128189061f233107f6cb8353d4052fefda55e597",
+    "python/bgsage/text_export.py": "394ac1ba554a04d8eadd3d20699eace8377d0d7eb21c16a857b72d16ddc5f9b5",
+    "python/bgsage/types.py": "c35fc38fd8eecd053003067430abd4a5f154e9ac1b1d262572ed358dc937da90",
+    "python/bgsage/weights.py": "f4fa6ec4963924e4667bddea4e1dda29ebbc071a5a195ee1ed00eb4bedbef979",
+    "python/bgsage/xg_compare.py": "ba5bd71cc37f1a2e6b54b03a16e8cc244ca6797788153a7918c75575e88efb3d",
+    "python/bgsage/xg_file.py": "f02cd0b27b8457721e8f8f85f4abd017fa24a62ca83a5f9c41fc9618841ca4cf",
+    "python/bgsage/xg_h2h.py": "c012343c02cbc80cd7078ede5c1a10a3aee447de1776077367f1ccec78303dfa"
+  },
+  "weight_and_bearoff_manifest": "../features.provenance.json",
+  "verified_audit_output_sha256": "bbbef4a23534dadcb6fad00746c3768dbb9162d3e05b48eb83d26c3c57470f44"
+}

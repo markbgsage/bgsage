@@ -1,0 +1,2451 @@
+{
+  "draw_sha256": "6a80a60941df0523b39a2fe31b7e653576fefbb54da1c63da2fbedea4a77636d",
+  "selection_sha256": "d3f40e6fc431079943924cbe994ca0acb2433b059edaa42513a7405aa8e5495f",
+  "n": 384,
+  "winner": "transfer_life",
+  "forced_settlements": {
+    "confirmation/444/turn/46/cube": {
+      "split": "test",
+      "owner": "opponent",
+      "cube": 2,
+      "true": {
+        "cl": 2,
+        "nd": 2,
+        "dt": 4,
+        "cf": 2,
+        "vig": 0
+      },
+      "estimated_cl": 2.031793497502804,
+      "rollout": {
+        "cl": 2.0,
+        "cf": 2.0,
+        "vig": 0.0,
+        "vig_se": 0.0
+      }
+    },
+    "confirmation/116/turn/48/cube": {
+      "split": "test",
+      "owner": "opponent",
+      "cube": 4,
+      "true": {
+        "cl": 1,
+        "nd": 1,
+        "dt": 2,
+        "cf": 1,
+        "vig": 0
+      },
+      "estimated_cl": 1.0,
+      "rollout": {
+        "cl": 1.0,
+        "cf": 1.0,
+        "vig": 0.0,
+        "vig_se": 0.0
+      }
+    },
+    "confirmation/123/turn/47/cube": {
+      "split": "test",
+      "owner": "opponent",
+      "cube": 2,
+      "true": {
+        "cl": 2,
+        "nd": 2,
+        "dt": 4,
+        "cf": 2,
+        "vig": 0
+      },
+      "estimated_cl": 2.008576408959925,
+      "rollout": {
+        "cl": 2.0,
+        "cf": 2.0,
+        "vig": 0.0,
+        "vig_se": 0.0
+      }
+    },
+    "confirmation/069/turn/42/cube": {
+      "split": "test",
+      "owner": "opponent",
+      "cube": 2,
+      "true": {
+        "cl": 2,
+        "nd": 2,
+        "dt": 4,
+        "cf": 2,
+        "vig": 0
+      },
+      "estimated_cl": 2.500399112701416,
+      "rollout": {
+        "cl": 2.0,
+        "cf": 2.0,
+        "vig": 0.0,
+        "vig_se": 0.0
+      }
+    },
+    "confirmation/313/turn/73/cube": {
+      "split": "test",
+      "owner": "opponent",
+      "cube": 4,
+      "true": {
+        "cl": 2,
+        "nd": 2,
+        "dt": 4,
+        "cf": 2,
+        "vig": 0
+      },
+      "estimated_cl": 2.0108712827786803,
+      "rollout": {
+        "cl": 2.0,
+        "cf": 2.0,
+        "vig": 0.0,
+        "vig_se": 0.0
+      }
+    },
+    "confirmation/086/turn/48/cube": {
+      "split": "test",
+      "owner": "opponent",
+      "cube": 2,
+      "true": {
+        "cl": 1,
+        "nd": 1,
+        "dt": 2,
+        "cf": 1,
+        "vig": 0
+      },
+      "estimated_cl": 1.0,
+      "rollout": {
+        "cl": 1.0,
+        "cf": 1.0,
+        "vig": 0.0,
+        "vig_se": 0.0
+      }
+    },
+    "confirmation/491/turn/45/cube": {
+      "split": "test",
+      "owner": "opponent",
+      "cube": 4,
+      "true": {
+        "cl": 1,
+        "nd": 1,
+        "dt": 2,
+        "cf": 1,
+        "vig": 0
+      },
+      "estimated_cl": 1.0,
+      "rollout": {
+        "cl": 1.0,
+        "cf": 1.0,
+        "vig": 0.0,
+        "vig_se": 0.0
+      }
+    },
+    "confirmation/259/turn/65/cube": {
+      "split": "test",
+      "owner": "opponent",
+      "cube": 2,
+      "true": {
+        "cl": 1,
+        "nd": 1,
+        "dt": 2,
+        "cf": 1,
+        "vig": 0
+      },
+      "estimated_cl": 1.0,
+      "rollout": {
+        "cl": 1.0,
+        "cf": 1.0,
+        "vig": 0.0,
+        "vig_se": 0.0
+      }
+    }
+  },
+  "guaranteed_settlement_check": {
+    "all": {
+      "production": {
+        "n": 8,
+        "cf_nonzero": 4,
+        "vig_nonzero": 0,
+        "max_abs_cf_error": 0.500399112701416,
+        "max_abs_vig_error": 1.2759119272232056e-07
+      },
+      "guarded_production": {
+        "n": 8,
+        "cf_nonzero": 1,
+        "vig_nonzero": 4,
+        "max_abs_cf_error": 0.0005045413970918844,
+        "max_abs_vig_error": 0.500399112701416
+      },
+      "network_life": {
+        "n": 8,
+        "cf_nonzero": 1,
+        "vig_nonzero": 4,
+        "max_abs_cf_error": 0.0005045413970918844,
+        "max_abs_vig_error": 0.500399112701416
+      },
+      "state_life": {
+        "n": 8,
+        "cf_nonzero": 1,
+        "vig_nonzero": 4,
+        "max_abs_cf_error": 0.0005045841860880085,
+        "max_abs_vig_error": 0.500399112701416
+      },
+      "jump": {
+        "n": 8,
+        "cf_nonzero": 1,
+        "vig_nonzero": 4,
+        "max_abs_cf_error": 0.000504612922668457,
+        "max_abs_vig_error": 0.500399112701416
+      },
+      "direct": {
+        "n": 8,
+        "cf_nonzero": 4,
+        "vig_nonzero": 4,
+        "max_abs_cf_error": 0.019057409837841988,
+        "max_abs_vig_error": 0.519456522539258
+      },
+      "transfer_life": {
+        "n": 8,
+        "cf_nonzero": 1,
+        "vig_nonzero": 4,
+        "max_abs_cf_error": 0.0005045361724076436,
+        "max_abs_vig_error": 0.500399112701416
+      },
+      "transfer_net": {
+        "n": 8,
+        "cf_nonzero": 4,
+        "vig_nonzero": 4,
+        "max_abs_cf_error": 0.007044912837445683,
+        "max_abs_vig_error": 0.504286422948353
+      },
+      "optimal_net": {
+        "n": 8,
+        "cf_nonzero": 2,
+        "vig_nonzero": 4,
+        "max_abs_cf_error": 0.01929394155740738,
+        "max_abs_vig_error": 0.5196930542588234
+      }
+    },
+    "test": {
+      "production": {
+        "n": 8,
+        "cf_nonzero": 4,
+        "vig_nonzero": 0,
+        "max_abs_cf_error": 0.500399112701416,
+        "max_abs_vig_error": 1.2759119272232056e-07
+      },
+      "guarded_production": {
+        "n": 8,
+        "cf_nonzero": 1,
+        "vig_nonzero": 4,
+        "max_abs_cf_error": 0.0005045413970918844,
+        "max_abs_vig_error": 0.500399112701416
+      },
+      "network_life": {
+        "n": 8,
+        "cf_nonzero": 1,
+        "vig_nonzero": 4,
+        "max_abs_cf_error": 0.0005045413970918844,
+        "max_abs_vig_error": 0.500399112701416
+      },
+      "state_life": {
+        "n": 8,
+        "cf_nonzero": 1,
+        "vig_nonzero": 4,
+        "max_abs_cf_error": 0.0005045841860880085,
+        "max_abs_vig_error": 0.500399112701416
+      },
+      "jump": {
+        "n": 8,
+        "cf_nonzero": 1,
+        "vig_nonzero": 4,
+        "max_abs_cf_error": 0.000504612922668457,
+        "max_abs_vig_error": 0.500399112701416
+      },
+      "direct": {
+        "n": 8,
+        "cf_nonzero": 4,
+        "vig_nonzero": 4,
+        "max_abs_cf_error": 0.019057409837841988,
+        "max_abs_vig_error": 0.519456522539258
+      },
+      "transfer_life": {
+        "n": 8,
+        "cf_nonzero": 1,
+        "vig_nonzero": 4,
+        "max_abs_cf_error": 0.0005045361724076436,
+        "max_abs_vig_error": 0.500399112701416
+      },
+      "transfer_net": {
+        "n": 8,
+        "cf_nonzero": 4,
+        "vig_nonzero": 4,
+        "max_abs_cf_error": 0.007044912837445683,
+        "max_abs_vig_error": 0.504286422948353
+      },
+      "optimal_net": {
+        "n": 8,
+        "cf_nonzero": 2,
+        "vig_nonzero": 4,
+        "max_abs_cf_error": 0.01929394155740738,
+        "max_abs_vig_error": 0.5196930542588234
+      }
+    }
+  },
+  "heldout_occurrences": 384,
+  "labels_sha256": "cd85b606d65ab1b64366bf0c9764a28d11c30649d4524da97ea803e9151a1157",
+  "per_model_loss_concentration": {
+    "production": {
+      "top_three_abs_error_ids": [
+        "confirmation/415/turn/26/cube",
+        "confirmation/379/turn/20/cube",
+        "confirmation/121/turn/9/cube"
+      ],
+      "top_three_fraction_of_sse": 0.16168759606253055,
+      "largest_excess_sse_vs_production_ids": [],
+      "largest_three_excess_sse": 0.0,
+      "total_excess_sse": 0.0
+    },
+    "guarded_production": {
+      "top_three_abs_error_ids": [
+        "confirmation/069/turn/42/cube",
+        "confirmation/415/turn/26/cube",
+        "confirmation/379/turn/20/cube"
+      ],
+      "top_three_fraction_of_sse": 0.5220427769422965,
+      "largest_excess_sse_vs_production_ids": [
+        "confirmation/069/turn/42/cube",
+        "confirmation/444/turn/46/cube",
+        "confirmation/391/turn/77/cube"
+      ],
+      "largest_three_excess_sse": 0.25161635469758,
+      "total_excess_sse": 0.25186496527762464
+    },
+    "network_life": {
+      "top_three_abs_error_ids": [
+        "confirmation/069/turn/42/cube",
+        "confirmation/415/turn/26/cube",
+        "confirmation/007/turn/14/cube"
+      ],
+      "top_three_fraction_of_sse": 0.6022756459997746,
+      "largest_excess_sse_vs_production_ids": [
+        "confirmation/069/turn/42/cube",
+        "confirmation/415/turn/26/cube",
+        "confirmation/007/turn/14/cube"
+      ],
+      "largest_three_excess_sse": 0.2674877175419193,
+      "total_excess_sse": 0.19146135297927663
+    },
+    "state_life": {
+      "top_three_abs_error_ids": [
+        "confirmation/069/turn/42/cube",
+        "confirmation/415/turn/26/cube",
+        "confirmation/445/turn/18/cube"
+      ],
+      "top_three_fraction_of_sse": 0.5765441840818842,
+      "largest_excess_sse_vs_production_ids": [
+        "confirmation/069/turn/42/cube",
+        "confirmation/025/turn/40/cube",
+        "confirmation/135/turn/24/cube"
+      ],
+      "largest_three_excess_sse": 0.25522519259704574,
+      "total_excess_sse": 0.19053904813139133
+    },
+    "jump": {
+      "top_three_abs_error_ids": [
+        "confirmation/069/turn/42/cube",
+        "confirmation/415/turn/26/cube",
+        "confirmation/445/turn/18/cube"
+      ],
+      "top_three_fraction_of_sse": 0.5486348372520866,
+      "largest_excess_sse_vs_production_ids": [
+        "confirmation/069/turn/42/cube",
+        "confirmation/415/turn/26/cube",
+        "confirmation/025/turn/40/cube"
+      ],
+      "largest_three_excess_sse": 0.2665147962556232,
+      "total_excess_sse": 0.23930347146754338
+    },
+    "direct": {
+      "top_three_abs_error_ids": [
+        "confirmation/069/turn/42/cube",
+        "confirmation/415/turn/26/cube",
+        "confirmation/252/turn/74/cube"
+      ],
+      "top_three_fraction_of_sse": 0.6654299675200283,
+      "largest_excess_sse_vs_production_ids": [
+        "confirmation/069/turn/42/cube",
+        "confirmation/415/turn/26/cube",
+        "confirmation/252/turn/74/cube"
+      ],
+      "largest_three_excess_sse": 0.29664082002080666,
+      "total_excess_sse": 0.18592062968933543
+    },
+    "transfer_life": {
+      "top_three_abs_error_ids": [
+        "confirmation/069/turn/42/cube",
+        "confirmation/415/turn/26/cube",
+        "confirmation/010/turn/38/cube"
+      ],
+      "top_three_fraction_of_sse": 0.6437422596898831,
+      "largest_excess_sse_vs_production_ids": [
+        "confirmation/069/turn/42/cube",
+        "confirmation/415/turn/26/cube",
+        "confirmation/455/turn/55/cube"
+      ],
+      "largest_three_excess_sse": 0.3187549674932845,
+      "total_excess_sse": 0.23858399204542144
+    },
+    "transfer_net": {
+      "top_three_abs_error_ids": [
+        "confirmation/069/turn/42/cube",
+        "confirmation/415/turn/26/cube",
+        "confirmation/379/turn/20/cube"
+      ],
+      "top_three_fraction_of_sse": 0.5460526596890857,
+      "largest_excess_sse_vs_production_ids": [
+        "confirmation/069/turn/42/cube",
+        "confirmation/415/turn/26/cube",
+        "confirmation/405/turn/12/cube"
+      ],
+      "largest_three_excess_sse": 0.2680200076413061,
+      "total_excess_sse": 0.24502851709403942
+    },
+    "optimal_net": {
+      "top_three_abs_error_ids": [
+        "confirmation/069/turn/42/cube",
+        "confirmation/415/turn/26/cube",
+        "confirmation/379/turn/20/cube"
+      ],
+      "top_three_fraction_of_sse": 0.5296508506923485,
+      "largest_excess_sse_vs_production_ids": [
+        "confirmation/069/turn/42/cube",
+        "confirmation/415/turn/26/cube",
+        "confirmation/049/turn/16/cube"
+      ],
+      "largest_three_excess_sse": 0.30327460844612136,
+      "total_excess_sse": 0.32366771760380075
+    }
+  },
+  "example_positions": {
+    "confirmation/445/turn/18/cube": {
+      "id": "confirmation/445/turn/18/cube",
+      "owner": "centered",
+      "cube": 1,
+      "network": "race_att",
+      "race": false,
+      "pips": [
+        99,
+        95
+      ],
+      "forced_settlement": null,
+      "has_cube_right": true,
+      "beaver_rule": true,
+      "label": {
+        "target_vig": 0.12694197292373915,
+        "target_cf": 0.21401841938495636,
+        "target_cl": 0.08707644646121722,
+        "vig_se": 0.00785753342077034,
+        "cf_se": 0.00832962763221126,
+        "cl_se": 0.00765496085186236,
+        "equity_nd": 0.21401841938495636,
+        "equity_dt": -0.055029070004820824,
+        "root_action": "nd",
+        "half_actions": [
+          "nd",
+          "nd"
+        ],
+        "half_vigs": [
+          0.13388744925075685,
+          0.1199964965967214
+        ],
+        "n_batches": 4,
+        "n_trials": 576,
+        "rollout_probs": [
+          0.5490037053823471,
+          0.05968277342617512,
+          0.002388910739682615,
+          0.07124787382781506,
+          0.0017547888855915517
+        ]
+      },
+      "rollout_vig_components": {
+        "dead_minus_cl": 0.010930964303476995,
+        "nd_minus_dead": 0.11601100862026215,
+        "optimal_minus_nd": 0.0
+      },
+      "production_cl": 0.0484505612985231,
+      "production_probs": [
+        0.5337131023406982,
+        0.043757643550634384,
+        0.0004466142854653299,
+        0.06259810924530029,
+        0.0005817919736728072
+      ],
+      "predictions": {
+        "production": {
+          "vig": 0.03233763383468613,
+          "cf": 0.08078819513320923,
+          "error": -0.09460433908905302,
+          "nd": 0.08078819513320923,
+          "dt_before_beaver": -0.22017401313510154,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "guarded_production": {
+          "vig": 0.032337631591047966,
+          "cf": 0.08078819288957106,
+          "error": -0.09460434133269119,
+          "nd": 0.08078819288957106,
+          "dt_before_beaver": -0.22017401313510154,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "network_life": {
+          "vig": 0.0335580918434628,
+          "cf": 0.0820086531419859,
+          "error": -0.09338388108027636,
+          "nd": 0.0820086531419859,
+          "dt_before_beaver": -0.24913509277127943,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "state_life": {
+          "vig": 0.033669581214681776,
+          "cf": 0.08212014251320487,
+          "error": -0.09327239170905738,
+          "nd": 0.08212014251320487,
+          "dt_before_beaver": -0.2517806951594535,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "jump": {
+          "vig": 0.02502580634576801,
+          "cf": 0.07347636764429111,
+          "error": -0.10191616657797115,
+          "nd": 0.07347636764429111,
+          "dt_before_beaver": -0.27375562089408856,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "direct": {
+          "vig": 0.035358655758585655,
+          "cf": 0.08380921705710875,
+          "error": -0.0915833171651535,
+          "nd": 0.08380921705710875,
+          "dt_before_beaver": -0.2461009905311129,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "transfer_life": {
+          "vig": 0.03361180939286454,
+          "cf": 0.08206237069138764,
+          "error": -0.09333016353087462,
+          "nd": 0.08206237069138764,
+          "dt_before_beaver": -0.2270647893434331,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "transfer_net": {
+          "vig": 0.05280065274649473,
+          "cf": 0.10125121404501783,
+          "error": -0.07414132017724442,
+          "nd": 0.10125121404501783,
+          "dt_before_beaver": -0.2174101214120946,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "optimal_net": {
+          "vig": 0.04884327717908832,
+          "cf": 0.09729383847761142,
+          "error": -0.07809869574465084
+        }
+      }
+    },
+    "confirmation/010/turn/38/cube": {
+      "id": "confirmation/010/turn/38/cube",
+      "owner": "opponent",
+      "cube": 2,
+      "network": "prim_att",
+      "race": false,
+      "pips": [
+        48,
+        125
+      ],
+      "forced_settlement": null,
+      "has_cube_right": false,
+      "beaver_rule": true,
+      "label": {
+        "target_vig": -0.3238056052265239,
+        "target_cf": -0.7662135362625122,
+        "target_cl": -0.4424079310359883,
+        "vig_se": 0.007604695906089671,
+        "cf_se": 0.010529140446125155,
+        "cl_se": 0.0050648977232951985,
+        "equity_nd": -0.7662135362625122,
+        "equity_dt": null,
+        "root_action": "nd",
+        "half_actions": [
+          "nd",
+          "nd"
+        ],
+        "half_vigs": [
+          -0.3248174969690728,
+          -0.3227937134839752
+        ],
+        "n_batches": 4,
+        "n_trials": 576,
+        "rollout_probs": [
+          0.2841460555791855,
+          0.08700482733547688,
+          -5.531033457373269e-05,
+          0.09435395710170269,
+          0.0032956012873910367
+        ]
+      },
+      "rollout_vig_components": {
+        "dead_minus_cl": 0.0,
+        "nd_minus_dead": -0.3238056052265239,
+        "optimal_minus_nd": 0.0
+      },
+      "production_cl": -0.3585251576732844,
+      "production_probs": [
+        0.31421929597854614,
+        0.10298394411802292,
+        0.0,
+        0.08788777142763138,
+        0.002059922320768237
+      ],
+      "predictions": {
+        "production": {
+          "vig": -0.2331653826404363,
+          "cf": -0.5916905403137207,
+          "error": 0.09064022258608762,
+          "nd": -0.5916905403137207,
+          "dt_before_beaver": -1.1833810759957828,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "guarded_production": {
+          "vig": -0.23316538032460699,
+          "cf": -0.5916905379978914,
+          "error": 0.09064022490191692,
+          "nd": -0.5916905379978914,
+          "dt_before_beaver": -1.1833810759957828,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "network_life": {
+          "vig": -0.2668033936952745,
+          "cf": -0.6253285513685589,
+          "error": 0.0570022115312494,
+          "nd": -0.6253285513685589,
+          "dt_before_beaver": -1.2506571027371178,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "state_life": {
+          "vig": -0.25176943877167857,
+          "cf": -0.610294596444963,
+          "error": 0.07203616645484534,
+          "nd": -0.610294596444963,
+          "dt_before_beaver": -1.220589192889926,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "jump": {
+          "vig": -0.2549104412944614,
+          "cf": -0.6134355989677458,
+          "error": 0.06889516393206252,
+          "nd": -0.6134355989677458,
+          "dt_before_beaver": -1.2268711979354916,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "direct": {
+          "vig": -0.27207731154132375,
+          "cf": -0.6306024692146082,
+          "error": 0.051728293685200155,
+          "nd": -0.6306024692146082,
+          "dt_before_beaver": -1.2612049384292163,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "transfer_life": {
+          "vig": -0.2106232640132355,
+          "cf": -0.5691484216865199,
+          "error": 0.1131823412132884,
+          "nd": -0.5691484216865199,
+          "dt_before_beaver": -1.1382968433730398,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "transfer_net": {
+          "vig": -0.24805962337497367,
+          "cf": -0.6065847810482581,
+          "error": 0.07574598185155024,
+          "nd": -0.6065847810482581,
+          "dt_before_beaver": -1.2042878021549381,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "optimal_net": {
+          "vig": -0.28083224293160924,
+          "cf": -0.6393574006048937,
+          "error": 0.04297336229491466
+        }
+      }
+    },
+    "confirmation/444/turn/46/cube": {
+      "id": "confirmation/444/turn/46/cube",
+      "owner": "opponent",
+      "cube": 2,
+      "network": "purerace",
+      "race": true,
+      "pips": [
+        1,
+        129
+      ],
+      "forced_settlement": {
+        "cl": 2,
+        "nd": 2,
+        "dt": 4,
+        "cf": 2,
+        "vig": 0
+      },
+      "has_cube_right": false,
+      "beaver_rule": true,
+      "label": {
+        "target_vig": 0.0,
+        "target_cf": 2.0,
+        "target_cl": 2.0,
+        "vig_se": 0.0,
+        "cf_se": 0.0,
+        "cl_se": 0.0,
+        "equity_nd": 2.0,
+        "equity_dt": null,
+        "root_action": "nd",
+        "half_actions": [
+          "nd",
+          "nd"
+        ],
+        "half_vigs": [
+          0.0,
+          0.0
+        ],
+        "n_batches": 4,
+        "n_trials": 576,
+        "rollout_probs": [
+          1.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "rollout_vig_components": {
+        "dead_minus_cl": 0.0,
+        "nd_minus_dead": 0.0,
+        "optimal_minus_nd": 0.0
+      },
+      "production_cl": 2.031793497502804,
+      "production_probs": [
+        1.0,
+        1.0,
+        0.0317934975028038,
+        0.0,
+        0.0
+      ],
+      "predictions": {
+        "production": {
+          "vig": 9.685754776000977e-08,
+          "cf": 2.0317935943603516,
+          "error": 9.685754776000977e-08,
+          "nd": 2.0317935943603516,
+          "dt_before_beaver": 4.063587188720703,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "guarded_production": {
+          "vig": -0.0317934975028038,
+          "cf": 2.0,
+          "error": -0.0317934975028038,
+          "nd": 2.0,
+          "dt_before_beaver": 4.0,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "network_life": {
+          "vig": -0.0317934975028038,
+          "cf": 2.0,
+          "error": -0.0317934975028038,
+          "nd": 2.0,
+          "dt_before_beaver": 4.0,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "state_life": {
+          "vig": -0.0317934975028038,
+          "cf": 2.0,
+          "error": -0.0317934975028038,
+          "nd": 2.0,
+          "dt_before_beaver": 4.0,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "jump": {
+          "vig": -0.0317934975028038,
+          "cf": 2.0,
+          "error": -0.0317934975028038,
+          "nd": 2.0,
+          "dt_before_beaver": 4.0,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "direct": {
+          "vig": -0.04944912903010845,
+          "cf": 1.9823443684726954,
+          "error": -0.04944912903010845,
+          "nd": 1.9823443684726954,
+          "dt_before_beaver": 3.9646887369453907,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "transfer_life": {
+          "vig": -0.0317934975028038,
+          "cf": 2.0,
+          "error": -0.0317934975028038,
+          "nd": 2.0,
+          "dt_before_beaver": 4.0,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "transfer_net": {
+          "vig": -0.038838410340249485,
+          "cf": 1.9929550871625543,
+          "error": -0.038838410340249485,
+          "nd": 1.9929550871625543,
+          "dt_before_beaver": 3.9893175667524337,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "optimal_net": {
+          "vig": -0.034571023657917976,
+          "cf": 1.9972224738448858,
+          "error": -0.034571023657917976
+        }
+      }
+    },
+    "confirmation/405/turn/12/cube": {
+      "id": "confirmation/405/turn/12/cube",
+      "owner": "centered",
+      "cube": 1,
+      "network": "prim_att",
+      "race": false,
+      "pips": [
+        139,
+        166
+      ],
+      "forced_settlement": null,
+      "has_cube_right": true,
+      "beaver_rule": true,
+      "label": {
+        "target_vig": 0.10298358815978392,
+        "target_cf": 0.4199189841747284,
+        "target_cl": 0.31693539601494447,
+        "vig_se": 0.012400580886767893,
+        "cf_se": 0.0060835427113054485,
+        "cl_se": 0.01089056072349743,
+        "equity_nd": 0.4199189841747284,
+        "equity_dt": 0.28862927109003067,
+        "root_action": "nd",
+        "half_actions": [
+          "nd",
+          "nd"
+        ],
+        "half_vigs": [
+          0.10485553881298204,
+          0.1011116375065858
+        ],
+        "n_batches": 4,
+        "n_trials": 576,
+        "rollout_probs": [
+          0.6103594899177551,
+          0.18395448476076126,
+          0.009499040199443698,
+          0.09334611147642136,
+          0.0038909715367481112
+        ]
+      },
+      "rollout_vig_components": {
+        "dead_minus_cl": -0.09621641617943422,
+        "nd_minus_dead": 0.19920000433921814,
+        "optimal_minus_nd": 0.0
+      },
+      "production_cl": 0.34114401577971876,
+      "production_probs": [
+        0.6216330528259277,
+        0.172094464302063,
+        0.007170974742621183,
+        0.07893289625644684,
+        0.0024546326603740454
+      ],
+      "predictions": {
+        "production": {
+          "vig": 0.10114530683495104,
+          "cf": 0.4422893226146698,
+          "error": -0.00183828132483288,
+          "nd": 0.4422893226146698,
+          "dt_before_beaver": 0.4249984428045721,
+          "would_beaver_if_offered": false,
+          "optimal_action": "nd"
+        },
+        "guarded_production": {
+          "vig": 0.1011453196572063,
+          "cf": 0.44228933543692506,
+          "error": -0.0018382685025776224,
+          "nd": 0.44228933543692506,
+          "dt_before_beaver": 0.4249984428045721,
+          "would_beaver_if_offered": false,
+          "optimal_action": "nd"
+        },
+        "network_life": {
+          "vig": 0.12985775559091117,
+          "cf": 0.47100177137062993,
+          "error": 0.02687416743112725,
+          "nd": 0.47100177137062993,
+          "dt_before_beaver": 0.38788010546429136,
+          "would_beaver_if_offered": false,
+          "optimal_action": "nd"
+        },
+        "state_life": {
+          "vig": 0.1347531274815933,
+          "cf": 0.47589714326131205,
+          "error": 0.03176953932180937,
+          "nd": 0.47589714326131205,
+          "dt_before_beaver": 0.38155155620208253,
+          "would_beaver_if_offered": false,
+          "optimal_action": "nd"
+        },
+        "jump": {
+          "vig": 0.13500411028903292,
+          "cf": 0.4761481260687517,
+          "error": 0.032020522129248996,
+          "nd": 0.4761481260687517,
+          "dt_before_beaver": 0.3864031962294563,
+          "would_beaver_if_offered": false,
+          "optimal_action": "nd"
+        },
+        "direct": {
+          "vig": 0.13168909216093994,
+          "cf": 0.4728331079406587,
+          "error": 0.028705504001156013,
+          "nd": 0.4728331079406587,
+          "dt_before_beaver": 0.4040391698238821,
+          "would_beaver_if_offered": false,
+          "optimal_action": "nd"
+        },
+        "transfer_life": {
+          "vig": 0.14672369334170926,
+          "cf": 0.487867709121428,
+          "error": 0.04374010518192534,
+          "nd": 0.487867709121428,
+          "dt_before_beaver": 0.4049172103390693,
+          "would_beaver_if_offered": false,
+          "optimal_action": "nd"
+        },
+        "transfer_net": {
+          "vig": 0.17273676911163305,
+          "cf": 0.5138807848913518,
+          "error": 0.06975318095184913,
+          "nd": 0.5138807848913518,
+          "dt_before_beaver": 0.43463973855054094,
+          "would_beaver_if_offered": false,
+          "optimal_action": "nd"
+        },
+        "optimal_net": {
+          "vig": 0.09236653523313976,
+          "cf": 0.4335105510128585,
+          "error": -0.010617052926644166
+        }
+      }
+    },
+    "confirmation/455/turn/55/cube": {
+      "id": "confirmation/455/turn/55/cube",
+      "owner": "opponent",
+      "cube": 2,
+      "network": "bg_containment",
+      "race": false,
+      "pips": [
+        34,
+        90
+      ],
+      "forced_settlement": null,
+      "has_cube_right": false,
+      "beaver_rule": true,
+      "label": {
+        "target_vig": -0.24304720821622414,
+        "target_cf": -0.42258673906326294,
+        "target_cl": -0.1795395308470388,
+        "vig_se": 0.005207981139272595,
+        "cf_se": 0.008461625158930163,
+        "cl_se": 0.004015946811856313,
+        "equity_nd": -0.42258673906326294,
+        "equity_dt": null,
+        "root_action": "nd",
+        "half_actions": [
+          "nd",
+          "nd"
+        ],
+        "half_vigs": [
+          -0.24540493002222047,
+          -0.24068948641022775
+        ],
+        "n_batches": 4,
+        "n_trials": 576,
+        "rollout_probs": [
+          0.4074042737483978,
+          0.005420821253210306,
+          0.00023110433903639205,
+          0.0,
+          0.0
+        ]
+      },
+      "rollout_vig_components": {
+        "dead_minus_cl": 0.0,
+        "nd_minus_dead": -0.24304720821622414,
+        "optimal_minus_nd": 0.0
+      },
+      "production_cl": -0.17661562655121088,
+      "production_probs": [
+        0.4092821478843689,
+        0.004820077680051327,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "predictions": {
+        "production": {
+          "vig": -0.20084407832473516,
+          "cf": -0.37745970487594604,
+          "error": 0.04220312989148897,
+          "nd": -0.37745970487594604,
+          "dt_before_beaver": -0.7549193949035491,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "guarded_production": {
+          "vig": -0.20084407090056366,
+          "cf": -0.37745969745177455,
+          "error": 0.04220313731566047,
+          "nd": -0.37745969745177455,
+          "dt_before_beaver": -0.7549193949035491,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "network_life": {
+          "vig": -0.23570187725930591,
+          "cf": -0.4123175038105168,
+          "error": 0.007345330956918222,
+          "nd": -0.4123175038105168,
+          "dt_before_beaver": -0.8246350076210336,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "state_life": {
+          "vig": -0.2311577959118044,
+          "cf": -0.4077734224630153,
+          "error": 0.011889412304419728,
+          "nd": -0.4077734224630153,
+          "dt_before_beaver": -0.8155468449260306,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "jump": {
+          "vig": -0.22703437040771646,
+          "cf": -0.40364999695892734,
+          "error": 0.01601283780850768,
+          "nd": -0.40364999695892734,
+          "dt_before_beaver": -0.8072999939178547,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "direct": {
+          "vig": -0.24911860286105103,
+          "cf": -0.4257342294122619,
+          "error": -0.006071394644826894,
+          "nd": -0.4257342294122619,
+          "dt_before_beaver": -0.8514684588245238,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "transfer_life": {
+          "vig": -0.14610891073030435,
+          "cf": -0.32272453728151523,
+          "error": 0.09693829748591978,
+          "nd": -0.32272453728151523,
+          "dt_before_beaver": -0.6454490745630305,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "transfer_net": {
+          "vig": -0.22305108680236763,
+          "cf": -0.3996667133535785,
+          "error": 0.01999612141385651,
+          "nd": -0.3996667133535785,
+          "dt_before_beaver": -0.7879208336926188,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "optimal_net": {
+          "vig": -0.24611761330473847,
+          "cf": -0.42273323985594935,
+          "error": -0.003070405088514333
+        }
+      }
+    },
+    "confirmation/049/turn/16/cube": {
+      "id": "confirmation/049/turn/16/cube",
+      "owner": "player",
+      "cube": 2,
+      "network": "anch_att",
+      "race": false,
+      "pips": [
+        135,
+        161
+      ],
+      "forced_settlement": null,
+      "has_cube_right": true,
+      "beaver_rule": true,
+      "label": {
+        "target_vig": 0.1909613810272155,
+        "target_cf": 0.7026419043540955,
+        "target_cl": 0.51168052332688,
+        "vig_se": 0.013964153924100671,
+        "cf_se": 0.009527333439803297,
+        "cl_se": 0.005562974166916096,
+        "equity_nd": 0.6888237297534943,
+        "equity_dt": 0.7026419043540955,
+        "root_action": "dt",
+        "half_actions": [
+          "dt",
+          "nd"
+        ],
+        "half_vigs": [
+          0.19269963097091714,
+          0.19151031031515742
+        ],
+        "n_batches": 4,
+        "n_trials": 576,
+        "rollout_probs": [
+          0.6246060878038406,
+          0.3625001832842827,
+          0.011625835672020912,
+          0.1050674244761467,
+          0.006590250646695495
+        ]
+      },
+      "rollout_vig_components": {
+        "dead_minus_cl": 0.0,
+        "nd_minus_dead": 0.1771432064266143,
+        "optimal_minus_nd": 0.013818174600601196
+      },
+      "production_cl": 0.5141220265068114,
+      "production_probs": [
+        0.6201300621032715,
+        0.3669530749320984,
+        0.010068723931908607,
+        0.09625653177499771,
+        0.006903364788740873
+      ],
+      "predictions": {
+        "production": {
+          "vig": 0.2558104315610592,
+          "cf": 0.7699324580678706,
+          "error": 0.06484905053384371,
+          "nd": 0.7249662280082703,
+          "dt_before_beaver": 0.7699324580678706,
+          "would_beaver_if_offered": false,
+          "optimal_action": "dt"
+        },
+        "guarded_production": {
+          "vig": 0.2558104315610592,
+          "cf": 0.7699324580678706,
+          "error": 0.06484905053384371,
+          "nd": 0.724966232610214,
+          "dt_before_beaver": 0.7699324580678706,
+          "would_beaver_if_offered": false,
+          "optimal_action": "dt"
+        },
+        "network_life": {
+          "vig": 0.2423192761345797,
+          "cf": 0.7564413026413911,
+          "error": 0.051357895107364215,
+          "nd": 0.7564413026413911,
+          "dt_before_beaver": 0.7313714089309,
+          "would_beaver_if_offered": false,
+          "optimal_action": "nd"
+        },
+        "state_life": {
+          "vig": 0.2313258577415852,
+          "cf": 0.7454478842483966,
+          "error": 0.04036447671436971,
+          "nd": 0.7454478842483966,
+          "dt_before_beaver": 0.7448397744155719,
+          "would_beaver_if_offered": false,
+          "optimal_action": "nd"
+        },
+        "jump": {
+          "vig": 0.24211798020706876,
+          "cf": 0.7562400067138801,
+          "error": 0.05115659917985327,
+          "nd": 0.753794950425914,
+          "dt_before_beaver": 0.7562400067138801,
+          "would_beaver_if_offered": false,
+          "optimal_action": "dt"
+        },
+        "direct": {
+          "vig": 0.23094635125370644,
+          "cf": 0.7450683777605178,
+          "error": 0.039984970226490946,
+          "nd": 0.7450683777605178,
+          "dt_before_beaver": 0.7396877127537493,
+          "would_beaver_if_offered": false,
+          "optimal_action": "nd"
+        },
+        "transfer_life": {
+          "vig": 0.24610892777754168,
+          "cf": 0.760230954284353,
+          "error": 0.05514754675032618,
+          "nd": 0.760230954284353,
+          "dt_before_beaver": 0.7453006846155341,
+          "would_beaver_if_offered": false,
+          "optimal_action": "nd"
+        },
+        "transfer_net": {
+          "vig": 0.25639033951107304,
+          "cf": 0.7705123660178844,
+          "error": 0.06542895848385755,
+          "nd": 0.7436795537558379,
+          "dt_before_beaver": 0.7705123660178844,
+          "would_beaver_if_offered": false,
+          "optimal_action": "dt"
+        },
+        "optimal_net": {
+          "vig": 0.3025137701841061,
+          "cf": 0.8166357966909175,
+          "error": 0.11155238915689059
+        }
+      }
+    },
+    "confirmation/025/turn/40/cube": {
+      "id": "confirmation/025/turn/40/cube",
+      "owner": "player",
+      "cube": 2,
+      "network": "race_anch",
+      "race": false,
+      "pips": [
+        119,
+        61
+      ],
+      "forced_settlement": null,
+      "has_cube_right": true,
+      "beaver_rule": true,
+      "label": {
+        "target_vig": 0.06889236576282315,
+        "target_cf": -0.22230465337634087,
+        "target_cl": -0.291197019139164,
+        "vig_se": 0.004251712697007183,
+        "cf_se": 0.002930706642147458,
+        "cl_se": 0.0061214226809360485,
+        "equity_nd": -0.22230465337634087,
+        "equity_dt": -0.9071306139230728,
+        "root_action": "nd",
+        "half_actions": [
+          "nd",
+          "nd"
+        ],
+        "half_vigs": [
+          0.07325038312500981,
+          0.06453434840063643
+        ],
+        "n_batches": 4,
+        "n_trials": 576,
+        "rollout_probs": [
+          0.37010587751865387,
+          0.03507149126380682,
+          0.0018727756396401674,
+          0.06774508208036423,
+          0.0006079604427213781
+        ]
+      },
+      "rollout_vig_components": {
+        "dead_minus_cl": 0.0,
+        "nd_minus_dead": 0.06889236576282315,
+        "optimal_minus_nd": 0.0
+      },
+      "production_cl": -0.30481694877380505,
+      "production_probs": [
+        0.3722338080406189,
+        0.036126311868429184,
+        0.0007322445744648576,
+        0.08563809841871262,
+        0.0005050228792242706
+      ],
+      "predictions": {
+        "production": {
+          "vig": 0.12655949831241742,
+          "cf": -0.17825745046138763,
+          "error": 0.05766713254959427,
+          "nd": -0.17825745046138763,
+          "dt_before_beaver": -1.0365148970682583,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "guarded_production": {
+          "vig": 0.1265595038159546,
+          "cf": -0.17825744495785045,
+          "error": 0.05766713805313145,
+          "nd": -0.17825744495785045,
+          "dt_before_beaver": -1.0365148970682583,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "network_life": {
+          "vig": 0.1434385352177549,
+          "cf": -0.16137841355605015,
+          "error": 0.07454616945493175,
+          "nd": -0.16137841355605015,
+          "dt_before_beaver": -1.0934472999580476,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "state_life": {
+          "vig": 0.1470818546668619,
+          "cf": -0.15773509410694314,
+          "error": 0.07818948890403876,
+          "nd": -0.15773509410694314,
+          "dt_before_beaver": -1.1057360934198952,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "jump": {
+          "vig": 0.15235857517144458,
+          "cf": -0.15245837360236048,
+          "error": 0.08346620940862143,
+          "nd": -0.15245837360236048,
+          "dt_before_beaver": -1.1284125681547184,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "direct": {
+          "vig": 0.12409240656707254,
+          "cf": -0.1807245422067325,
+          "error": 0.055200040804249395,
+          "nd": -0.1807245422067325,
+          "dt_before_beaver": -1.1118981355626545,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "transfer_life": {
+          "vig": 0.12230606927309232,
+          "cf": -0.18251087950071274,
+          "error": 0.05341370351026917,
+          "nd": -0.18251087950071274,
+          "dt_before_beaver": -1.0369235305539992,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "transfer_net": {
+          "vig": 0.13259981959301798,
+          "cf": -0.17221712918078708,
+          "error": 0.06370745383019483,
+          "nd": -0.17221712918078708,
+          "dt_before_beaver": -1.051657151860412,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "optimal_net": {
+          "vig": 0.09984904012817708,
+          "cf": -0.20496790864562797,
+          "error": 0.03095667436535393
+        }
+      }
+    },
+    "confirmation/121/turn/9/cube": {
+      "id": "confirmation/121/turn/9/cube",
+      "owner": "centered",
+      "cube": 1,
+      "network": "att_att",
+      "race": false,
+      "pips": [
+        144,
+        135
+      ],
+      "forced_settlement": null,
+      "has_cube_right": true,
+      "beaver_rule": true,
+      "label": {
+        "target_vig": -0.2593027087688373,
+        "target_cf": -0.7844926565885544,
+        "target_cl": -0.5251899478197171,
+        "vig_se": 0.010530524524953587,
+        "cf_se": 0.016515284219335912,
+        "cl_se": 0.0075163307106587305,
+        "equity_nd": -0.7844926565885544,
+        "equity_dt": -1.612627923488617,
+        "root_action": "nd",
+        "half_actions": [
+          "nd",
+          "nd"
+        ],
+        "half_vigs": [
+          -0.2572139762919501,
+          -0.26139144124572455
+        ],
+        "n_batches": 4,
+        "n_trials": 576,
+        "rollout_probs": [
+          0.3104555904865265,
+          0.09208381734788418,
+          0.002631906740134582,
+          0.22949985414743423,
+          0.011317029595375061
+        ]
+      },
+      "rollout_vig_components": {
+        "dead_minus_cl": 0.14610112879277004,
+        "nd_minus_dead": -0.40540383756160736,
+        "optimal_minus_nd": 0.0
+      },
+      "production_cl": -0.5099798510782421,
+      "production_probs": [
+        0.31669074296951294,
+        0.08514333516359329,
+        0.0017544827423989773,
+        0.22035934031009674,
+        0.009899814613163471
+      ],
+      "predictions": {
+        "production": {
+          "vig": -0.15282004373148084,
+          "cf": -0.6627998948097229,
+          "error": 0.10648266503735648,
+          "nd": -0.6627998948097229,
+          "dt_before_beaver": -1.4846100283859442,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "guarded_production": {
+          "vig": -0.1528200253891825,
+          "cf": -0.6627998764674246,
+          "error": 0.10648268337965483,
+          "nd": -0.6627998764674246,
+          "dt_before_beaver": -1.4846100283859442,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "network_life": {
+          "vig": -0.1941089795108546,
+          "cf": -0.7040888305890967,
+          "error": 0.06519372925798272,
+          "nd": -0.7040888305890967,
+          "dt_before_beaver": -1.5493842816449344,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "state_life": {
+          "vig": -0.2016040783794023,
+          "cf": -0.7115839294576444,
+          "error": 0.05769863038943501,
+          "nd": -0.7115839294576444,
+          "dt_before_beaver": -1.561142618532854,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "jump": {
+          "vig": -0.19615739401668897,
+          "cf": -0.706137245094931,
+          "error": 0.06314531475214835,
+          "nd": -0.706137245094931,
+          "dt_before_beaver": -1.5586760713737449,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "direct": {
+          "vig": -0.20918000936983816,
+          "cf": -0.7191598604480802,
+          "error": 0.05012269939899916,
+          "nd": -0.7191598604480802,
+          "dt_before_beaver": -1.5530825181005667,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "transfer_life": {
+          "vig": -0.2768677448607625,
+          "cf": -0.7868475959390046,
+          "error": -0.017565036091925168,
+          "nd": -0.7868475959390046,
+          "dt_before_beaver": -1.6416810846835166,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "transfer_net": {
+          "vig": -0.1886459634873151,
+          "cf": -0.6986258145655572,
+          "error": 0.07065674528152222,
+          "nd": -0.6986258145655572,
+          "dt_before_beaver": -1.5071922638340067,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "optimal_net": {
+          "vig": -0.21516374201058142,
+          "cf": -0.7251435930888235,
+          "error": 0.044138966758255904
+        }
+      }
+    },
+    "confirmation/069/turn/42/cube": {
+      "id": "confirmation/069/turn/42/cube",
+      "owner": "opponent",
+      "cube": 2,
+      "network": "purerace",
+      "race": true,
+      "pips": [
+        1,
+        124
+      ],
+      "forced_settlement": {
+        "cl": 2,
+        "nd": 2,
+        "dt": 4,
+        "cf": 2,
+        "vig": 0
+      },
+      "has_cube_right": false,
+      "beaver_rule": true,
+      "label": {
+        "target_vig": 0.0,
+        "target_cf": 2.0,
+        "target_cl": 2.0,
+        "vig_se": 0.0,
+        "cf_se": 0.0,
+        "cl_se": 0.0,
+        "equity_nd": 2.0,
+        "equity_dt": null,
+        "root_action": "nd",
+        "half_actions": [
+          "nd",
+          "nd"
+        ],
+        "half_vigs": [
+          0.0,
+          0.0
+        ],
+        "n_batches": 4,
+        "n_trials": 576,
+        "rollout_probs": [
+          1.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "rollout_vig_components": {
+        "dead_minus_cl": 0.0,
+        "nd_minus_dead": 0.0,
+        "optimal_minus_nd": 0.0
+      },
+      "production_cl": 2.500399112701416,
+      "production_probs": [
+        1.0,
+        1.0,
+        0.500399112701416,
+        0.0,
+        0.0
+      ],
+      "predictions": {
+        "production": {
+          "vig": 0.0,
+          "cf": 2.500399112701416,
+          "error": 0.0,
+          "nd": 2.500399112701416,
+          "dt_before_beaver": 5.000798225402832,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "guarded_production": {
+          "vig": -0.500399112701416,
+          "cf": 2.0,
+          "error": -0.500399112701416,
+          "nd": 2.0,
+          "dt_before_beaver": 4.0,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "network_life": {
+          "vig": -0.500399112701416,
+          "cf": 2.0,
+          "error": -0.500399112701416,
+          "nd": 2.0,
+          "dt_before_beaver": 4.0,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "state_life": {
+          "vig": -0.500399112701416,
+          "cf": 2.0,
+          "error": -0.500399112701416,
+          "nd": 2.0,
+          "dt_before_beaver": 4.0,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "jump": {
+          "vig": -0.500399112701416,
+          "cf": 2.0,
+          "error": -0.500399112701416,
+          "nd": 2.0,
+          "dt_before_beaver": 4.0,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "direct": {
+          "vig": -0.519456522539258,
+          "cf": 1.980942590162158,
+          "error": -0.519456522539258,
+          "nd": 1.980942590162158,
+          "dt_before_beaver": 3.961885180324316,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "transfer_life": {
+          "vig": -0.500399112701416,
+          "cf": 2.0,
+          "error": -0.500399112701416,
+          "nd": 2.0,
+          "dt_before_beaver": 4.0,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "transfer_net": {
+          "vig": -0.504286422948353,
+          "cf": 1.996112689753063,
+          "error": -0.504286422948353,
+          "nd": 1.996112689753063,
+          "dt_before_beaver": 3.993427415098995,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "optimal_net": {
+          "vig": -0.5196930542588234,
+          "cf": 1.9807060584425926,
+          "error": -0.5196930542588234
+        }
+      }
+    },
+    "confirmation/252/turn/74/cube": {
+      "id": "confirmation/252/turn/74/cube",
+      "owner": "opponent",
+      "cube": 2,
+      "network": "bg_containment",
+      "race": false,
+      "pips": [
+        150,
+        24
+      ],
+      "forced_settlement": null,
+      "has_cube_right": false,
+      "beaver_rule": true,
+      "label": {
+        "target_vig": -0.11381915040540092,
+        "target_cf": -1.1991448104381561,
+        "target_cl": -1.0853256600327552,
+        "vig_se": 0.0035663912014766985,
+        "cf_se": 0.001633502814048397,
+        "cl_se": 0.0047430992961922745,
+        "equity_nd": -1.1991448104381561,
+        "equity_dt": null,
+        "root_action": "nd",
+        "half_actions": [
+          "nd",
+          "nd"
+        ],
+        "half_vigs": [
+          -0.1178311137802397,
+          -0.10980718703056169
+        ],
+        "n_batches": 4,
+        "n_trials": 576,
+        "rollout_probs": [
+          0.07127745449542999,
+          0.0,
+          0.0,
+          0.14912425354123116,
+          0.0787563156336546
+        ]
+      },
+      "rollout_vig_components": {
+        "dead_minus_cl": 0.0,
+        "nd_minus_dead": -0.11381915040540092,
+        "optimal_minus_nd": 0.0
+      },
+      "production_cl": -1.1646584570407867,
+      "production_probs": [
+        0.060639381408691406,
+        0.0,
+        0.0,
+        0.17765122652053833,
+        0.10828599333763123
+      ],
+      "predictions": {
+        "production": {
+          "vig": -0.05126175284385681,
+          "cf": -1.2159202098846436,
+          "error": 0.0625573975615441,
+          "nd": -1.2159202098846436,
+          "dt_before_beaver": -2.431840420847678,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "guarded_production": {
+          "vig": -0.05126175338305217,
+          "cf": -1.215920210423839,
+          "error": 0.06255739702234875,
+          "nd": -1.215920210423839,
+          "dt_before_beaver": -2.431840420847678,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "network_life": {
+          "vig": -0.06015857217178544,
+          "cf": -1.2248170292125722,
+          "error": 0.053660578233615475,
+          "nd": -1.2248170292125722,
+          "dt_before_beaver": -2.4496340584251444,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "state_life": {
+          "vig": -0.04929773488062028,
+          "cf": -1.213956191921407,
+          "error": 0.06452141552478063,
+          "nd": -1.213956191921407,
+          "dt_before_beaver": -2.427912383842814,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "jump": {
+          "vig": -0.045324679498149445,
+          "cf": -1.2099831365389362,
+          "error": 0.06849447090725147,
+          "nd": -1.2099831365389362,
+          "dt_before_beaver": -2.4199662730778724,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "direct": {
+          "vig": -0.01547756099976283,
+          "cf": -1.1801360180405496,
+          "error": 0.09834158940563809,
+          "nd": -1.1801360180405496,
+          "dt_before_beaver": -2.360272036081099,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "transfer_life": {
+          "vig": -0.05044721957183351,
+          "cf": -1.2151056766126203,
+          "error": 0.0633719308335674,
+          "nd": -1.2151056766126203,
+          "dt_before_beaver": -2.4302113532252405,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "transfer_net": {
+          "vig": -0.03481067324891374,
+          "cf": -1.1994691302897005,
+          "error": 0.07900847715648718,
+          "nd": -1.1994691302897005,
+          "dt_before_beaver": -2.4023099721948737,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "optimal_net": {
+          "vig": -0.004303254726302441,
+          "cf": -1.1689617117670892,
+          "error": 0.10951589567909847
+        }
+      }
+    },
+    "confirmation/391/turn/77/cube": {
+      "id": "confirmation/391/turn/77/cube",
+      "owner": "opponent",
+      "cube": 2,
+      "network": "bg_massive",
+      "race": false,
+      "pips": [
+        51,
+        229
+      ],
+      "forced_settlement": null,
+      "has_cube_right": false,
+      "beaver_rule": true,
+      "label": {
+        "target_vig": -0.20523571933349727,
+        "target_cf": 0.4671235904097557,
+        "target_cl": 0.672359309743253,
+        "vig_se": 0.01205933123156414,
+        "cf_se": 0.010975531160001845,
+        "cl_se": 0.006597624592124003,
+        "equity_nd": 0.4671235904097557,
+        "equity_dt": null,
+        "root_action": "nd",
+        "half_actions": [
+          "nd",
+          "nd"
+        ],
+        "half_vigs": [
+          -0.21020592720699827,
+          -0.20026551145999627
+        ],
+        "n_batches": 4,
+        "n_trials": 576,
+        "rollout_probs": [
+          0.5819552689790726,
+          0.48910823464393616,
+          0.01934052538126707,
+          0.0,
+          0.0
+        ]
+      },
+      "rollout_vig_components": {
+        "dead_minus_cl": 0.0,
+        "nd_minus_dead": -0.20523571933349727,
+        "optimal_minus_nd": 0.0
+      },
+      "production_cl": 0.6665744251804426,
+      "production_probs": [
+        0.5724241733551025,
+        0.4939271807670593,
+        0.029497617855668068,
+        0.001698720152489841,
+        0.0
+      ],
+      "predictions": {
+        "production": {
+          "vig": -0.14537573524285108,
+          "cf": 0.5211986899375916,
+          "error": 0.05985998409064619,
+          "nd": 0.5211986899375916,
+          "dt_before_beaver": 1.0423973529750654,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "guarded_production": {
+          "vig": -0.1436770163168113,
+          "cf": 0.5228974088636313,
+          "error": 0.06155870301668598,
+          "nd": 0.5228974088636313,
+          "dt_before_beaver": 1.0457948177272627,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "network_life": {
+          "vig": -0.16465288801683164,
+          "cf": 0.501921537163611,
+          "error": 0.040582831316665624,
+          "nd": 0.501921537163611,
+          "dt_before_beaver": 1.003843074327222,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "state_life": {
+          "vig": -0.15787161357881618,
+          "cf": 0.5087028116016264,
+          "error": 0.047364105754681085,
+          "nd": 0.5087028116016264,
+          "dt_before_beaver": 1.017405623203253,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "jump": {
+          "vig": -0.1425638063914869,
+          "cf": 0.5240106187889557,
+          "error": 0.06267191294201035,
+          "nd": 0.5240106187889557,
+          "dt_before_beaver": 1.0480212375779114,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "direct": {
+          "vig": -0.16952905204788848,
+          "cf": 0.49704537313255415,
+          "error": 0.035706667285608784,
+          "nd": 0.49704537313255415,
+          "dt_before_beaver": 0.9940907462651083,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "transfer_life": {
+          "vig": -0.16766501614562718,
+          "cf": 0.49890940903481545,
+          "error": 0.03757070318787009,
+          "nd": 0.49890940903481545,
+          "dt_before_beaver": 0.9978188180696309,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "transfer_net": {
+          "vig": -0.18028464239732428,
+          "cf": 0.48628978278311835,
+          "error": 0.02495107693617299,
+          "nd": 0.48628978278311835,
+          "dt_before_beaver": 0.9829937449062416,
+          "would_beaver_if_offered": false,
+          "optimal_action": "no right to double"
+        },
+        "optimal_net": {
+          "vig": -0.21128175926105186,
+          "cf": 0.45529266591939077,
+          "error": -0.006046039927554592
+        }
+      }
+    },
+    "confirmation/135/turn/24/cube": {
+      "id": "confirmation/135/turn/24/cube",
+      "owner": "player",
+      "cube": 2,
+      "network": "race_race",
+      "race": false,
+      "pips": [
+        119,
+        85
+      ],
+      "forced_settlement": null,
+      "has_cube_right": true,
+      "beaver_rule": true,
+      "label": {
+        "target_vig": 0.06673591593341954,
+        "target_cf": -0.28845664858818054,
+        "target_cl": -0.3551925645216001,
+        "vig_se": 0.003329685626297585,
+        "cf_se": 0.004391798596430066,
+        "cl_se": 0.004120287461708703,
+        "equity_nd": -0.28845664858818054,
+        "equity_dt": -1.0459533631801605,
+        "root_action": "nd",
+        "half_actions": [
+          "nd",
+          "nd"
+        ],
+        "half_vigs": [
+          0.06609314664670984,
+          0.06737868522012924
+        ],
+        "n_batches": 4,
+        "n_trials": 576,
+        "rollout_probs": [
+          0.3217723071575165,
+          0.020197640638798475,
+          0.0007451254932675511,
+          0.017968470696359873,
+          0.001711464014078956
+        ]
+      },
+      "rollout_vig_components": {
+        "dead_minus_cl": 0.0,
+        "nd_minus_dead": 0.06673591593341954,
+        "optimal_minus_nd": 0.0
+      },
+      "production_cl": -0.38563527446240187,
+      "production_probs": [
+        0.31123948097229004,
+        0.01195832621306181,
+        0.0,
+        0.020072562620043755,
+        0.0
+      ],
+      "predictions": {
+        "production": {
+          "vig": 0.10582138877362013,
+          "cf": -0.27981388568878174,
+          "error": 0.039085472840200586,
+          "nd": -0.27981388568878174,
+          "dt_before_beaver": -1.2396276713997878,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "guarded_production": {
+          "vig": 0.10582140180762778,
+          "cf": -0.2798138726547741,
+          "error": 0.03908548587420824,
+          "nd": -0.2798138726547741,
+          "dt_before_beaver": -1.2396276713997878,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "network_life": {
+          "vig": 0.11794998179745586,
+          "cf": -0.267685292664946,
+          "error": 0.05121406586403632,
+          "nd": -0.267685292664946,
+          "dt_before_beaver": -1.293307816491617,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "state_life": {
+          "vig": 0.1264476969589512,
+          "cf": -0.2591875775034507,
+          "error": 0.05971178102553165,
+          "nd": -0.2591875775034507,
+          "dt_before_beaver": -1.3309180382323875,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "jump": {
+          "vig": 0.1311030868969283,
+          "cf": -0.2545321875654736,
+          "error": 0.06436717096350875,
+          "nd": -0.2545321875654736,
+          "dt_before_beaver": -1.3501221809100445,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "direct": {
+          "vig": 0.10414331126507292,
+          "cf": -0.28149196319732894,
+          "error": 0.03740739533165338,
+          "nd": -0.28149196319732894,
+          "dt_before_beaver": -1.3134328843743361,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "transfer_life": {
+          "vig": 0.10456204022145721,
+          "cf": -0.28107323424094466,
+          "error": 0.037826124288037666,
+          "nd": -0.28107323424094466,
+          "dt_before_beaver": -1.3398830328645093,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "transfer_net": {
+          "vig": 0.1115948206280909,
+          "cf": -0.27404045383431097,
+          "error": 0.04485890469467135,
+          "nd": -0.27404045383431097,
+          "dt_before_beaver": -1.256987336417363,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "optimal_net": {
+          "vig": 0.11964537482257853,
+          "cf": -0.26598989963982334,
+          "error": 0.05290945888915899
+        }
+      }
+    },
+    "confirmation/415/turn/26/cube": {
+      "id": "confirmation/415/turn/26/cube",
+      "owner": "centered",
+      "cube": 1,
+      "network": "att_prim",
+      "race": false,
+      "pips": [
+        117,
+        90
+      ],
+      "forced_settlement": null,
+      "has_cube_right": true,
+      "beaver_rule": true,
+      "label": {
+        "target_vig": 0.01072486332484146,
+        "target_cf": -0.6609949767589569,
+        "target_cl": -0.6717198400837984,
+        "vig_se": 0.004454986097424312,
+        "cf_se": 0.005781252685187712,
+        "cl_se": 0.009781275635206955,
+        "equity_nd": -0.6609949767589569,
+        "equity_dt": -1.5080501735210419,
+        "root_action": "nd",
+        "half_actions": [
+          "nd",
+          "nd"
+        ],
+        "half_vigs": [
+          0.017853212951441044,
+          0.0035965136982418766
+        ],
+        "n_batches": 4,
+        "n_trials": 576,
+        "rollout_probs": [
+          0.3167741149663925,
+          0.053251330740749836,
+          0.0014230161759769544,
+          0.349897064268589,
+          0.010045348200947046
+        ]
+      },
+      "rollout_vig_components": {
+        "dead_minus_cl": 0.3052680700165834,
+        "nd_minus_dead": -0.29454320669174194,
+        "optimal_minus_nd": 0.0
+      },
+      "production_cl": -0.5947072017006576,
+      "production_probs": [
+        0.3239574432373047,
+        0.060304030776023865,
+        0.002051574643701315,
+        0.29902130365371704,
+        0.00595638994127512
+      ],
+      "predictions": {
+        "production": {
+          "vig": -0.13696729065850377,
+          "cf": -0.7316744923591614,
+          "error": -0.14769215398334523,
+          "nd": -0.7316744923591614,
+          "dt_before_beaver": -1.6491234875395975,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "guarded_production": {
+          "vig": -0.1369672922670162,
+          "cf": -0.7316744939676738,
+          "error": -0.14769215559185767,
+          "nd": -0.7316744939676738,
+          "dt_before_beaver": -1.6491234875395975,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "network_life": {
+          "vig": -0.17319445143884005,
+          "cf": -0.7679016531394977,
+          "error": -0.1839193147636815,
+          "nd": -0.7679016531394977,
+          "dt_before_beaver": -1.6929970935936112,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "state_life": {
+          "vig": -0.14050429243166884,
+          "cf": -0.7352114941323264,
+          "error": -0.1512291557565103,
+          "nd": -0.7352114941323264,
+          "dt_before_beaver": -1.6534070404149674,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "jump": {
+          "vig": -0.17444367254167004,
+          "cf": -0.7691508742423276,
+          "error": -0.1851685358665115,
+          "nd": -0.7691508742423276,
+          "dt_before_beaver": -1.679399885568083,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "direct": {
+          "vig": -0.19630429728620413,
+          "cf": -0.7910114989868617,
+          "error": -0.2070291606110456,
+          "nd": -0.7910114989868617,
+          "dt_before_beaver": -1.6962223178818903,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "transfer_life": {
+          "vig": -0.27659506028354575,
+          "cf": -0.8713022619842034,
+          "error": -0.2873199236083872,
+          "nd": -0.8713022619842034,
+          "dt_before_beaver": -1.774361378259317,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "transfer_net": {
+          "vig": -0.16439240208559402,
+          "cf": -0.7590996037862516,
+          "error": -0.17511726541043549,
+          "nd": -0.7590996037862516,
+          "dt_before_beaver": -1.6707314086631022,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "optimal_net": {
+          "vig": -0.20553464277379874,
+          "cf": -0.8002418444744563,
+          "error": -0.2162595060986402
+        }
+      }
+    },
+    "confirmation/007/turn/14/cube": {
+      "id": "confirmation/007/turn/14/cube",
+      "owner": "centered",
+      "cube": 1,
+      "network": "anch_att",
+      "race": false,
+      "pips": [
+        105,
+        116
+      ],
+      "forced_settlement": null,
+      "has_cube_right": true,
+      "beaver_rule": true,
+      "label": {
+        "target_vig": 0.4233862677933542,
+        "target_cf": 1.0,
+        "target_cl": 0.5766137322066458,
+        "vig_se": 0.0059541408383358835,
+        "cf_se": 0.00013767182826993074,
+        "cl_se": 0.006009397614781197,
+        "equity_nd": 0.8522061407566071,
+        "equity_dt": 1.0090067833662033,
+        "root_action": "dp",
+        "half_actions": [
+          "dt",
+          "dp"
+        ],
+        "half_vigs": [
+          0.42788699655314844,
+          0.4132159750248473
+        ],
+        "n_batches": 4,
+        "n_trials": 576,
+        "rollout_probs": [
+          0.7446317225694656,
+          0.11120956391096115,
+          0.0017230853554792702,
+          0.024885810911655426,
+          0.0006965659631532617
+        ]
+      },
+      "rollout_vig_components": {
+        "dead_minus_cl": -0.08735028706771453,
+        "nd_minus_dead": 0.3629426956176758,
+        "optimal_minus_nd": 0.14779385924339294
+      },
+      "production_cl": 0.5354820399079472,
+      "production_probs": [
+        0.7230749130249023,
+        0.12771788239479065,
+        0.002126745879650116,
+        0.03932368755340576,
+        0.0011887268628925085
+      ],
+      "predictions": {
+        "production": {
+          "vig": 0.3471727966733411,
+          "cf": 0.8826548365812883,
+          "error": -0.07621347112001309,
+          "nd": 0.7293989658355713,
+          "dt_before_beaver": 0.8826548365812883,
+          "would_beaver_if_offered": false,
+          "optimal_action": "dt"
+        },
+        "guarded_production": {
+          "vig": 0.3471727966733411,
+          "cf": 0.8826548365812883,
+          "error": -0.07621347112001309,
+          "nd": 0.7293989926567761,
+          "dt_before_beaver": 0.8826548365812883,
+          "would_beaver_if_offered": false,
+          "optimal_action": "dt"
+        },
+        "network_life": {
+          "vig": 0.31906178967429577,
+          "cf": 0.854543829582243,
+          "error": -0.10432447811905843,
+          "nd": 0.7716827565384736,
+          "dt_before_beaver": 0.854543829582243,
+          "would_beaver_if_offered": false,
+          "optimal_action": "dt"
+        },
+        "state_life": {
+          "vig": 0.34722666740212227,
+          "cf": 0.8827087073100695,
+          "error": -0.07615960039123193,
+          "nd": 0.7293179618642474,
+          "dt_before_beaver": 0.8827087073100695,
+          "would_beaver_if_offered": false,
+          "optimal_action": "dt"
+        },
+        "jump": {
+          "vig": 0.33905764611537514,
+          "cf": 0.8745396860233223,
+          "error": -0.08432862167797905,
+          "nd": 0.7294231715358461,
+          "dt_before_beaver": 0.8745396860233223,
+          "would_beaver_if_offered": false,
+          "optimal_action": "dt"
+        },
+        "direct": {
+          "vig": 0.3649376891024545,
+          "cf": 0.9004197290104017,
+          "error": -0.0584485786908997,
+          "nd": 0.7874847322693554,
+          "dt_before_beaver": 0.9004197290104017,
+          "would_beaver_if_offered": false,
+          "optimal_action": "dt"
+        },
+        "transfer_life": {
+          "vig": 0.3443497855754669,
+          "cf": 0.8798318254834141,
+          "error": -0.07903648221788728,
+          "nd": 0.8187423540952468,
+          "dt_before_beaver": 0.8798318254834141,
+          "would_beaver_if_offered": false,
+          "optimal_action": "dt"
+        },
+        "transfer_net": {
+          "vig": 0.35912770681382566,
+          "cf": 0.8946097467217728,
+          "error": -0.06425856097952853,
+          "nd": 0.7888859490296332,
+          "dt_before_beaver": 0.8946097467217728,
+          "would_beaver_if_offered": false,
+          "optimal_action": "dt"
+        },
+        "optimal_net": {
+          "vig": 0.4267621486850217,
+          "cf": 0.9622441885929689,
+          "error": 0.0033758808916675154
+        }
+      }
+    },
+    "confirmation/379/turn/20/cube": {
+      "id": "confirmation/379/turn/20/cube",
+      "owner": "centered",
+      "cube": 1,
+      "network": "att_prim",
+      "race": false,
+      "pips": [
+        188,
+        133
+      ],
+      "forced_settlement": null,
+      "has_cube_right": true,
+      "beaver_rule": true,
+      "label": {
+        "target_vig": -0.19441183582171456,
+        "target_cf": -0.6350634396076202,
+        "target_cl": -0.4406516037859057,
+        "vig_se": 0.02081131143215532,
+        "cf_se": 0.015244175804995869,
+        "cl_se": 0.008489155463742902,
+        "equity_nd": -0.6350634396076202,
+        "equity_dt": -1.397619366645813,
+        "root_action": "nd",
+        "half_actions": [
+          "nd",
+          "nd"
+        ],
+        "half_vigs": [
+          -0.22720195927729647,
+          -0.16162171236613265
+        ],
+        "n_batches": 4,
+        "n_trials": 576,
+        "rollout_probs": [
+          0.38027429580688477,
+          0.07437500730156898,
+          0.00353875826112926,
+          0.26964015513658524,
+          0.009473811369389296
+        ]
+      },
+      "rollout_vig_components": {
+        "dead_minus_cl": 0.2012001953996752,
+        "nd_minus_dead": -0.39561203122138977,
+        "optimal_minus_nd": 0.0
+      },
+      "production_cl": -0.39435546938329935,
+      "production_probs": [
+        0.40097475051879883,
+        0.07633347064256668,
+        0.002582903951406479,
+        0.2631937265396118,
+        0.01202761847525835
+      ],
+      "predictions": {
+        "production": {
+          "vig": -0.0714610880240798,
+          "cf": -0.46581655740737915,
+          "error": 0.12295074779763476,
+          "nd": -0.46581655740737915,
+          "dt_before_beaver": -1.196048125736894,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "guarded_production": {
+          "vig": -0.07146109084056818,
+          "cf": -0.4658165602238675,
+          "error": 0.12295074498114639,
+          "nd": -0.4658165602238675,
+          "dt_before_beaver": -1.196048125736894,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "network_life": {
+          "vig": -0.09701608321371857,
+          "cf": -0.4913715525970179,
+          "error": 0.09739575260799599,
+          "nd": -0.4913715525970179,
+          "dt_before_beaver": -1.2349234720899283,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "state_life": {
+          "vig": -0.12744134057132428,
+          "cf": -0.5217968099546236,
+          "error": 0.06697049525039028,
+          "nd": -0.5217968099546236,
+          "dt_before_beaver": -1.281207673641866,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "jump": {
+          "vig": -0.1431912526260044,
+          "cf": -0.5375467220093038,
+          "error": 0.051220583195710156,
+          "nd": -0.5375467220093038,
+          "dt_before_beaver": -1.2831670218988838,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "direct": {
+          "vig": -0.11991802046464883,
+          "cf": -0.5142734898479482,
+          "error": 0.07449381535706573,
+          "nd": -0.5142734898479482,
+          "dt_before_beaver": -1.2490630076457876,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "transfer_life": {
+          "vig": -0.11867828613374687,
+          "cf": -0.5130337555170462,
+          "error": 0.0757335496879677,
+          "nd": -0.5130337555170462,
+          "dt_before_beaver": -1.2714364253916723,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "transfer_net": {
+          "vig": -0.0855995735192498,
+          "cf": -0.47995504290254914,
+          "error": 0.10881226230246477,
+          "nd": -0.47995504290254914,
+          "dt_before_beaver": -1.2210426248614805,
+          "would_beaver_if_offered": true,
+          "optimal_action": "nd"
+        },
+        "optimal_net": {
+          "vig": -0.08172682488726579,
+          "cf": -0.47608229427056514,
+          "error": 0.11268501093444877
+        }
+      }
+    }
+  }
+}

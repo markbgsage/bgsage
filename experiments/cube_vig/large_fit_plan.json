@@ -1,0 +1,29 @@
+{
+  "quantity": "Optimal cubeful equity minus genuinely cubeless rollout equity in current-stake units, signed for the next roller.",
+  "splits": {"train": 10000, "validation": 2000, "test": 4000},
+  "eligibility": "Ordinary unlimited Jacoby and beavers. Each sampled nonopening turn is one observation.",
+  "settlement": "All models receive identical analytical CL and CF if every legal checker play on all 21 rolls settles for the same award. Retain all training rows for comparability to the original 640-turn fit. Evaluate every trial with exact settlement.",
+  "selection": "Within each family minimize validation vig RMSE. The overall winner minimizes the same metric across family winners and frozen controls. Listed order breaks ties. Never use test responses during fitting or selection.",
+  "controls": ["janowski", "guarded_janowski", "frozen_ridge"],
+  "families": {
+    "network_life": [["pooled",false,0.0],["network_weak",true,0.008],["network_strong",true,0.03]],
+    "state_life": [["mild",true,0.012],["strong",true,0.035]],
+    "jump": [["constant",false,0.0],["mild",true,0.012],["strong",true,0.035]],
+    "ridge": [4,16,64,256,1024,4096],
+    "branch_net": [5,15,30,60,90],
+    "optimal_net": [5,10,30,60,80],
+    "transfer_life": "One archive blending coefficient fitted on training vig over [0, 1] in steps of 0.005.",
+    "transfer_net": "One archive blending coefficient fitted on training vig over [0, 1] in steps of 0.005."
+  },
+  "fit_implementation": "Use the published small-panel population_models, population_optimal_net and population_transfer recipes. Both neural networks have 16 tanh hidden units and 96-turn minibatches. Ridge and the neural-network options are separate families.",
+  "curve": {
+    "sizes": [640,2500,5000,10000],
+    "seed": 6824311,
+    "quantity": "Validation vig RMSE for each fixed candidate at four nested uniformly sampled training sizes. Ridge alpha=64, branch NN=30 epochs, optimal NN=30 epochs. No tuning on these curves."
+  },
+  "expected_sha256": {
+    "native": "a11a9f77404c61308553728d36a94099632c6c4405948891b8b875a48762fd50",
+    "frozen_ridge": "0b8a9cb3661cbb7b040bb5454c4f2f6e1eaa2f5ec7e7e4daa583d19530306d72",
+    "archive": "a43df8ba0154507a7fbd3cf8ac5c8edde8845be5fbffaf5184f526caea6cb42f"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "asof": "2026-12-07T13:58:52.541100+00:00",
+  "parent_status": "SUCCEEDED",
+  "submitted_at": "2026-12-07T13:51:23.735000+00:00",
+  "first_started_at": "2026-12-07T13:53:23.285000+00:00",
+  "last_worker_stopped_at": "2026-12-07T13:56:01.132000+00:00",
+  "seconds_submission_to_last_stop": 277.397,
+  "children": 384,
+  "vcpus_per_child": 16,
+  "attempts": 384,
+  "all_hosts_terminal": true,
+  "observed_hosts": 317,
+  "job_ecs_container_instances": 265,
+  "mapped_job_ecs_container_instances": 265,
+  "job_hosts_mapped": 265,
+  "cost_scope": "Host-lifetime Linux EC2 Spot price estimate. Overall includes tagged cluster Spot instances launched during this run and identified participating hosts; mapped subtotal follows Batch attempt -> ECS -> EC2 identity. Total can include spare capacity or concurrent cluster activity. Open host lifetimes are valued through asof. Excludes storage, requests, ECR and other charges. Not an AWS billing invoice.",
+  "job_statuses": {
+    "SUCCEEDED": 384
+  },
+  "desired_vcpus": 0,
+  "host_states": {
+    "terminated": 317
+  },
+  "measured_spot_usd_all_observed_cluster_hosts": 7.854939833333333,
+  "measured_spot_usd_hosts_mapped_to_run": 6.920361861111111
+}

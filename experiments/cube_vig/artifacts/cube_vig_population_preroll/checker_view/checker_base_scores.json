@@ -1,0 +1,3215 @@
+{
+  "n": 320,
+  "games": 71,
+  "exact_settlements": 4,
+  "changed_checker_network": 94,
+  "public_move_parity": {
+    "move_list_rows": 320,
+    "dances_without_public_candidate": 0,
+    "max_abs_error": 0.0
+  },
+  "orientation": "All examples are signed for the original checker mover, opposite the pre-roll label.",
+  "clamp_threshold": 1e-06,
+  "draw_sha256": "b7d6971ebceedf958427e5fe9fa4d35c902b3e13b37fc748832c855953b56161",
+  "labels_sha256": "a1a8ffc24839ad15295d1d4e84722db33e35a9a67eec12807a5855b5864c652a",
+  "model_sha256": {
+    "winner.pkl": "59b588086c635491ba3d0461a11504688e37c6bf2626978082de8d9705b5b3e7",
+    "direct_branch.pkl": "0b8a9cb3661cbb7b040bb5454c4f2f6e1eaa2f5ec7e7e4daa583d19530306d72"
+  },
+  "scores": {
+    "original_base": {
+      "estimates": {
+        "native_checker": {
+          "cl_rmse": 0.05749791862036014,
+          "cf_rmse": 0.07303074168169436,
+          "vig_rmse": 0.03487959627062543,
+          "largest_abs_vig_error": [
+            {
+              "id": "standard/457/turn/27/cube",
+              "value": 0.13042066493294918
+            },
+            {
+              "id": "standard/59/turn/18/cube",
+              "value": 0.1251595360534899
+            },
+            {
+              "id": "standard/338/turn/34/cube",
+              "value": 0.12067170884435513
+            }
+          ],
+          "largest_abs_cf_error": [
+            {
+              "id": "standard/38/turn/46/cube",
+              "value": 0.7897694110870361
+            },
+            {
+              "id": "standard/439/turn/42/cube",
+              "value": 0.431831571739167
+            },
+            {
+              "id": "standard/338/turn/23/cube",
+              "value": 0.19990099221467972
+            }
+          ],
+          "largest_excess_cf_squared_error_vs_native_checker": [
+            {
+              "id": "standard/447/turn/25/cube",
+              "value": 0.0
+            },
+            {
+              "id": "standard/144/turn/4/cube",
+              "value": 0.0
+            },
+            {
+              "id": "standard/350/turn/5/cube",
+              "value": 0.0
+            }
+          ]
+        },
+        "native_canonical": {
+          "cl_rmse": 0.03625943735531472,
+          "cf_rmse": 0.057913094028861974,
+          "vig_rmse": 0.03485636592893579,
+          "largest_abs_vig_error": [
+            {
+              "id": "standard/457/turn/27/cube",
+              "value": 0.13042066493294918
+            },
+            {
+              "id": "standard/59/turn/18/cube",
+              "value": 0.1251595360534899
+            },
+            {
+              "id": "standard/289/turn/36/cube",
+              "value": 0.11878963607469617
+            }
+          ],
+          "largest_abs_cf_error": [
+            {
+              "id": "standard/439/turn/42/cube",
+              "value": 0.431831571739167
+            },
+            {
+              "id": "standard/338/turn/23/cube",
+              "value": 0.19990099221467972
+            },
+            {
+              "id": "standard/289/turn/40/cube",
+              "value": 0.18907508999109268
+            }
+          ],
+          "largest_excess_cf_squared_error_vs_native_checker": [
+            {
+              "id": "standard/137/turn/14/cube",
+              "value": 0.00855868209387198
+            },
+            {
+              "id": "standard/232/turn/50/cube",
+              "value": 0.008529432300790063
+            },
+            {
+              "id": "standard/127/turn/10/cube",
+              "value": 0.006766070015509662
+            }
+          ]
+        },
+        "transfer_life_canonical": {
+          "cl_rmse": 0.03625943735531472,
+          "cf_rmse": 0.052507587471795424,
+          "vig_rmse": 0.027136857452016327,
+          "largest_abs_vig_error": [
+            {
+              "id": "standard/413/turn/15/cube",
+              "value": 0.11145181338413211
+            },
+            {
+              "id": "standard/289/turn/40/cube",
+              "value": 0.10853128529247569
+            },
+            {
+              "id": "standard/338/turn/23/cube",
+              "value": 0.09837383045860132
+            }
+          ],
+          "largest_abs_cf_error": [
+            {
+              "id": "standard/439/turn/42/cube",
+              "value": 0.4129694594527826
+            },
+            {
+              "id": "standard/289/turn/40/cube",
+              "value": 0.21937943160286127
+            },
+            {
+              "id": "standard/338/turn/23/cube",
+              "value": 0.1846283783418679
+            }
+          ],
+          "largest_excess_cf_squared_error_vs_native_checker": [
+            {
+              "id": "standard/289/turn/40/cube",
+              "value": 0.012377945355254695
+            },
+            {
+              "id": "standard/137/turn/14/cube",
+              "value": 0.011729316129236719
+            },
+            {
+              "id": "standard/232/turn/50/cube",
+              "value": 0.008464753069677729
+            }
+          ]
+        },
+        "transfer_life_reconditioned": {
+          "cl_rmse": 0.05749791877593601,
+          "cf_rmse": 0.05247468519495627,
+          "vig_rmse": 0.05193993888976581,
+          "largest_abs_vig_error": [
+            {
+              "id": "standard/38/turn/46/cube",
+              "value": 0.7897694110870361
+            },
+            {
+              "id": "standard/26/turn/14/cube",
+              "value": 0.133871685829816
+            },
+            {
+              "id": "standard/413/turn/15/cube",
+              "value": 0.11145181338413211
+            }
+          ],
+          "largest_abs_cf_error": [
+            {
+              "id": "standard/439/turn/42/cube",
+              "value": 0.4129694594527826
+            },
+            {
+              "id": "standard/289/turn/40/cube",
+              "value": 0.21937943160286127
+            },
+            {
+              "id": "standard/338/turn/23/cube",
+              "value": 0.1846283783418679
+            }
+          ],
+          "largest_excess_cf_squared_error_vs_native_checker": [
+            {
+              "id": "standard/289/turn/40/cube",
+              "value": 0.012377945355254695
+            },
+            {
+              "id": "standard/209/turn/23/cube",
+              "value": 0.003336279293183232
+            },
+            {
+              "id": "standard/24/turn/49/cube",
+              "value": 0.002659100548950153
+            }
+          ]
+        },
+        "transfer_life_added": {
+          "cl_rmse": 0.05749791862036014,
+          "cf_rmse": 0.05187918555805514,
+          "vig_rmse": 0.051774695938421274,
+          "largest_abs_vig_error": [
+            {
+              "id": "standard/38/turn/46/cube",
+              "value": 0.7897694110870361
+            },
+            {
+              "id": "standard/413/turn/15/cube",
+              "value": 0.11145181338413211
+            },
+            {
+              "id": "standard/289/turn/40/cube",
+              "value": 0.10853128529247569
+            }
+          ],
+          "largest_abs_cf_error": [
+            {
+              "id": "standard/439/turn/42/cube",
+              "value": 0.4129694594527826
+            },
+            {
+              "id": "standard/289/turn/40/cube",
+              "value": 0.21937943160286127
+            },
+            {
+              "id": "standard/338/turn/23/cube",
+              "value": 0.1846283783418679
+            }
+          ],
+          "largest_excess_cf_squared_error_vs_native_checker": [
+            {
+              "id": "standard/289/turn/40/cube",
+              "value": 0.012377945355254695
+            },
+            {
+              "id": "standard/137/turn/14/cube",
+              "value": 0.006761816890017097
+            },
+            {
+              "id": "standard/209/turn/23/cube",
+              "value": 0.003336279293183232
+            }
+          ],
+          "clamped_count": 1,
+          "max_clamp": 0.7499135658144951,
+          "largest_clamps": [
+            {
+              "id": "standard/38/turn/46/cube",
+              "amount": 0.7499135658144951
+            }
+          ]
+        },
+        "direct_ridge_canonical": {
+          "cl_rmse": 0.03625943735531472,
+          "cf_rmse": 0.05283942037284585,
+          "vig_rmse": 0.027483472411399115,
+          "largest_abs_vig_error": [
+            {
+              "id": "standard/338/turn/23/cube",
+              "value": 0.0995521476812562
+            },
+            {
+              "id": "standard/439/turn/42/cube",
+              "value": 0.09428806527678765
+            },
+            {
+              "id": "standard/413/turn/15/cube",
+              "value": 0.093776345164819
+            }
+          ],
+          "largest_abs_cf_error": [
+            {
+              "id": "standard/439/turn/42/cube",
+              "value": 0.4210843342642079
+            },
+            {
+              "id": "standard/496/turn/13/cube",
+              "value": 0.19148082370971053
+            },
+            {
+              "id": "standard/338/turn/23/cube",
+              "value": 0.18580669556452278
+            }
+          ],
+          "largest_excess_cf_squared_error_vs_native_checker": [
+            {
+              "id": "standard/137/turn/14/cube",
+              "value": 0.011842104493895252
+            },
+            {
+              "id": "standard/232/turn/50/cube",
+              "value": 0.007347451237259616
+            },
+            {
+              "id": "standard/496/turn/13/cube",
+              "value": 0.006036532430785765
+            }
+          ]
+        },
+        "direct_ridge_reconditioned": {
+          "cl_rmse": 0.05749791877593601,
+          "cf_rmse": 0.05308915179687595,
+          "vig_rmse": 0.05272668002651786,
+          "largest_abs_vig_error": [
+            {
+              "id": "standard/38/turn/46/cube",
+              "value": 0.8059483543038368
+            },
+            {
+              "id": "standard/338/turn/22/cube",
+              "value": 0.10270953628046478
+            },
+            {
+              "id": "standard/338/turn/23/cube",
+              "value": 0.0995521476812562
+            }
+          ],
+          "largest_abs_cf_error": [
+            {
+              "id": "standard/439/turn/42/cube",
+              "value": 0.4210843342642079
+            },
+            {
+              "id": "standard/496/turn/13/cube",
+              "value": 0.19148082370971053
+            },
+            {
+              "id": "standard/338/turn/23/cube",
+              "value": 0.18580669556452278
+            }
+          ],
+          "largest_excess_cf_squared_error_vs_native_checker": [
+            {
+              "id": "standard/496/turn/13/cube",
+              "value": 0.006036532430785765
+            },
+            {
+              "id": "standard/494/turn/9/cube",
+              "value": 0.004572063246328476
+            },
+            {
+              "id": "standard/320/turn/29/cube",
+              "value": 0.004405772075811269
+            }
+          ]
+        },
+        "direct_ridge_added": {
+          "cl_rmse": 0.05749791862036014,
+          "cf_rmse": 0.05257297148464702,
+          "vig_rmse": 0.051910718563976534,
+          "largest_abs_vig_error": [
+            {
+              "id": "standard/38/turn/46/cube",
+              "value": 0.7897694110870361
+            },
+            {
+              "id": "standard/338/turn/23/cube",
+              "value": 0.0995521476812562
+            },
+            {
+              "id": "standard/439/turn/42/cube",
+              "value": 0.09428806527678765
+            }
+          ],
+          "largest_abs_cf_error": [
+            {
+              "id": "standard/439/turn/42/cube",
+              "value": 0.4210843342642079
+            },
+            {
+              "id": "standard/496/turn/13/cube",
+              "value": 0.19148082370971053
+            },
+            {
+              "id": "standard/338/turn/23/cube",
+              "value": 0.18580669556452278
+            }
+          ],
+          "largest_excess_cf_squared_error_vs_native_checker": [
+            {
+              "id": "standard/137/turn/14/cube",
+              "value": 0.006854011416320683
+            },
+            {
+              "id": "standard/496/turn/13/cube",
+              "value": 0.006036532430785765
+            },
+            {
+              "id": "standard/494/turn/9/cube",
+              "value": 0.004572073981752809
+            }
+          ],
+          "clamped_count": 1,
+          "max_clamp": 0.7337903082370758,
+          "largest_clamps": [
+            {
+              "id": "standard/38/turn/46/cube",
+              "amount": 0.7337903082370758
+            }
+          ]
+        }
+      },
+      "examples": [
+        {
+          "id": "standard/447/turn/25/cube",
+          "owner": "opponent",
+          "cube": 2,
+          "checker_network": "bg_deep",
+          "canonical_network": "bg_deep",
+          "exact_next": false,
+          "rollout_vig_se": 0.0022542634910686756,
+          "actual": {
+            "cl": 1.2957994441543956,
+            "cf": 1.271607130765915,
+            "vig": -0.024192313388480713
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": 1.3024295952054672,
+              "cf": 1.2794859409332275,
+              "vig": -0.022943654272239655
+            },
+            "native_canonical": {
+              "cl": 1.3024295952054672,
+              "cf": 1.2794859409332275,
+              "vig": -0.022943654272239655
+            },
+            "transfer_life_canonical": {
+              "cl": 1.3024295952054672,
+              "cf": 1.2780668033954452,
+              "vig": -0.02436279181002199
+            },
+            "transfer_life_reconditioned": {
+              "cl": 1.3024295952054672,
+              "cf": 1.2780668033954452,
+              "vig": -0.02436279181002199
+            },
+            "transfer_life_added": {
+              "cl": 1.3024295952054672,
+              "cf": 1.2780668033954452,
+              "vig": -0.02436279181002199
+            },
+            "direct_ridge_canonical": {
+              "cl": 1.3024295952054672,
+              "cf": 1.297916803714699,
+              "vig": -0.004512791490768109
+            },
+            "direct_ridge_reconditioned": {
+              "cl": 1.3024295952054672,
+              "cf": 1.297916803714699,
+              "vig": -0.004512791490768109
+            },
+            "direct_ridge_added": {
+              "cl": 1.3024295952054672,
+              "cf": 1.297916803714699,
+              "vig": -0.004512791490768109
+            }
+          }
+        },
+        {
+          "id": "standard/144/turn/4/cube",
+          "owner": "centered",
+          "cube": 1,
+          "checker_network": "att_anch",
+          "canonical_network": "att_anch",
+          "exact_next": false,
+          "rollout_vig_se": 0.016601985351608742,
+          "actual": {
+            "cl": 0.12568573915768996,
+            "cf": 0.17223443277180195,
+            "vig": 0.046548693614111986
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": 0.15211319085210562,
+              "cf": 0.17815633118152618,
+              "vig": 0.026043140329420567
+            },
+            "native_canonical": {
+              "cl": 0.15211319085210562,
+              "cf": 0.17815633118152618,
+              "vig": 0.026043140329420567
+            },
+            "transfer_life_canonical": {
+              "cl": 0.15211319085210562,
+              "cf": 0.19364083033801538,
+              "vig": 0.04152763948590976
+            },
+            "transfer_life_reconditioned": {
+              "cl": 0.15211319085210562,
+              "cf": 0.19364083033801538,
+              "vig": 0.04152763948590976
+            },
+            "transfer_life_added": {
+              "cl": 0.15211319085210562,
+              "cf": 0.19364083033801538,
+              "vig": 0.04152763948590976
+            },
+            "direct_ridge_canonical": {
+              "cl": 0.15211319085210562,
+              "cf": 0.1994245328574955,
+              "vig": 0.04731134200538989
+            },
+            "direct_ridge_reconditioned": {
+              "cl": 0.15211319085210562,
+              "cf": 0.1994245328574955,
+              "vig": 0.04731134200538989
+            },
+            "direct_ridge_added": {
+              "cl": 0.15211319085210562,
+              "cf": 0.1994245328574955,
+              "vig": 0.04731134200538989
+            }
+          }
+        },
+        {
+          "id": "standard/350/turn/5/cube",
+          "owner": "centered",
+          "cube": 1,
+          "checker_network": "anch_att",
+          "canonical_network": "att_att",
+          "exact_next": false,
+          "rollout_vig_se": 0.0077053821206020945,
+          "actual": {
+            "cl": -0.31553547068375404,
+            "cf": -0.441278088837862,
+            "vig": -0.12574261815410798
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": -0.28482182906009257,
+              "cf": -0.358071506023407,
+              "vig": -0.07324967696331441
+            },
+            "native_canonical": {
+              "cl": -0.2738560331054032,
+              "cf": -0.3415815234184265,
+              "vig": -0.06772549031302333
+            },
+            "transfer_life_canonical": {
+              "cl": -0.2738560331054032,
+              "cf": -0.3756120763385669,
+              "vig": -0.10175604323316373
+            },
+            "transfer_life_reconditioned": {
+              "cl": -0.28482182906009257,
+              "cf": -0.39452429811451284,
+              "vig": -0.10970246905442027
+            },
+            "transfer_life_added": {
+              "cl": -0.28482182906009257,
+              "cf": -0.3865778722932563,
+              "vig": -0.10175604323316373
+            },
+            "direct_ridge_canonical": {
+              "cl": -0.2738560331054032,
+              "cf": -0.3651417862722539,
+              "vig": -0.09128575316685072
+            },
+            "direct_ridge_reconditioned": {
+              "cl": -0.28482182906009257,
+              "cf": -0.3824575322694628,
+              "vig": -0.0976357032093702
+            },
+            "direct_ridge_added": {
+              "cl": -0.28482182906009257,
+              "cf": -0.3761075822269433,
+              "vig": -0.09128575316685072
+            }
+          }
+        },
+        {
+          "id": "standard/289/turn/36/cube",
+          "owner": "player",
+          "cube": 2,
+          "checker_network": "prim_att",
+          "canonical_network": "prim_att",
+          "exact_next": false,
+          "rollout_vig_se": 0.00599118431413012,
+          "actual": {
+            "cl": 0.09627979340856854,
+            "cf": 0.43126963824033737,
+            "vig": 0.33498984483176886
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": 0.03548916568979621,
+              "cf": 0.2516893744468689,
+              "vig": 0.2162002087570727
+            },
+            "native_canonical": {
+              "cl": 0.03548916568979621,
+              "cf": 0.2516893744468689,
+              "vig": 0.2162002087570727
+            },
+            "transfer_life_canonical": {
+              "cl": 0.03548916568979621,
+              "cf": 0.28572192802837737,
+              "vig": 0.25023276233858116
+            },
+            "transfer_life_reconditioned": {
+              "cl": 0.03548916568979621,
+              "cf": 0.28572192802837737,
+              "vig": 0.25023276233858116
+            },
+            "transfer_life_added": {
+              "cl": 0.03548916568979621,
+              "cf": 0.28572192802837737,
+              "vig": 0.25023276233858116
+            },
+            "direct_ridge_canonical": {
+              "cl": 0.03548916568979621,
+              "cf": 0.29249149847942446,
+              "vig": 0.25700233278962825
+            },
+            "direct_ridge_reconditioned": {
+              "cl": 0.03548916568979621,
+              "cf": 0.29249149847942446,
+              "vig": 0.25700233278962825
+            },
+            "direct_ridge_added": {
+              "cl": 0.03548916568979621,
+              "cf": 0.29249149847942446,
+              "vig": 0.25700233278962825
+            }
+          }
+        },
+        {
+          "id": "standard/127/turn/10/cube",
+          "owner": "centered",
+          "cube": 1,
+          "checker_network": "anch_race",
+          "canonical_network": "race_race",
+          "exact_next": false,
+          "rollout_vig_se": 0.0035642877801907763,
+          "actual": {
+            "cl": -0.25242983842591815,
+            "cf": -0.4163382947444916,
+            "vig": -0.16390845631857343
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": -0.270255137962522,
+              "cf": -0.39239880442619324,
+              "vig": -0.12214366646367125
+            },
+            "native_canonical": {
+              "cl": -0.22643103229347616,
+              "cf": -0.3306693434715271,
+              "vig": -0.10423831117805094
+            },
+            "transfer_life_canonical": {
+              "cl": -0.22643103229347616,
+              "cf": -0.34739520051690376,
+              "vig": -0.12096416822342759
+            },
+            "transfer_life_reconditioned": {
+              "cl": -0.270255137962522,
+              "cf": -0.41545591818816696,
+              "vig": -0.14520078022564498
+            },
+            "transfer_life_added": {
+              "cl": -0.270255137962522,
+              "cf": -0.3912193061859496,
+              "vig": -0.12096416822342759
+            },
+            "direct_ridge_canonical": {
+              "cl": -0.22643103229347616,
+              "cf": -0.35046376238059196,
+              "vig": -0.1240327300871158
+            },
+            "direct_ridge_reconditioned": {
+              "cl": -0.270255137962522,
+              "cf": -0.4159525202467975,
+              "vig": -0.14569738228427553
+            },
+            "direct_ridge_added": {
+              "cl": -0.270255137962522,
+              "cf": -0.3942878680496378,
+              "vig": -0.1240327300871158
+            }
+          }
+        },
+        {
+          "id": "standard/413/turn/15/cube",
+          "owner": "centered",
+          "cube": 1,
+          "checker_network": "att_race",
+          "canonical_network": "att_race",
+          "exact_next": false,
+          "rollout_vig_se": 0.006450328509734004,
+          "actual": {
+            "cl": 0.07392650615369381,
+            "cf": 0.22952747531235218,
+            "vig": 0.15560096915865837
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": 0.04755397280678153,
+              "cf": 0.09134334325790405,
+              "vig": 0.04378937045112252
+            },
+            "native_canonical": {
+              "cl": 0.04755397280678153,
+              "cf": 0.09134334325790405,
+              "vig": 0.04378937045112252
+            },
+            "transfer_life_canonical": {
+              "cl": 0.04755397280678153,
+              "cf": 0.09170312858130779,
+              "vig": 0.04414915577452626
+            },
+            "transfer_life_reconditioned": {
+              "cl": 0.04755397280678153,
+              "cf": 0.09170312858130779,
+              "vig": 0.04414915577452626
+            },
+            "transfer_life_added": {
+              "cl": 0.04755397280678153,
+              "cf": 0.09170312858130779,
+              "vig": 0.04414915577452626
+            },
+            "direct_ridge_canonical": {
+              "cl": 0.04755397280678153,
+              "cf": 0.1093785968006209,
+              "vig": 0.06182462399383937
+            },
+            "direct_ridge_reconditioned": {
+              "cl": 0.04755397280678153,
+              "cf": 0.1093785968006209,
+              "vig": 0.06182462399383937
+            },
+            "direct_ridge_added": {
+              "cl": 0.04755397280678153,
+              "cf": 0.1093785968006209,
+              "vig": 0.06182462399383937
+            }
+          }
+        },
+        {
+          "id": "standard/457/turn/27/cube",
+          "owner": "player",
+          "cube": 2,
+          "checker_network": "prim_anch",
+          "canonical_network": "prim_anch",
+          "exact_next": false,
+          "rollout_vig_se": 0.005421659077109098,
+          "actual": {
+            "cl": 0.4900174051035217,
+            "cf": 0.8708189725875854,
+            "vig": 0.38080156748406374
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": 0.4740139553323388,
+              "cf": 0.7243948578834534,
+              "vig": 0.25038090255111456
+            },
+            "native_canonical": {
+              "cl": 0.4740139553323388,
+              "cf": 0.7243948578834534,
+              "vig": 0.25038090255111456
+            },
+            "transfer_life_canonical": {
+              "cl": 0.4740139553323388,
+              "cf": 0.7956525061985236,
+              "vig": 0.32163855086618476
+            },
+            "transfer_life_reconditioned": {
+              "cl": 0.4740139553323388,
+              "cf": 0.7956525061985236,
+              "vig": 0.32163855086618476
+            },
+            "transfer_life_added": {
+              "cl": 0.4740139553323388,
+              "cf": 0.7956525061985236,
+              "vig": 0.32163855086618476
+            },
+            "direct_ridge_canonical": {
+              "cl": 0.4740139553323388,
+              "cf": 0.7700656586399592,
+              "vig": 0.29605170330762043
+            },
+            "direct_ridge_reconditioned": {
+              "cl": 0.4740139553323388,
+              "cf": 0.7700656586399592,
+              "vig": 0.29605170330762043
+            },
+            "direct_ridge_added": {
+              "cl": 0.4740139553323388,
+              "cf": 0.7700656586399592,
+              "vig": 0.29605170330762043
+            }
+          }
+        },
+        {
+          "id": "standard/439/turn/42/cube",
+          "owner": "opponent",
+          "cube": 4,
+          "checker_network": "att_prim",
+          "canonical_network": "att_prim",
+          "exact_next": false,
+          "rollout_vig_se": 0.012264682856020009,
+          "actual": {
+            "cl": 0.1631543664830297,
+            "cf": -0.08083144156262279,
+            "vig": -0.24398580804565248
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": 0.4899506354704499,
+              "cf": 0.3510001301765442,
+              "vig": -0.13895050529390574
+            },
+            "native_canonical": {
+              "cl": 0.4899506354704499,
+              "cf": 0.3510001301765442,
+              "vig": -0.13895050529390574
+            },
+            "transfer_life_canonical": {
+              "cl": 0.4899506354704499,
+              "cf": 0.3321380178901598,
+              "vig": -0.15781261758029014
+            },
+            "transfer_life_reconditioned": {
+              "cl": 0.4899506354704499,
+              "cf": 0.3321380178901598,
+              "vig": -0.15781261758029014
+            },
+            "transfer_life_added": {
+              "cl": 0.4899506354704499,
+              "cf": 0.3321380178901598,
+              "vig": -0.15781261758029014
+            },
+            "direct_ridge_canonical": {
+              "cl": 0.4899506354704499,
+              "cf": 0.3402528927015851,
+              "vig": -0.14969774276886483
+            },
+            "direct_ridge_reconditioned": {
+              "cl": 0.4899506354704499,
+              "cf": 0.3402528927015851,
+              "vig": -0.14969774276886483
+            },
+            "direct_ridge_added": {
+              "cl": 0.4899506354704499,
+              "cf": 0.3402528927015851,
+              "vig": -0.14969774276886483
+            }
+          }
+        },
+        {
+          "id": "standard/232/turn/50/cube",
+          "owner": "opponent",
+          "cube": 4,
+          "checker_network": "att_anch",
+          "canonical_network": "race_anch",
+          "exact_next": false,
+          "rollout_vig_se": 0.0018064918267579368,
+          "actual": {
+            "cl": 1.4448399005596817,
+            "cf": 1.4313943535089493,
+            "vig": -0.01344554705073242
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": 1.4625988439656794,
+              "cf": 1.4404677152633667,
+              "vig": -0.022131128702312708
+            },
+            "native_canonical": {
+              "cl": 1.3681791323469952,
+              "cf": 1.3385947942733765,
+              "vig": -0.02958433807361871
+            },
+            "transfer_life_canonical": {
+              "cl": 1.3681791323469952,
+              "cf": 1.3389439399717225,
+              "vig": -0.029235192375272723
+            },
+            "transfer_life_reconditioned": {
+              "cl": 1.4625988439656794,
+              "cf": 1.4407288778095304,
+              "vig": -0.021869966156149
+            },
+            "transfer_life_added": {
+              "cl": 1.4625988439656794,
+              "cf": 1.4333636515904067,
+              "vig": -0.029235192375272723
+            },
+            "direct_ridge_canonical": {
+              "cl": 1.3681791323469952,
+              "cf": 1.3451981985437413,
+              "vig": -0.022980933803253834
+            },
+            "direct_ridge_reconditioned": {
+              "cl": 1.4625988439656794,
+              "cf": 1.4475763409305813,
+              "vig": -0.015022503035098111
+            },
+            "direct_ridge_added": {
+              "cl": 1.4625988439656794,
+              "cf": 1.4396179101624256,
+              "vig": -0.022980933803253834
+            }
+          }
+        },
+        {
+          "id": "standard/59/turn/18/cube",
+          "owner": "centered",
+          "cube": 1,
+          "checker_network": "att_anch",
+          "canonical_network": "att_anch",
+          "exact_next": false,
+          "rollout_vig_se": 0.005231334740837203,
+          "actual": {
+            "cl": 0.3121902807598766,
+            "cf": 0.5818268582224846,
+            "vig": 0.269636577462608
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": 0.3354899268888403,
+              "cf": 0.4799669682979584,
+              "vig": 0.1444770414091181
+            },
+            "native_canonical": {
+              "cl": 0.3354899268888403,
+              "cf": 0.4799669682979584,
+              "vig": 0.1444770414091181
+            },
+            "transfer_life_canonical": {
+              "cl": 0.3354899268888403,
+              "cf": 0.5110720196115618,
+              "vig": 0.17558209272272152
+            },
+            "transfer_life_reconditioned": {
+              "cl": 0.3354899268888403,
+              "cf": 0.5110720196115618,
+              "vig": 0.17558209272272152
+            },
+            "transfer_life_added": {
+              "cl": 0.3354899268888403,
+              "cf": 0.5110720196115618,
+              "vig": 0.17558209272272152
+            },
+            "direct_ridge_canonical": {
+              "cl": 0.3354899268888403,
+              "cf": 0.5246169393034634,
+              "vig": 0.18912701241462315
+            },
+            "direct_ridge_reconditioned": {
+              "cl": 0.3354899268888403,
+              "cf": 0.5246169393034634,
+              "vig": 0.18912701241462315
+            },
+            "direct_ridge_added": {
+              "cl": 0.3354899268888403,
+              "cf": 0.5246169393034634,
+              "vig": 0.18912701241462315
+            }
+          }
+        },
+        {
+          "id": "standard/494/turn/9/cube",
+          "owner": "centered",
+          "cube": 1,
+          "checker_network": "race_att",
+          "canonical_network": "race_att",
+          "exact_next": false,
+          "rollout_vig_se": 0.010578392180161619,
+          "actual": {
+            "cl": -0.5992238100167347,
+            "cf": -0.9958089292049408,
+            "vig": -0.39658511918820605
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": -0.5729968652594835,
+              "cf": -0.9363288283348083,
+              "vig": -0.3633319630753249
+            },
+            "native_canonical": {
+              "cl": -0.5729969248641282,
+              "cf": -0.9363288189768966,
+              "vig": -0.36333189411276834
+            },
+            "transfer_life_canonical": {
+              "cl": -0.5729969248641282,
+              "cf": -0.9373128776193387,
+              "vig": -0.36431595275521045
+            },
+            "transfer_life_reconditioned": {
+              "cl": -0.5729969248641282,
+              "cf": -0.9373128776193387,
+              "vig": -0.36431595275521045
+            },
+            "transfer_life_added": {
+              "cl": -0.5729968652594835,
+              "cf": -0.9373128180146939,
+              "vig": -0.36431595275521045
+            },
+            "direct_ridge_canonical": {
+              "cl": -0.5729969248641282,
+              "cf": -0.9057536925673659,
+              "vig": -0.3327567677032377
+            },
+            "direct_ridge_reconditioned": {
+              "cl": -0.5729969248641282,
+              "cf": -0.9057536925673659,
+              "vig": -0.3327567677032377
+            },
+            "direct_ridge_added": {
+              "cl": -0.5729968652594835,
+              "cf": -0.9057536329627212,
+              "vig": -0.3327567677032377
+            }
+          }
+        },
+        {
+          "id": "standard/338/turn/34/cube",
+          "owner": "centered",
+          "cube": 1,
+          "checker_network": "race_race",
+          "canonical_network": "prim_anch",
+          "exact_next": false,
+          "rollout_vig_se": 0.006622328080723227,
+          "actual": {
+            "cl": 0.490499601282892,
+            "cf": 0.8186386451125145,
+            "vig": 0.3281390438296225
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": 0.4921353881363757,
+              "cf": 0.6996027231216431,
+              "vig": 0.20746733498526737
+            },
+            "native_canonical": {
+              "cl": 0.5280626481107902,
+              "cf": 0.7499387264251709,
+              "vig": 0.22187607831438072
+            },
+            "transfer_life_canonical": {
+              "cl": 0.5280626481107902,
+              "cf": 0.8559889781676914,
+              "vig": 0.3279263300569012
+            },
+            "transfer_life_reconditioned": {
+              "cl": 0.4921353881363757,
+              "cf": 0.7981999165338393,
+              "vig": 0.30606452839746356
+            },
+            "transfer_life_added": {
+              "cl": 0.4921353881363757,
+              "cf": 0.8200617181932769,
+              "vig": 0.3279263300569012
+            },
+            "direct_ridge_canonical": {
+              "cl": 0.5280626481107902,
+              "cf": 0.8086061063294281,
+              "vig": 0.2805434582186379
+            },
+            "direct_ridge_reconditioned": {
+              "cl": 0.4921353881363757,
+              "cf": 0.7550846845900274,
+              "vig": 0.2629492964536517
+            },
+            "direct_ridge_added": {
+              "cl": 0.4921353881363757,
+              "cf": 0.7726788463550136,
+              "vig": 0.2805434582186379
+            }
+          }
+        },
+        {
+          "id": "standard/26/turn/14/cube",
+          "owner": "centered",
+          "cube": 1,
+          "checker_network": "att_race",
+          "canonical_network": "att_anch",
+          "exact_next": false,
+          "rollout_vig_se": 0.003742457633070721,
+          "actual": {
+            "cl": 0.7322672708227667,
+            "cf": 0.8840642422437668,
+            "vig": 0.15179697142100013
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": 0.671301374444738,
+              "cf": 0.8168433308601379,
+              "vig": 0.1455419564153999
+            },
+            "native_canonical": {
+              "cl": 0.7054752996191382,
+              "cf": 0.8229599595069885,
+              "vig": 0.11748465988785028
+            },
+            "transfer_life_canonical": {
+              "cl": 0.7054752996191382,
+              "cf": 0.9515591298830952,
+              "vig": 0.24608383026395697
+            },
+            "transfer_life_reconditioned": {
+              "cl": 0.671301374444738,
+              "cf": 0.9569700316955542,
+              "vig": 0.28566865725081614
+            },
+            "transfer_life_added": {
+              "cl": 0.671301374444738,
+              "cf": 0.917385204708695,
+              "vig": 0.24608383026395697
+            },
+            "direct_ridge_canonical": {
+              "cl": 0.7054752996191382,
+              "cf": 0.8962511766785397,
+              "vig": 0.19077587705940147
+            },
+            "direct_ridge_reconditioned": {
+              "cl": 0.671301374444738,
+              "cf": 0.8923817240407317,
+              "vig": 0.22108034959599365
+            },
+            "direct_ridge_added": {
+              "cl": 0.671301374444738,
+              "cf": 0.8620772515041395,
+              "vig": 0.19077587705940147
+            }
+          }
+        },
+        {
+          "id": "standard/289/turn/40/cube",
+          "owner": "player",
+          "cube": 2,
+          "checker_network": "prim_race",
+          "canonical_network": "prim_race",
+          "exact_next": false,
+          "rollout_vig_se": 0.00647968909886902,
+          "actual": {
+            "cl": 0.37772397806992036,
+            "cf": 0.6998039856553078,
+            "vig": 0.3220800075853874
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": 0.2668758317595348,
+              "cf": 0.5107288956642151,
+              "vig": 0.2438530639046803
+            },
+            "native_canonical": {
+              "cl": 0.2668758317595348,
+              "cf": 0.5107288956642151,
+              "vig": 0.2438530639046803
+            },
+            "transfer_life_canonical": {
+              "cl": 0.2668758317595348,
+              "cf": 0.4804245540524465,
+              "vig": 0.21354872229291172
+            },
+            "transfer_life_reconditioned": {
+              "cl": 0.2668758317595348,
+              "cf": 0.4804245540524465,
+              "vig": 0.21354872229291172
+            },
+            "transfer_life_added": {
+              "cl": 0.2668758317595348,
+              "cf": 0.4804245540524465,
+              "vig": 0.21354872229291172
+            },
+            "direct_ridge_canonical": {
+              "cl": 0.2668758317595348,
+              "cf": 0.5624669920225678,
+              "vig": 0.295591160263033
+            },
+            "direct_ridge_reconditioned": {
+              "cl": 0.2668758317595348,
+              "cf": 0.5624669920225678,
+              "vig": 0.295591160263033
+            },
+            "direct_ridge_added": {
+              "cl": 0.2668758317595348,
+              "cf": 0.5624669920225678,
+              "vig": 0.295591160263033
+            }
+          }
+        },
+        {
+          "id": "standard/338/turn/22/cube",
+          "owner": "centered",
+          "cube": 1,
+          "checker_network": "anch_att",
+          "canonical_network": "race_att",
+          "exact_next": false,
+          "rollout_vig_se": 0.006042547866549199,
+          "actual": {
+            "cl": 0.24871603772337245,
+            "cf": 0.45392800495028496,
+            "vig": 0.2052119672269125
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": 0.18204529565991834,
+              "cf": 0.26785001158714294,
+              "vig": 0.0858047159272246
+            },
+            "native_canonical": {
+              "cl": 0.20295291510410607,
+              "cf": 0.30384111404418945,
+              "vig": 0.10088819894008338
+            },
+            "transfer_life_canonical": {
+              "cl": 0.20295291510410607,
+              "cf": 0.31477817758733395,
+              "vig": 0.11182526248322788
+            },
+            "transfer_life_reconditioned": {
+              "cl": 0.18204529565991834,
+              "cf": 0.2765271342994597,
+              "vig": 0.09448183863954135
+            },
+            "transfer_life_added": {
+              "cl": 0.18204529565991834,
+              "cf": 0.2938705581431462,
+              "vig": 0.11182526248322788
+            },
+            "direct_ridge_canonical": {
+              "cl": 0.20295291510410607,
+              "cf": 0.3218997827134302,
+              "vig": 0.11894686760932416
+            },
+            "direct_ridge_reconditioned": {
+              "cl": 0.18204529565991834,
+              "cf": 0.28454772660636607,
+              "vig": 0.10250243094644773
+            },
+            "direct_ridge_added": {
+              "cl": 0.18204529565991834,
+              "cf": 0.3009921632692425,
+              "vig": 0.11894686760932416
+            }
+          }
+        },
+        {
+          "id": "standard/209/turn/23/cube",
+          "owner": "opponent",
+          "cube": 2,
+          "checker_network": "att_prim",
+          "canonical_network": "att_prim",
+          "exact_next": false,
+          "rollout_vig_se": 0.005068398629921506,
+          "actual": {
+            "cl": 1.0445550566817823,
+            "cf": 0.9366694614291191,
+            "vig": -0.10788559525266317
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": 0.982894572429359,
+              "cf": 0.8833851218223572,
+              "vig": -0.09950945060700178
+            },
+            "native_canonical": {
+              "cl": 0.982894572429359,
+              "cf": 0.8833851218223572,
+              "vig": -0.09950945060700178
+            },
+            "transfer_life_canonical": {
+              "cl": 0.982894572429359,
+              "cf": 0.8580851109481743,
+              "vig": -0.12480946148118466
+            },
+            "transfer_life_reconditioned": {
+              "cl": 0.982894572429359,
+              "cf": 0.8580851109481743,
+              "vig": -0.12480946148118466
+            },
+            "transfer_life_added": {
+              "cl": 0.982894572429359,
+              "cf": 0.8580851109481743,
+              "vig": -0.12480946148118466
+            },
+            "direct_ridge_canonical": {
+              "cl": 0.982894572429359,
+              "cf": 0.8792102338710137,
+              "vig": -0.10368433855834525
+            },
+            "direct_ridge_reconditioned": {
+              "cl": 0.982894572429359,
+              "cf": 0.8792102338710137,
+              "vig": -0.10368433855834525
+            },
+            "direct_ridge_added": {
+              "cl": 0.982894572429359,
+              "cf": 0.8792102338710137,
+              "vig": -0.10368433855834525
+            }
+          }
+        },
+        {
+          "id": "standard/338/turn/23/cube",
+          "owner": "centered",
+          "cube": 1,
+          "checker_network": "att_race",
+          "canonical_network": "att_race",
+          "exact_next": false,
+          "rollout_vig_se": 0.01122366028589846,
+          "actual": {
+            "cl": -0.3126865999167543,
+            "cf": -0.5211023762822151,
+            "vig": -0.20841577636546083
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": -0.2264320520334877,
+              "cf": -0.3212013840675354,
+              "vig": -0.09476933203404769
+            },
+            "native_canonical": {
+              "cl": -0.2264320520334877,
+              "cf": -0.3212013840675354,
+              "vig": -0.09476933203404769
+            },
+            "transfer_life_canonical": {
+              "cl": -0.2264320520334877,
+              "cf": -0.3364739979403472,
+              "vig": -0.1100419459068595
+            },
+            "transfer_life_reconditioned": {
+              "cl": -0.2264320520334877,
+              "cf": -0.3364739979403472,
+              "vig": -0.1100419459068595
+            },
+            "transfer_life_added": {
+              "cl": -0.2264320520334877,
+              "cf": -0.3364739979403472,
+              "vig": -0.1100419459068595
+            },
+            "direct_ridge_canonical": {
+              "cl": -0.2264320520334877,
+              "cf": -0.33529568071769233,
+              "vig": -0.10886362868420463
+            },
+            "direct_ridge_reconditioned": {
+              "cl": -0.2264320520334877,
+              "cf": -0.33529568071769233,
+              "vig": -0.10886362868420463
+            },
+            "direct_ridge_added": {
+              "cl": -0.2264320520334877,
+              "cf": -0.33529568071769233,
+              "vig": -0.10886362868420463
+            }
+          }
+        },
+        {
+          "id": "standard/38/turn/46/cube",
+          "owner": "player",
+          "cube": 2,
+          "checker_network": "att_race",
+          "canonical_network": "purerace",
+          "exact_next": true,
+          "rollout_vig_se": 0.0,
+          "actual": {
+            "cl": -2.0,
+            "cf": -2.0,
+            "vig": -0.0
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": -2.789769411087036,
+              "cf": -2.789769411087036,
+              "vig": 0.0
+            },
+            "native_canonical": {
+              "cl": -2.039855845272541,
+              "cf": -2.03985595703125,
+              "vig": -1.1175870895385742e-07
+            },
+            "transfer_life_canonical": {
+              "cl": -2.039855845272541,
+              "cf": -2.0,
+              "vig": 0.039855845272541046
+            },
+            "transfer_life_reconditioned": {
+              "cl": -2.789769411087036,
+              "cf": -2.0,
+              "vig": 0.7897694110870361
+            },
+            "transfer_life_added": {
+              "cl": -2.789769411087036,
+              "cf": -2.0,
+              "vig": 0.7897694110870361
+            },
+            "direct_ridge_canonical": {
+              "cl": -2.039855845272541,
+              "cf": -1.9838767424225807,
+              "vig": 0.05597910284996033
+            },
+            "direct_ridge_reconditioned": {
+              "cl": -2.789769411087036,
+              "cf": -1.9838210567831993,
+              "vig": 0.8059483543038368
+            },
+            "direct_ridge_added": {
+              "cl": -2.789769411087036,
+              "cf": -2.0,
+              "vig": 0.7897694110870361
+            }
+          }
+        },
+        {
+          "id": "standard/320/turn/29/cube",
+          "owner": "player",
+          "cube": 2,
+          "checker_network": "race_race",
+          "canonical_network": "race_race",
+          "exact_next": false,
+          "rollout_vig_se": 0.0032666672559438802,
+          "actual": {
+            "cl": -0.3056874798121652,
+            "cf": -0.1746519710868597,
+            "vig": 0.1310355087253055
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": -0.18288088828558102,
+              "cf": -0.039959829300642014,
+              "vig": 0.142921058984939
+            },
+            "native_canonical": {
+              "cl": -0.18288088828558102,
+              "cf": -0.039959829300642014,
+              "vig": 0.142921058984939
+            },
+            "transfer_life_canonical": {
+              "cl": -0.18288088828558102,
+              "cf": -0.03583630171593283,
+              "vig": 0.1470445865696482
+            },
+            "transfer_life_reconditioned": {
+              "cl": -0.18288088828558102,
+              "cf": -0.03583630171593283,
+              "vig": 0.1470445865696482
+            },
+            "transfer_life_added": {
+              "cl": -0.18288088828558102,
+              "cf": -0.03583630171593283,
+              "vig": 0.1470445865696482
+            },
+            "direct_ridge_canonical": {
+              "cl": -0.18288088828558102,
+              "cf": -0.024492904977717167,
+              "vig": 0.15838798330786386
+            },
+            "direct_ridge_reconditioned": {
+              "cl": -0.18288088828558102,
+              "cf": -0.024492904977717167,
+              "vig": 0.15838798330786386
+            },
+            "direct_ridge_added": {
+              "cl": -0.18288088828558102,
+              "cf": -0.024492904977717167,
+              "vig": 0.15838798330786386
+            }
+          }
+        },
+        {
+          "id": "standard/24/turn/49/cube",
+          "owner": "opponent",
+          "cube": 2,
+          "checker_network": "anch_race",
+          "canonical_network": "anch_race",
+          "exact_next": false,
+          "rollout_vig_se": 0.0028218939162528755,
+          "actual": {
+            "cl": -1.5611279624542576,
+            "cf": -1.6433766782283783,
+            "vig": -0.08224871577412074
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": -1.5252952873706818,
+              "cf": -1.578406572341919,
+              "vig": -0.05311128497123718
+            },
+            "native_canonical": {
+              "cl": -1.5252953171730042,
+              "cf": -1.578406572341919,
+              "vig": -0.053111255168914795
+            },
+            "transfer_life_canonical": {
+              "cl": -1.5252953171730042,
+              "cf": -1.560429615544713,
+              "vig": -0.035134298371708894
+            },
+            "transfer_life_reconditioned": {
+              "cl": -1.5252953171730042,
+              "cf": -1.560429615544713,
+              "vig": -0.035134298371708894
+            },
+            "transfer_life_added": {
+              "cl": -1.5252952873706818,
+              "cf": -1.5604295857423907,
+              "vig": -0.035134298371708894
+            },
+            "direct_ridge_canonical": {
+              "cl": -1.5252953171730042,
+              "cf": -1.575132264047717,
+              "vig": -0.04983694687471285
+            },
+            "direct_ridge_reconditioned": {
+              "cl": -1.5252953171730042,
+              "cf": -1.575132264047717,
+              "vig": -0.04983694687471285
+            },
+            "direct_ridge_added": {
+              "cl": -1.5252952873706818,
+              "cf": -1.5751322342453946,
+              "vig": -0.04983694687471285
+            }
+          }
+        },
+        {
+          "id": "standard/496/turn/13/cube",
+          "owner": "player",
+          "cube": 2,
+          "checker_network": "prim_att",
+          "canonical_network": "prim_att",
+          "exact_next": false,
+          "rollout_vig_se": 0.0026050321509747463,
+          "actual": {
+            "cl": -1.5872363461053063,
+            "cf": -1.559030681848526,
+            "vig": 0.028205664256780283
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": -1.4221902490826324,
+              "cf": -1.3840210437774658,
+              "vig": 0.03816920530516654
+            },
+            "native_canonical": {
+              "cl": -1.4221902490826324,
+              "cf": -1.3840210437774658,
+              "vig": 0.03816920530516654
+            },
+            "transfer_life_canonical": {
+              "cl": -1.4221902490826324,
+              "cf": -1.3868908624355567,
+              "vig": 0.03529938664707566
+            },
+            "transfer_life_reconditioned": {
+              "cl": -1.4221902490826324,
+              "cf": -1.3868908624355567,
+              "vig": 0.03529938664707566
+            },
+            "transfer_life_added": {
+              "cl": -1.4221902490826324,
+              "cf": -1.3868908624355567,
+              "vig": 0.03529938664707566
+            },
+            "direct_ridge_canonical": {
+              "cl": -1.4221902490826324,
+              "cf": -1.3675498581388155,
+              "vig": 0.0546403909438169
+            },
+            "direct_ridge_reconditioned": {
+              "cl": -1.4221902490826324,
+              "cf": -1.3675498581388155,
+              "vig": 0.0546403909438169
+            },
+            "direct_ridge_added": {
+              "cl": -1.4221902490826324,
+              "cf": -1.3675498581388155,
+              "vig": 0.0546403909438169
+            }
+          }
+        },
+        {
+          "id": "standard/137/turn/14/cube",
+          "owner": "centered",
+          "cube": 1,
+          "checker_network": "att_att",
+          "canonical_network": "race_att",
+          "exact_next": false,
+          "rollout_vig_se": 0.007653664711575376,
+          "actual": {
+            "cl": -0.5903970272692417,
+            "cf": -0.9557110667228699,
+            "vig": -0.36531403945362817
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": -0.5638240738771856,
+              "cf": -0.8990099430084229,
+              "vig": -0.33518586913123727
+            },
+            "native_canonical": {
+              "cl": -0.5414611597079784,
+              "cf": -0.8472043870927521,
+              "vig": -0.3057432273847738
+            },
+            "transfer_life_canonical": {
+              "cl": -0.5414611597079784,
+              "cf": -0.833464048110072,
+              "vig": -0.29200288840209365
+            },
+            "transfer_life_reconditioned": {
+              "cl": -0.5638240738771856,
+              "cf": -0.8872930881666322,
+              "vig": -0.32346901428944663
+            },
+            "transfer_life_added": {
+              "cl": -0.5638240738771856,
+              "cf": -0.8558269622792792,
+              "vig": -0.29200288840209365
+            },
+            "direct_ridge_canonical": {
+              "cl": -0.5414611597079784,
+              "cf": -0.8330036018954345,
+              "vig": -0.2915424421874562
+            },
+            "direct_ridge_reconditioned": {
+              "cl": -0.5638240738771856,
+              "cf": -0.8863879054949919,
+              "vig": -0.32256383161780633
+            },
+            "direct_ridge_added": {
+              "cl": -0.5638240738771856,
+              "cf": -0.8553665160646418,
+              "vig": -0.2915424421874562
+            }
+          }
+        }
+      ]
+    },
+    "with_exact_settlement": {
+      "estimates": {
+        "native_checker": {
+          "cl_rmse": 0.036835032367565225,
+          "cf_rmse": 0.0581747212819639,
+          "vig_rmse": 0.0348795962706244,
+          "largest_abs_vig_error": [
+            {
+              "id": "standard/457/turn/27/cube",
+              "value": 0.13042066493294918
+            },
+            {
+              "id": "standard/59/turn/18/cube",
+              "value": 0.1251595360534899
+            },
+            {
+              "id": "standard/338/turn/34/cube",
+              "value": 0.12067170884435513
+            }
+          ],
+          "largest_abs_cf_error": [
+            {
+              "id": "standard/439/turn/42/cube",
+              "value": 0.431831571739167
+            },
+            {
+              "id": "standard/338/turn/23/cube",
+              "value": 0.19990099221467972
+            },
+            {
+              "id": "standard/289/turn/40/cube",
+              "value": 0.18907508999109268
+            }
+          ],
+          "largest_excess_cf_squared_error_vs_native_checker": [
+            {
+              "id": "standard/447/turn/25/cube",
+              "value": 0.0
+            },
+            {
+              "id": "standard/144/turn/4/cube",
+              "value": 0.0
+            },
+            {
+              "id": "standard/350/turn/5/cube",
+              "value": 0.0
+            }
+          ]
+        },
+        "native_canonical": {
+          "cl_rmse": 0.036190687591077006,
+          "cf_rmse": 0.057870074347261005,
+          "vig_rmse": 0.034856365928934194,
+          "largest_abs_vig_error": [
+            {
+              "id": "standard/457/turn/27/cube",
+              "value": 0.13042066493294918
+            },
+            {
+              "id": "standard/59/turn/18/cube",
+              "value": 0.1251595360534899
+            },
+            {
+              "id": "standard/289/turn/36/cube",
+              "value": 0.11878963607469617
+            }
+          ],
+          "largest_abs_cf_error": [
+            {
+              "id": "standard/439/turn/42/cube",
+              "value": 0.431831571739167
+            },
+            {
+              "id": "standard/338/turn/23/cube",
+              "value": 0.19990099221467972
+            },
+            {
+              "id": "standard/289/turn/40/cube",
+              "value": 0.18907508999109268
+            }
+          ],
+          "largest_excess_cf_squared_error_vs_native_checker": [
+            {
+              "id": "standard/137/turn/14/cube",
+              "value": 0.00855868209387198
+            },
+            {
+              "id": "standard/232/turn/50/cube",
+              "value": 0.008529432300790063
+            },
+            {
+              "id": "standard/127/turn/10/cube",
+              "value": 0.006766070015509662
+            }
+          ]
+        },
+        "transfer_life_canonical": {
+          "cl_rmse": 0.036190687591077006,
+          "cf_rmse": 0.052507587471795424,
+          "vig_rmse": 0.027044927497813637,
+          "largest_abs_vig_error": [
+            {
+              "id": "standard/413/turn/15/cube",
+              "value": 0.11145181338413211
+            },
+            {
+              "id": "standard/289/turn/40/cube",
+              "value": 0.10853128529247569
+            },
+            {
+              "id": "standard/338/turn/23/cube",
+              "value": 0.09837383045860132
+            }
+          ],
+          "largest_abs_cf_error": [
+            {
+              "id": "standard/439/turn/42/cube",
+              "value": 0.4129694594527826
+            },
+            {
+              "id": "standard/289/turn/40/cube",
+              "value": 0.21937943160286127
+            },
+            {
+              "id": "standard/338/turn/23/cube",
+              "value": 0.1846283783418679
+            }
+          ],
+          "largest_excess_cf_squared_error_vs_native_checker": [
+            {
+              "id": "standard/289/turn/40/cube",
+              "value": 0.012377945355254695
+            },
+            {
+              "id": "standard/137/turn/14/cube",
+              "value": 0.011729316129236719
+            },
+            {
+              "id": "standard/232/turn/50/cube",
+              "value": 0.008464753069677729
+            }
+          ]
+        },
+        "transfer_life_reconditioned": {
+          "cl_rmse": 0.03683503261041253,
+          "cf_rmse": 0.05247468519495627,
+          "vig_rmse": 0.027359938152682776,
+          "largest_abs_vig_error": [
+            {
+              "id": "standard/26/turn/14/cube",
+              "value": 0.133871685829816
+            },
+            {
+              "id": "standard/413/turn/15/cube",
+              "value": 0.11145181338413211
+            },
+            {
+              "id": "standard/338/turn/22/cube",
+              "value": 0.11073012858737116
+            }
+          ],
+          "largest_abs_cf_error": [
+            {
+              "id": "standard/439/turn/42/cube",
+              "value": 0.4129694594527826
+            },
+            {
+              "id": "standard/289/turn/40/cube",
+              "value": 0.21937943160286127
+            },
+            {
+              "id": "standard/338/turn/23/cube",
+              "value": 0.1846283783418679
+            }
+          ],
+          "largest_excess_cf_squared_error_vs_native_checker": [
+            {
+              "id": "standard/289/turn/40/cube",
+              "value": 0.012377945355254695
+            },
+            {
+              "id": "standard/209/turn/23/cube",
+              "value": 0.003336279293183232
+            },
+            {
+              "id": "standard/24/turn/49/cube",
+              "value": 0.002659100548950153
+            }
+          ]
+        },
+        "transfer_life_added": {
+          "cl_rmse": 0.036835032367565225,
+          "cf_rmse": 0.05187918555805514,
+          "vig_rmse": 0.027044927497813637,
+          "largest_abs_vig_error": [
+            {
+              "id": "standard/413/turn/15/cube",
+              "value": 0.11145181338413211
+            },
+            {
+              "id": "standard/289/turn/40/cube",
+              "value": 0.10853128529247569
+            },
+            {
+              "id": "standard/338/turn/23/cube",
+              "value": 0.09837383045860132
+            }
+          ],
+          "largest_abs_cf_error": [
+            {
+              "id": "standard/439/turn/42/cube",
+              "value": 0.4129694594527826
+            },
+            {
+              "id": "standard/289/turn/40/cube",
+              "value": 0.21937943160286127
+            },
+            {
+              "id": "standard/338/turn/23/cube",
+              "value": 0.1846283783418679
+            }
+          ],
+          "largest_excess_cf_squared_error_vs_native_checker": [
+            {
+              "id": "standard/289/turn/40/cube",
+              "value": 0.012377945355254695
+            },
+            {
+              "id": "standard/137/turn/14/cube",
+              "value": 0.006761816890017097
+            },
+            {
+              "id": "standard/209/turn/23/cube",
+              "value": 0.003336279293183232
+            }
+          ],
+          "clamped_count": 0,
+          "max_clamp": 2.7755575615628914e-17,
+          "largest_clamps": []
+        },
+        "direct_ridge_canonical": {
+          "cl_rmse": 0.036190687591077006,
+          "cf_rmse": 0.05282353339323231,
+          "vig_rmse": 0.02728412413529451,
+          "largest_abs_vig_error": [
+            {
+              "id": "standard/338/turn/23/cube",
+              "value": 0.0995521476812562
+            },
+            {
+              "id": "standard/439/turn/42/cube",
+              "value": 0.09428806527678765
+            },
+            {
+              "id": "standard/413/turn/15/cube",
+              "value": 0.093776345164819
+            }
+          ],
+          "largest_abs_cf_error": [
+            {
+              "id": "standard/439/turn/42/cube",
+              "value": 0.4210843342642079
+            },
+            {
+              "id": "standard/496/turn/13/cube",
+              "value": 0.19148082370971053
+            },
+            {
+              "id": "standard/338/turn/23/cube",
+              "value": 0.18580669556452278
+            }
+          ],
+          "largest_excess_cf_squared_error_vs_native_checker": [
+            {
+              "id": "standard/137/turn/14/cube",
+              "value": 0.011842104493895252
+            },
+            {
+              "id": "standard/232/turn/50/cube",
+              "value": 0.007347451237259616
+            },
+            {
+              "id": "standard/496/turn/13/cube",
+              "value": 0.006036532430785765
+            }
+          ]
+        },
+        "direct_ridge_reconditioned": {
+          "cl_rmse": 0.03683503261041253,
+          "cf_rmse": 0.053073286615463594,
+          "vig_rmse": 0.027370153541442652,
+          "largest_abs_vig_error": [
+            {
+              "id": "standard/338/turn/22/cube",
+              "value": 0.10270953628046478
+            },
+            {
+              "id": "standard/338/turn/23/cube",
+              "value": 0.0995521476812562
+            },
+            {
+              "id": "standard/439/turn/42/cube",
+              "value": 0.09428806527678765
+            }
+          ],
+          "largest_abs_cf_error": [
+            {
+              "id": "standard/439/turn/42/cube",
+              "value": 0.4210843342642079
+            },
+            {
+              "id": "standard/496/turn/13/cube",
+              "value": 0.19148082370971053
+            },
+            {
+              "id": "standard/338/turn/23/cube",
+              "value": 0.18580669556452278
+            }
+          ],
+          "largest_excess_cf_squared_error_vs_native_checker": [
+            {
+              "id": "standard/496/turn/13/cube",
+              "value": 0.006036532430785765
+            },
+            {
+              "id": "standard/494/turn/9/cube",
+              "value": 0.004572063246328476
+            },
+            {
+              "id": "standard/320/turn/29/cube",
+              "value": 0.004405772075811269
+            }
+          ]
+        },
+        "direct_ridge_added": {
+          "cl_rmse": 0.036835032367565225,
+          "cf_rmse": 0.05256473189094764,
+          "vig_rmse": 0.02728412413529451,
+          "largest_abs_vig_error": [
+            {
+              "id": "standard/338/turn/23/cube",
+              "value": 0.0995521476812562
+            },
+            {
+              "id": "standard/439/turn/42/cube",
+              "value": 0.09428806527678765
+            },
+            {
+              "id": "standard/413/turn/15/cube",
+              "value": 0.093776345164819
+            }
+          ],
+          "largest_abs_cf_error": [
+            {
+              "id": "standard/439/turn/42/cube",
+              "value": 0.4210843342642079
+            },
+            {
+              "id": "standard/496/turn/13/cube",
+              "value": 0.19148082370971053
+            },
+            {
+              "id": "standard/338/turn/23/cube",
+              "value": 0.18580669556452278
+            }
+          ],
+          "largest_excess_cf_squared_error_vs_native_checker": [
+            {
+              "id": "standard/137/turn/14/cube",
+              "value": 0.006854011416320683
+            },
+            {
+              "id": "standard/496/turn/13/cube",
+              "value": 0.006036532430785765
+            },
+            {
+              "id": "standard/494/turn/9/cube",
+              "value": 0.004572073981752809
+            }
+          ],
+          "clamped_count": 0,
+          "max_clamp": 0.0,
+          "largest_clamps": []
+        }
+      },
+      "examples": [
+        {
+          "id": "standard/447/turn/25/cube",
+          "owner": "opponent",
+          "cube": 2,
+          "checker_network": "bg_deep",
+          "canonical_network": "bg_deep",
+          "exact_next": false,
+          "rollout_vig_se": 0.0022542634910686756,
+          "actual": {
+            "cl": 1.2957994441543956,
+            "cf": 1.271607130765915,
+            "vig": -0.024192313388480713
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": 1.3024295952054672,
+              "cf": 1.2794859409332275,
+              "vig": -0.022943654272239655
+            },
+            "native_canonical": {
+              "cl": 1.3024295952054672,
+              "cf": 1.2794859409332275,
+              "vig": -0.022943654272239655
+            },
+            "transfer_life_canonical": {
+              "cl": 1.3024295952054672,
+              "cf": 1.2780668033954452,
+              "vig": -0.02436279181002199
+            },
+            "transfer_life_reconditioned": {
+              "cl": 1.3024295952054672,
+              "cf": 1.2780668033954452,
+              "vig": -0.02436279181002199
+            },
+            "transfer_life_added": {
+              "cl": 1.3024295952054672,
+              "cf": 1.2780668033954452,
+              "vig": -0.02436279181002199
+            },
+            "direct_ridge_canonical": {
+              "cl": 1.3024295952054672,
+              "cf": 1.297916803714699,
+              "vig": -0.004512791490768109
+            },
+            "direct_ridge_reconditioned": {
+              "cl": 1.3024295952054672,
+              "cf": 1.297916803714699,
+              "vig": -0.004512791490768109
+            },
+            "direct_ridge_added": {
+              "cl": 1.3024295952054672,
+              "cf": 1.297916803714699,
+              "vig": -0.004512791490768109
+            }
+          }
+        },
+        {
+          "id": "standard/144/turn/4/cube",
+          "owner": "centered",
+          "cube": 1,
+          "checker_network": "att_anch",
+          "canonical_network": "att_anch",
+          "exact_next": false,
+          "rollout_vig_se": 0.016601985351608742,
+          "actual": {
+            "cl": 0.12568573915768996,
+            "cf": 0.17223443277180195,
+            "vig": 0.046548693614111986
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": 0.15211319085210562,
+              "cf": 0.17815633118152618,
+              "vig": 0.026043140329420567
+            },
+            "native_canonical": {
+              "cl": 0.15211319085210562,
+              "cf": 0.17815633118152618,
+              "vig": 0.026043140329420567
+            },
+            "transfer_life_canonical": {
+              "cl": 0.15211319085210562,
+              "cf": 0.19364083033801538,
+              "vig": 0.04152763948590976
+            },
+            "transfer_life_reconditioned": {
+              "cl": 0.15211319085210562,
+              "cf": 0.19364083033801538,
+              "vig": 0.04152763948590976
+            },
+            "transfer_life_added": {
+              "cl": 0.15211319085210562,
+              "cf": 0.19364083033801538,
+              "vig": 0.04152763948590976
+            },
+            "direct_ridge_canonical": {
+              "cl": 0.15211319085210562,
+              "cf": 0.1994245328574955,
+              "vig": 0.04731134200538989
+            },
+            "direct_ridge_reconditioned": {
+              "cl": 0.15211319085210562,
+              "cf": 0.1994245328574955,
+              "vig": 0.04731134200538989
+            },
+            "direct_ridge_added": {
+              "cl": 0.15211319085210562,
+              "cf": 0.1994245328574955,
+              "vig": 0.04731134200538989
+            }
+          }
+        },
+        {
+          "id": "standard/350/turn/5/cube",
+          "owner": "centered",
+          "cube": 1,
+          "checker_network": "anch_att",
+          "canonical_network": "att_att",
+          "exact_next": false,
+          "rollout_vig_se": 0.0077053821206020945,
+          "actual": {
+            "cl": -0.31553547068375404,
+            "cf": -0.441278088837862,
+            "vig": -0.12574261815410798
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": -0.28482182906009257,
+              "cf": -0.358071506023407,
+              "vig": -0.07324967696331441
+            },
+            "native_canonical": {
+              "cl": -0.2738560331054032,
+              "cf": -0.3415815234184265,
+              "vig": -0.06772549031302333
+            },
+            "transfer_life_canonical": {
+              "cl": -0.2738560331054032,
+              "cf": -0.3756120763385669,
+              "vig": -0.10175604323316373
+            },
+            "transfer_life_reconditioned": {
+              "cl": -0.28482182906009257,
+              "cf": -0.39452429811451284,
+              "vig": -0.10970246905442027
+            },
+            "transfer_life_added": {
+              "cl": -0.28482182906009257,
+              "cf": -0.3865778722932563,
+              "vig": -0.10175604323316373
+            },
+            "direct_ridge_canonical": {
+              "cl": -0.2738560331054032,
+              "cf": -0.3651417862722539,
+              "vig": -0.09128575316685072
+            },
+            "direct_ridge_reconditioned": {
+              "cl": -0.28482182906009257,
+              "cf": -0.3824575322694628,
+              "vig": -0.0976357032093702
+            },
+            "direct_ridge_added": {
+              "cl": -0.28482182906009257,
+              "cf": -0.3761075822269433,
+              "vig": -0.09128575316685072
+            }
+          }
+        },
+        {
+          "id": "standard/289/turn/36/cube",
+          "owner": "player",
+          "cube": 2,
+          "checker_network": "prim_att",
+          "canonical_network": "prim_att",
+          "exact_next": false,
+          "rollout_vig_se": 0.00599118431413012,
+          "actual": {
+            "cl": 0.09627979340856854,
+            "cf": 0.43126963824033737,
+            "vig": 0.33498984483176886
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": 0.03548916568979621,
+              "cf": 0.2516893744468689,
+              "vig": 0.2162002087570727
+            },
+            "native_canonical": {
+              "cl": 0.03548916568979621,
+              "cf": 0.2516893744468689,
+              "vig": 0.2162002087570727
+            },
+            "transfer_life_canonical": {
+              "cl": 0.03548916568979621,
+              "cf": 0.28572192802837737,
+              "vig": 0.25023276233858116
+            },
+            "transfer_life_reconditioned": {
+              "cl": 0.03548916568979621,
+              "cf": 0.28572192802837737,
+              "vig": 0.25023276233858116
+            },
+            "transfer_life_added": {
+              "cl": 0.03548916568979621,
+              "cf": 0.28572192802837737,
+              "vig": 0.25023276233858116
+            },
+            "direct_ridge_canonical": {
+              "cl": 0.03548916568979621,
+              "cf": 0.29249149847942446,
+              "vig": 0.25700233278962825
+            },
+            "direct_ridge_reconditioned": {
+              "cl": 0.03548916568979621,
+              "cf": 0.29249149847942446,
+              "vig": 0.25700233278962825
+            },
+            "direct_ridge_added": {
+              "cl": 0.03548916568979621,
+              "cf": 0.29249149847942446,
+              "vig": 0.25700233278962825
+            }
+          }
+        },
+        {
+          "id": "standard/127/turn/10/cube",
+          "owner": "centered",
+          "cube": 1,
+          "checker_network": "anch_race",
+          "canonical_network": "race_race",
+          "exact_next": false,
+          "rollout_vig_se": 0.0035642877801907763,
+          "actual": {
+            "cl": -0.25242983842591815,
+            "cf": -0.4163382947444916,
+            "vig": -0.16390845631857343
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": -0.270255137962522,
+              "cf": -0.39239880442619324,
+              "vig": -0.12214366646367125
+            },
+            "native_canonical": {
+              "cl": -0.22643103229347616,
+              "cf": -0.3306693434715271,
+              "vig": -0.10423831117805094
+            },
+            "transfer_life_canonical": {
+              "cl": -0.22643103229347616,
+              "cf": -0.34739520051690376,
+              "vig": -0.12096416822342759
+            },
+            "transfer_life_reconditioned": {
+              "cl": -0.270255137962522,
+              "cf": -0.41545591818816696,
+              "vig": -0.14520078022564498
+            },
+            "transfer_life_added": {
+              "cl": -0.270255137962522,
+              "cf": -0.3912193061859496,
+              "vig": -0.12096416822342759
+            },
+            "direct_ridge_canonical": {
+              "cl": -0.22643103229347616,
+              "cf": -0.35046376238059196,
+              "vig": -0.1240327300871158
+            },
+            "direct_ridge_reconditioned": {
+              "cl": -0.270255137962522,
+              "cf": -0.4159525202467975,
+              "vig": -0.14569738228427553
+            },
+            "direct_ridge_added": {
+              "cl": -0.270255137962522,
+              "cf": -0.3942878680496378,
+              "vig": -0.1240327300871158
+            }
+          }
+        },
+        {
+          "id": "standard/413/turn/15/cube",
+          "owner": "centered",
+          "cube": 1,
+          "checker_network": "att_race",
+          "canonical_network": "att_race",
+          "exact_next": false,
+          "rollout_vig_se": 0.006450328509734004,
+          "actual": {
+            "cl": 0.07392650615369381,
+            "cf": 0.22952747531235218,
+            "vig": 0.15560096915865837
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": 0.04755397280678153,
+              "cf": 0.09134334325790405,
+              "vig": 0.04378937045112252
+            },
+            "native_canonical": {
+              "cl": 0.04755397280678153,
+              "cf": 0.09134334325790405,
+              "vig": 0.04378937045112252
+            },
+            "transfer_life_canonical": {
+              "cl": 0.04755397280678153,
+              "cf": 0.09170312858130779,
+              "vig": 0.04414915577452626
+            },
+            "transfer_life_reconditioned": {
+              "cl": 0.04755397280678153,
+              "cf": 0.09170312858130779,
+              "vig": 0.04414915577452626
+            },
+            "transfer_life_added": {
+              "cl": 0.04755397280678153,
+              "cf": 0.09170312858130779,
+              "vig": 0.04414915577452626
+            },
+            "direct_ridge_canonical": {
+              "cl": 0.04755397280678153,
+              "cf": 0.1093785968006209,
+              "vig": 0.06182462399383937
+            },
+            "direct_ridge_reconditioned": {
+              "cl": 0.04755397280678153,
+              "cf": 0.1093785968006209,
+              "vig": 0.06182462399383937
+            },
+            "direct_ridge_added": {
+              "cl": 0.04755397280678153,
+              "cf": 0.1093785968006209,
+              "vig": 0.06182462399383937
+            }
+          }
+        },
+        {
+          "id": "standard/457/turn/27/cube",
+          "owner": "player",
+          "cube": 2,
+          "checker_network": "prim_anch",
+          "canonical_network": "prim_anch",
+          "exact_next": false,
+          "rollout_vig_se": 0.005421659077109098,
+          "actual": {
+            "cl": 0.4900174051035217,
+            "cf": 0.8708189725875854,
+            "vig": 0.38080156748406374
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": 0.4740139553323388,
+              "cf": 0.7243948578834534,
+              "vig": 0.25038090255111456
+            },
+            "native_canonical": {
+              "cl": 0.4740139553323388,
+              "cf": 0.7243948578834534,
+              "vig": 0.25038090255111456
+            },
+            "transfer_life_canonical": {
+              "cl": 0.4740139553323388,
+              "cf": 0.7956525061985236,
+              "vig": 0.32163855086618476
+            },
+            "transfer_life_reconditioned": {
+              "cl": 0.4740139553323388,
+              "cf": 0.7956525061985236,
+              "vig": 0.32163855086618476
+            },
+            "transfer_life_added": {
+              "cl": 0.4740139553323388,
+              "cf": 0.7956525061985236,
+              "vig": 0.32163855086618476
+            },
+            "direct_ridge_canonical": {
+              "cl": 0.4740139553323388,
+              "cf": 0.7700656586399592,
+              "vig": 0.29605170330762043
+            },
+            "direct_ridge_reconditioned": {
+              "cl": 0.4740139553323388,
+              "cf": 0.7700656586399592,
+              "vig": 0.29605170330762043
+            },
+            "direct_ridge_added": {
+              "cl": 0.4740139553323388,
+              "cf": 0.7700656586399592,
+              "vig": 0.29605170330762043
+            }
+          }
+        },
+        {
+          "id": "standard/439/turn/42/cube",
+          "owner": "opponent",
+          "cube": 4,
+          "checker_network": "att_prim",
+          "canonical_network": "att_prim",
+          "exact_next": false,
+          "rollout_vig_se": 0.012264682856020009,
+          "actual": {
+            "cl": 0.1631543664830297,
+            "cf": -0.08083144156262279,
+            "vig": -0.24398580804565248
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": 0.4899506354704499,
+              "cf": 0.3510001301765442,
+              "vig": -0.13895050529390574
+            },
+            "native_canonical": {
+              "cl": 0.4899506354704499,
+              "cf": 0.3510001301765442,
+              "vig": -0.13895050529390574
+            },
+            "transfer_life_canonical": {
+              "cl": 0.4899506354704499,
+              "cf": 0.3321380178901598,
+              "vig": -0.15781261758029014
+            },
+            "transfer_life_reconditioned": {
+              "cl": 0.4899506354704499,
+              "cf": 0.3321380178901598,
+              "vig": -0.15781261758029014
+            },
+            "transfer_life_added": {
+              "cl": 0.4899506354704499,
+              "cf": 0.3321380178901598,
+              "vig": -0.15781261758029014
+            },
+            "direct_ridge_canonical": {
+              "cl": 0.4899506354704499,
+              "cf": 0.3402528927015851,
+              "vig": -0.14969774276886483
+            },
+            "direct_ridge_reconditioned": {
+              "cl": 0.4899506354704499,
+              "cf": 0.3402528927015851,
+              "vig": -0.14969774276886483
+            },
+            "direct_ridge_added": {
+              "cl": 0.4899506354704499,
+              "cf": 0.3402528927015851,
+              "vig": -0.14969774276886483
+            }
+          }
+        },
+        {
+          "id": "standard/232/turn/50/cube",
+          "owner": "opponent",
+          "cube": 4,
+          "checker_network": "att_anch",
+          "canonical_network": "race_anch",
+          "exact_next": false,
+          "rollout_vig_se": 0.0018064918267579368,
+          "actual": {
+            "cl": 1.4448399005596817,
+            "cf": 1.4313943535089493,
+            "vig": -0.01344554705073242
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": 1.4625988439656794,
+              "cf": 1.4404677152633667,
+              "vig": -0.022131128702312708
+            },
+            "native_canonical": {
+              "cl": 1.3681791323469952,
+              "cf": 1.3385947942733765,
+              "vig": -0.02958433807361871
+            },
+            "transfer_life_canonical": {
+              "cl": 1.3681791323469952,
+              "cf": 1.3389439399717225,
+              "vig": -0.029235192375272723
+            },
+            "transfer_life_reconditioned": {
+              "cl": 1.4625988439656794,
+              "cf": 1.4407288778095304,
+              "vig": -0.021869966156149
+            },
+            "transfer_life_added": {
+              "cl": 1.4625988439656794,
+              "cf": 1.4333636515904067,
+              "vig": -0.029235192375272723
+            },
+            "direct_ridge_canonical": {
+              "cl": 1.3681791323469952,
+              "cf": 1.3451981985437413,
+              "vig": -0.022980933803253834
+            },
+            "direct_ridge_reconditioned": {
+              "cl": 1.4625988439656794,
+              "cf": 1.4475763409305813,
+              "vig": -0.015022503035098111
+            },
+            "direct_ridge_added": {
+              "cl": 1.4625988439656794,
+              "cf": 1.4396179101624256,
+              "vig": -0.022980933803253834
+            }
+          }
+        },
+        {
+          "id": "standard/59/turn/18/cube",
+          "owner": "centered",
+          "cube": 1,
+          "checker_network": "att_anch",
+          "canonical_network": "att_anch",
+          "exact_next": false,
+          "rollout_vig_se": 0.005231334740837203,
+          "actual": {
+            "cl": 0.3121902807598766,
+            "cf": 0.5818268582224846,
+            "vig": 0.269636577462608
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": 0.3354899268888403,
+              "cf": 0.4799669682979584,
+              "vig": 0.1444770414091181
+            },
+            "native_canonical": {
+              "cl": 0.3354899268888403,
+              "cf": 0.4799669682979584,
+              "vig": 0.1444770414091181
+            },
+            "transfer_life_canonical": {
+              "cl": 0.3354899268888403,
+              "cf": 0.5110720196115618,
+              "vig": 0.17558209272272152
+            },
+            "transfer_life_reconditioned": {
+              "cl": 0.3354899268888403,
+              "cf": 0.5110720196115618,
+              "vig": 0.17558209272272152
+            },
+            "transfer_life_added": {
+              "cl": 0.3354899268888403,
+              "cf": 0.5110720196115618,
+              "vig": 0.17558209272272152
+            },
+            "direct_ridge_canonical": {
+              "cl": 0.3354899268888403,
+              "cf": 0.5246169393034634,
+              "vig": 0.18912701241462315
+            },
+            "direct_ridge_reconditioned": {
+              "cl": 0.3354899268888403,
+              "cf": 0.5246169393034634,
+              "vig": 0.18912701241462315
+            },
+            "direct_ridge_added": {
+              "cl": 0.3354899268888403,
+              "cf": 0.5246169393034634,
+              "vig": 0.18912701241462315
+            }
+          }
+        },
+        {
+          "id": "standard/494/turn/9/cube",
+          "owner": "centered",
+          "cube": 1,
+          "checker_network": "race_att",
+          "canonical_network": "race_att",
+          "exact_next": false,
+          "rollout_vig_se": 0.010578392180161619,
+          "actual": {
+            "cl": -0.5992238100167347,
+            "cf": -0.9958089292049408,
+            "vig": -0.39658511918820605
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": -0.5729968652594835,
+              "cf": -0.9363288283348083,
+              "vig": -0.3633319630753249
+            },
+            "native_canonical": {
+              "cl": -0.5729969248641282,
+              "cf": -0.9363288189768966,
+              "vig": -0.36333189411276834
+            },
+            "transfer_life_canonical": {
+              "cl": -0.5729969248641282,
+              "cf": -0.9373128776193387,
+              "vig": -0.36431595275521045
+            },
+            "transfer_life_reconditioned": {
+              "cl": -0.5729969248641282,
+              "cf": -0.9373128776193387,
+              "vig": -0.36431595275521045
+            },
+            "transfer_life_added": {
+              "cl": -0.5729968652594835,
+              "cf": -0.9373128180146939,
+              "vig": -0.36431595275521045
+            },
+            "direct_ridge_canonical": {
+              "cl": -0.5729969248641282,
+              "cf": -0.9057536925673659,
+              "vig": -0.3327567677032377
+            },
+            "direct_ridge_reconditioned": {
+              "cl": -0.5729969248641282,
+              "cf": -0.9057536925673659,
+              "vig": -0.3327567677032377
+            },
+            "direct_ridge_added": {
+              "cl": -0.5729968652594835,
+              "cf": -0.9057536329627212,
+              "vig": -0.3327567677032377
+            }
+          }
+        },
+        {
+          "id": "standard/338/turn/34/cube",
+          "owner": "centered",
+          "cube": 1,
+          "checker_network": "race_race",
+          "canonical_network": "prim_anch",
+          "exact_next": false,
+          "rollout_vig_se": 0.006622328080723227,
+          "actual": {
+            "cl": 0.490499601282892,
+            "cf": 0.8186386451125145,
+            "vig": 0.3281390438296225
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": 0.4921353881363757,
+              "cf": 0.6996027231216431,
+              "vig": 0.20746733498526737
+            },
+            "native_canonical": {
+              "cl": 0.5280626481107902,
+              "cf": 0.7499387264251709,
+              "vig": 0.22187607831438072
+            },
+            "transfer_life_canonical": {
+              "cl": 0.5280626481107902,
+              "cf": 0.8559889781676914,
+              "vig": 0.3279263300569012
+            },
+            "transfer_life_reconditioned": {
+              "cl": 0.4921353881363757,
+              "cf": 0.7981999165338393,
+              "vig": 0.30606452839746356
+            },
+            "transfer_life_added": {
+              "cl": 0.4921353881363757,
+              "cf": 0.8200617181932769,
+              "vig": 0.3279263300569012
+            },
+            "direct_ridge_canonical": {
+              "cl": 0.5280626481107902,
+              "cf": 0.8086061063294281,
+              "vig": 0.2805434582186379
+            },
+            "direct_ridge_reconditioned": {
+              "cl": 0.4921353881363757,
+              "cf": 0.7550846845900274,
+              "vig": 0.2629492964536517
+            },
+            "direct_ridge_added": {
+              "cl": 0.4921353881363757,
+              "cf": 0.7726788463550136,
+              "vig": 0.2805434582186379
+            }
+          }
+        },
+        {
+          "id": "standard/26/turn/14/cube",
+          "owner": "centered",
+          "cube": 1,
+          "checker_network": "att_race",
+          "canonical_network": "att_anch",
+          "exact_next": false,
+          "rollout_vig_se": 0.003742457633070721,
+          "actual": {
+            "cl": 0.7322672708227667,
+            "cf": 0.8840642422437668,
+            "vig": 0.15179697142100013
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": 0.671301374444738,
+              "cf": 0.8168433308601379,
+              "vig": 0.1455419564153999
+            },
+            "native_canonical": {
+              "cl": 0.7054752996191382,
+              "cf": 0.8229599595069885,
+              "vig": 0.11748465988785028
+            },
+            "transfer_life_canonical": {
+              "cl": 0.7054752996191382,
+              "cf": 0.9515591298830952,
+              "vig": 0.24608383026395697
+            },
+            "transfer_life_reconditioned": {
+              "cl": 0.671301374444738,
+              "cf": 0.9569700316955542,
+              "vig": 0.28566865725081614
+            },
+            "transfer_life_added": {
+              "cl": 0.671301374444738,
+              "cf": 0.917385204708695,
+              "vig": 0.24608383026395697
+            },
+            "direct_ridge_canonical": {
+              "cl": 0.7054752996191382,
+              "cf": 0.8962511766785397,
+              "vig": 0.19077587705940147
+            },
+            "direct_ridge_reconditioned": {
+              "cl": 0.671301374444738,
+              "cf": 0.8923817240407317,
+              "vig": 0.22108034959599365
+            },
+            "direct_ridge_added": {
+              "cl": 0.671301374444738,
+              "cf": 0.8620772515041395,
+              "vig": 0.19077587705940147
+            }
+          }
+        },
+        {
+          "id": "standard/289/turn/40/cube",
+          "owner": "player",
+          "cube": 2,
+          "checker_network": "prim_race",
+          "canonical_network": "prim_race",
+          "exact_next": false,
+          "rollout_vig_se": 0.00647968909886902,
+          "actual": {
+            "cl": 0.37772397806992036,
+            "cf": 0.6998039856553078,
+            "vig": 0.3220800075853874
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": 0.2668758317595348,
+              "cf": 0.5107288956642151,
+              "vig": 0.2438530639046803
+            },
+            "native_canonical": {
+              "cl": 0.2668758317595348,
+              "cf": 0.5107288956642151,
+              "vig": 0.2438530639046803
+            },
+            "transfer_life_canonical": {
+              "cl": 0.2668758317595348,
+              "cf": 0.4804245540524465,
+              "vig": 0.21354872229291172
+            },
+            "transfer_life_reconditioned": {
+              "cl": 0.2668758317595348,
+              "cf": 0.4804245540524465,
+              "vig": 0.21354872229291172
+            },
+            "transfer_life_added": {
+              "cl": 0.2668758317595348,
+              "cf": 0.4804245540524465,
+              "vig": 0.21354872229291172
+            },
+            "direct_ridge_canonical": {
+              "cl": 0.2668758317595348,
+              "cf": 0.5624669920225678,
+              "vig": 0.295591160263033
+            },
+            "direct_ridge_reconditioned": {
+              "cl": 0.2668758317595348,
+              "cf": 0.5624669920225678,
+              "vig": 0.295591160263033
+            },
+            "direct_ridge_added": {
+              "cl": 0.2668758317595348,
+              "cf": 0.5624669920225678,
+              "vig": 0.295591160263033
+            }
+          }
+        },
+        {
+          "id": "standard/338/turn/22/cube",
+          "owner": "centered",
+          "cube": 1,
+          "checker_network": "anch_att",
+          "canonical_network": "race_att",
+          "exact_next": false,
+          "rollout_vig_se": 0.006042547866549199,
+          "actual": {
+            "cl": 0.24871603772337245,
+            "cf": 0.45392800495028496,
+            "vig": 0.2052119672269125
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": 0.18204529565991834,
+              "cf": 0.26785001158714294,
+              "vig": 0.0858047159272246
+            },
+            "native_canonical": {
+              "cl": 0.20295291510410607,
+              "cf": 0.30384111404418945,
+              "vig": 0.10088819894008338
+            },
+            "transfer_life_canonical": {
+              "cl": 0.20295291510410607,
+              "cf": 0.31477817758733395,
+              "vig": 0.11182526248322788
+            },
+            "transfer_life_reconditioned": {
+              "cl": 0.18204529565991834,
+              "cf": 0.2765271342994597,
+              "vig": 0.09448183863954135
+            },
+            "transfer_life_added": {
+              "cl": 0.18204529565991834,
+              "cf": 0.2938705581431462,
+              "vig": 0.11182526248322788
+            },
+            "direct_ridge_canonical": {
+              "cl": 0.20295291510410607,
+              "cf": 0.3218997827134302,
+              "vig": 0.11894686760932416
+            },
+            "direct_ridge_reconditioned": {
+              "cl": 0.18204529565991834,
+              "cf": 0.28454772660636607,
+              "vig": 0.10250243094644773
+            },
+            "direct_ridge_added": {
+              "cl": 0.18204529565991834,
+              "cf": 0.3009921632692425,
+              "vig": 0.11894686760932416
+            }
+          }
+        },
+        {
+          "id": "standard/209/turn/23/cube",
+          "owner": "opponent",
+          "cube": 2,
+          "checker_network": "att_prim",
+          "canonical_network": "att_prim",
+          "exact_next": false,
+          "rollout_vig_se": 0.005068398629921506,
+          "actual": {
+            "cl": 1.0445550566817823,
+            "cf": 0.9366694614291191,
+            "vig": -0.10788559525266317
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": 0.982894572429359,
+              "cf": 0.8833851218223572,
+              "vig": -0.09950945060700178
+            },
+            "native_canonical": {
+              "cl": 0.982894572429359,
+              "cf": 0.8833851218223572,
+              "vig": -0.09950945060700178
+            },
+            "transfer_life_canonical": {
+              "cl": 0.982894572429359,
+              "cf": 0.8580851109481743,
+              "vig": -0.12480946148118466
+            },
+            "transfer_life_reconditioned": {
+              "cl": 0.982894572429359,
+              "cf": 0.8580851109481743,
+              "vig": -0.12480946148118466
+            },
+            "transfer_life_added": {
+              "cl": 0.982894572429359,
+              "cf": 0.8580851109481743,
+              "vig": -0.12480946148118466
+            },
+            "direct_ridge_canonical": {
+              "cl": 0.982894572429359,
+              "cf": 0.8792102338710137,
+              "vig": -0.10368433855834525
+            },
+            "direct_ridge_reconditioned": {
+              "cl": 0.982894572429359,
+              "cf": 0.8792102338710137,
+              "vig": -0.10368433855834525
+            },
+            "direct_ridge_added": {
+              "cl": 0.982894572429359,
+              "cf": 0.8792102338710137,
+              "vig": -0.10368433855834525
+            }
+          }
+        },
+        {
+          "id": "standard/338/turn/23/cube",
+          "owner": "centered",
+          "cube": 1,
+          "checker_network": "att_race",
+          "canonical_network": "att_race",
+          "exact_next": false,
+          "rollout_vig_se": 0.01122366028589846,
+          "actual": {
+            "cl": -0.3126865999167543,
+            "cf": -0.5211023762822151,
+            "vig": -0.20841577636546083
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": -0.2264320520334877,
+              "cf": -0.3212013840675354,
+              "vig": -0.09476933203404769
+            },
+            "native_canonical": {
+              "cl": -0.2264320520334877,
+              "cf": -0.3212013840675354,
+              "vig": -0.09476933203404769
+            },
+            "transfer_life_canonical": {
+              "cl": -0.2264320520334877,
+              "cf": -0.3364739979403472,
+              "vig": -0.1100419459068595
+            },
+            "transfer_life_reconditioned": {
+              "cl": -0.2264320520334877,
+              "cf": -0.3364739979403472,
+              "vig": -0.1100419459068595
+            },
+            "transfer_life_added": {
+              "cl": -0.2264320520334877,
+              "cf": -0.3364739979403472,
+              "vig": -0.1100419459068595
+            },
+            "direct_ridge_canonical": {
+              "cl": -0.2264320520334877,
+              "cf": -0.33529568071769233,
+              "vig": -0.10886362868420463
+            },
+            "direct_ridge_reconditioned": {
+              "cl": -0.2264320520334877,
+              "cf": -0.33529568071769233,
+              "vig": -0.10886362868420463
+            },
+            "direct_ridge_added": {
+              "cl": -0.2264320520334877,
+              "cf": -0.33529568071769233,
+              "vig": -0.10886362868420463
+            }
+          }
+        },
+        {
+          "id": "standard/320/turn/29/cube",
+          "owner": "player",
+          "cube": 2,
+          "checker_network": "race_race",
+          "canonical_network": "race_race",
+          "exact_next": false,
+          "rollout_vig_se": 0.0032666672559438802,
+          "actual": {
+            "cl": -0.3056874798121652,
+            "cf": -0.1746519710868597,
+            "vig": 0.1310355087253055
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": -0.18288088828558102,
+              "cf": -0.039959829300642014,
+              "vig": 0.142921058984939
+            },
+            "native_canonical": {
+              "cl": -0.18288088828558102,
+              "cf": -0.039959829300642014,
+              "vig": 0.142921058984939
+            },
+            "transfer_life_canonical": {
+              "cl": -0.18288088828558102,
+              "cf": -0.03583630171593283,
+              "vig": 0.1470445865696482
+            },
+            "transfer_life_reconditioned": {
+              "cl": -0.18288088828558102,
+              "cf": -0.03583630171593283,
+              "vig": 0.1470445865696482
+            },
+            "transfer_life_added": {
+              "cl": -0.18288088828558102,
+              "cf": -0.03583630171593283,
+              "vig": 0.1470445865696482
+            },
+            "direct_ridge_canonical": {
+              "cl": -0.18288088828558102,
+              "cf": -0.024492904977717167,
+              "vig": 0.15838798330786386
+            },
+            "direct_ridge_reconditioned": {
+              "cl": -0.18288088828558102,
+              "cf": -0.024492904977717167,
+              "vig": 0.15838798330786386
+            },
+            "direct_ridge_added": {
+              "cl": -0.18288088828558102,
+              "cf": -0.024492904977717167,
+              "vig": 0.15838798330786386
+            }
+          }
+        },
+        {
+          "id": "standard/24/turn/49/cube",
+          "owner": "opponent",
+          "cube": 2,
+          "checker_network": "anch_race",
+          "canonical_network": "anch_race",
+          "exact_next": false,
+          "rollout_vig_se": 0.0028218939162528755,
+          "actual": {
+            "cl": -1.5611279624542576,
+            "cf": -1.6433766782283783,
+            "vig": -0.08224871577412074
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": -1.5252952873706818,
+              "cf": -1.578406572341919,
+              "vig": -0.05311128497123718
+            },
+            "native_canonical": {
+              "cl": -1.5252953171730042,
+              "cf": -1.578406572341919,
+              "vig": -0.053111255168914795
+            },
+            "transfer_life_canonical": {
+              "cl": -1.5252953171730042,
+              "cf": -1.560429615544713,
+              "vig": -0.035134298371708894
+            },
+            "transfer_life_reconditioned": {
+              "cl": -1.5252953171730042,
+              "cf": -1.560429615544713,
+              "vig": -0.035134298371708894
+            },
+            "transfer_life_added": {
+              "cl": -1.5252952873706818,
+              "cf": -1.5604295857423907,
+              "vig": -0.035134298371708894
+            },
+            "direct_ridge_canonical": {
+              "cl": -1.5252953171730042,
+              "cf": -1.575132264047717,
+              "vig": -0.04983694687471285
+            },
+            "direct_ridge_reconditioned": {
+              "cl": -1.5252953171730042,
+              "cf": -1.575132264047717,
+              "vig": -0.04983694687471285
+            },
+            "direct_ridge_added": {
+              "cl": -1.5252952873706818,
+              "cf": -1.5751322342453946,
+              "vig": -0.04983694687471285
+            }
+          }
+        },
+        {
+          "id": "standard/496/turn/13/cube",
+          "owner": "player",
+          "cube": 2,
+          "checker_network": "prim_att",
+          "canonical_network": "prim_att",
+          "exact_next": false,
+          "rollout_vig_se": 0.0026050321509747463,
+          "actual": {
+            "cl": -1.5872363461053063,
+            "cf": -1.559030681848526,
+            "vig": 0.028205664256780283
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": -1.4221902490826324,
+              "cf": -1.3840210437774658,
+              "vig": 0.03816920530516654
+            },
+            "native_canonical": {
+              "cl": -1.4221902490826324,
+              "cf": -1.3840210437774658,
+              "vig": 0.03816920530516654
+            },
+            "transfer_life_canonical": {
+              "cl": -1.4221902490826324,
+              "cf": -1.3868908624355567,
+              "vig": 0.03529938664707566
+            },
+            "transfer_life_reconditioned": {
+              "cl": -1.4221902490826324,
+              "cf": -1.3868908624355567,
+              "vig": 0.03529938664707566
+            },
+            "transfer_life_added": {
+              "cl": -1.4221902490826324,
+              "cf": -1.3868908624355567,
+              "vig": 0.03529938664707566
+            },
+            "direct_ridge_canonical": {
+              "cl": -1.4221902490826324,
+              "cf": -1.3675498581388155,
+              "vig": 0.0546403909438169
+            },
+            "direct_ridge_reconditioned": {
+              "cl": -1.4221902490826324,
+              "cf": -1.3675498581388155,
+              "vig": 0.0546403909438169
+            },
+            "direct_ridge_added": {
+              "cl": -1.4221902490826324,
+              "cf": -1.3675498581388155,
+              "vig": 0.0546403909438169
+            }
+          }
+        },
+        {
+          "id": "standard/137/turn/14/cube",
+          "owner": "centered",
+          "cube": 1,
+          "checker_network": "att_att",
+          "canonical_network": "race_att",
+          "exact_next": false,
+          "rollout_vig_se": 0.007653664711575376,
+          "actual": {
+            "cl": -0.5903970272692417,
+            "cf": -0.9557110667228699,
+            "vig": -0.36531403945362817
+          },
+          "forecasts": {
+            "native_checker": {
+              "cl": -0.5638240738771856,
+              "cf": -0.8990099430084229,
+              "vig": -0.33518586913123727
+            },
+            "native_canonical": {
+              "cl": -0.5414611597079784,
+              "cf": -0.8472043870927521,
+              "vig": -0.3057432273847738
+            },
+            "transfer_life_canonical": {
+              "cl": -0.5414611597079784,
+              "cf": -0.833464048110072,
+              "vig": -0.29200288840209365
+            },
+            "transfer_life_reconditioned": {
+              "cl": -0.5638240738771856,
+              "cf": -0.8872930881666322,
+              "vig": -0.32346901428944663
+            },
+            "transfer_life_added": {
+              "cl": -0.5638240738771856,
+              "cf": -0.8558269622792792,
+              "vig": -0.29200288840209365
+            },
+            "direct_ridge_canonical": {
+              "cl": -0.5414611597079784,
+              "cf": -0.8330036018954345,
+              "vig": -0.2915424421874562
+            },
+            "direct_ridge_reconditioned": {
+              "cl": -0.5638240738771856,
+              "cf": -0.8863879054949919,
+              "vig": -0.32256383161780633
+            },
+            "direct_ridge_added": {
+              "cl": -0.5638240738771856,
+              "cf": -0.8553665160646418,
+              "vig": -0.2915424421874562
+            }
+          }
+        }
+      ]
+    }
+  }
+}

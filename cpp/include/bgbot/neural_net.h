@@ -590,7 +590,14 @@ public:
     // the snake NN at 22.
     BackgameAwarePairStrategy(const std::vector<std::string>& weight_paths,
                               const std::vector<int>& hidden_sizes,
-                              bool phase_containment = false);
+                              bool phase_containment = false, CubeVigModel cube_vig = CubeVigModel::Janowski);
+    BackgameAwarePairStrategy(const std::vector<std::string>& weight_paths,
+                              const std::vector<int>& hidden_sizes,
+                              bool phase_containment, bool ridge_cube_vig)
+        : BackgameAwarePairStrategy(weight_paths, hidden_sizes, phase_containment,
+                                   ridge_cube_vig ? CubeVigModel::Ridge : CubeVigModel::Janowski) {}
+
+    CubeVigModel cube_vig_model() const override { return cube_vig_; }
 
     double evaluate(const Board& board, bool pre_move_is_race) const override;
 
@@ -633,11 +640,17 @@ public:
     // May return the BLENDED_* sentinels (>= BLENDED_SENTINEL_BASE) on hybrid models.
     int nn_index_for(const Board& board) const { return select_nn_idx(board); }
 
-    // Raw-NN probs for a board given an NN index; handles the blend sentinels
+    // Post-move probs for a board given an NN index; handles the blend sentinels
     // (21/22) by evaluating both backgame NNs and mixing by pip-ramped weight.
     // Public so the cubeful engine's batched kernel can evaluate blended
     // candidates (which cannot share a delta-eval base).
     std::array<float, NN_OUTPUTS> probs_with_nn(const Board& board, int nn_idx) const;
+
+    // S11 uses the physical candidate board for probability limits, even
+    // when the caller selects its network from a parent or a pinned root.
+    void bound_nn_probs(std::array<float, NN_OUTPUTS>& probs, const Board& board) const {
+        if (categorized_backgame_) clamp_probs_to_board(probs, board);
+    }
 
     // Root routing. A search tree rooted at a position one of these nets
     // owns is evaluated by that net throughout — every candidate, reply and
@@ -656,6 +669,7 @@ private:
     std::vector<std::shared_ptr<NeuralNetwork>> nns_;  // 19 (base), 20 (categorized) or 21 (hybrid)
     bool blended_backgame_ = false;      // true when 21 NNs are loaded
     bool categorized_backgame_ = false;  // true when 20 NNs are loaded (Stage 11)
+    const CubeVigModel cube_vig_;
     bool phase_containment_ = false;     // Stage 11 phased: out-of-region early
                                          // containment -> NN 20
     bool snake_ = false;                 // phased with 23+ NNs: snake -> NN 22

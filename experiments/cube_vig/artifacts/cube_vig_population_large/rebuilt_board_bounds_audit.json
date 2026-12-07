@@ -1,0 +1,355 @@
+{
+  "native_sha256": "e5644b535320afbfec6ab1b7f2248d615e22af30caa3714e2470bf6ab2ac44c6",
+  "native_path": "build_msvc\\bgbot_cpp.cp314-win_amd64.pyd",
+  "sample_sha256": "3b37a412c64f99fb4cbae01d591c41127ea93c0ff5c647122fb69acd4c6a404e",
+  "n": 16000,
+  "tolerance": 1e-06,
+  "impossible_zero_tolerance": 0,
+  "checked": {
+    "native_evaluate_board": 16000,
+    "janowski_pre": 16000,
+    "janowski_post": 16000,
+    "janowski_played_checker": 16000,
+    "ridge_pre": 16000,
+    "ridge_post": 16000,
+    "ridge_played_checker": 16000
+  },
+  "violation_counts": {},
+  "maximum_error": {
+    "native_evaluate_board": {},
+    "janowski_pre": {
+      "cl_prob_inconsistent": 1.9837170839309692e-07,
+      "cf_ownership_vs_estimated_cl": 2.384185791015625e-07
+    },
+    "janowski_post": {
+      "cf_ownership_vs_estimated_cl": 2.980232238769531e-07
+    },
+    "janowski_played_checker": {
+      "cf_ownership_vs_estimated_cl": 2.0308652892708778e-07
+    },
+    "janowski": {
+      "flipped_cl": 2.3597385734319687e-07,
+      "flipped_probs": 2.9802322387695312e-08
+    },
+    "ridge_pre": {
+      "cl_prob_inconsistent": 1.9837170839309692e-07
+    },
+    "ridge_post": {
+      "cl_prob_inconsistent": 2.1071173250675201e-07
+    },
+    "ridge_played_checker": {
+      "cl_prob_inconsistent": 2.076849341392517e-07
+    },
+    "ridge": {
+      "flipped_probs": 2.9802322387695312e-08,
+      "flipped_cl": 2.384185791015625e-07,
+      "flipped_cf": 2.384185791015625e-07
+    }
+  },
+  "worst_case_ids": {
+    "janowski_pre": {
+      "cl_prob_inconsistent": "large-test/560/turn/11/cube",
+      "cf_ownership_vs_estimated_cl": "large-train/3583/turn/97/cube"
+    },
+    "janowski": {
+      "flipped_cl": "large-train/1478/turn/25/cube",
+      "flipped_probs": "large-train/1951/turn/13/cube"
+    },
+    "ridge_pre": {
+      "cl_prob_inconsistent": "large-test/560/turn/11/cube"
+    },
+    "ridge_post": {
+      "cl_prob_inconsistent": "large-test/337/turn/15/cube"
+    },
+    "ridge_played_checker": {
+      "cl_prob_inconsistent": "large-validation/526/turn/24/cube"
+    },
+    "ridge": {
+      "flipped_probs": "large-train/1951/turn/13/cube",
+      "flipped_cl": "large-train/2424/turn/52/cube",
+      "flipped_cf": "large-train/2424/turn/52/cube"
+    },
+    "janowski_post": {
+      "cf_ownership_vs_estimated_cl": "large-validation/793/turn/41/cube"
+    },
+    "janowski_played_checker": {
+      "cf_ownership_vs_estimated_cl": "large-train/3327/turn/35/cube"
+    }
+  },
+  "case": {
+    "janowski": {
+      "cube": {
+        "probs": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "cl": -1.0,
+        "cf": -1.0,
+        "vig": 0.0
+      },
+      "no_double": -1.0,
+      "double_take": -4.0,
+      "action": "No Double",
+      "post": {
+        "probs": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "cl": 1.0,
+        "cf": 1.0,
+        "vig": 0.0
+      },
+      "played_checker": {
+        "probs": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "cl": 1.0,
+        "cf": 1.0,
+        "vig": 0.0
+      }
+    },
+    "ridge": {
+      "cube": {
+        "probs": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "cl": -1.0,
+        "cf": -1.0,
+        "vig": 0.0
+      },
+      "no_double": -1.0,
+      "double_take": -4.0,
+      "action": "No Double",
+      "post": {
+        "probs": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "cl": 1.0,
+        "cf": 1.0,
+        "vig": 0.0
+      },
+      "played_checker": {
+        "probs": [
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "cl": 1.0,
+        "cf": 1.0,
+        "vig": 0.0
+      }
+    },
+    "frozen_parameter_models_on_rebuilt_s11_inputs": {
+      "janowski": {
+        "nd": -1.0,
+        "dt": -2.0,
+        "cf": -1.0,
+        "vig": 0.0,
+        "cl": -1.0,
+        "previous_mover_vig": -0.0
+      },
+      "guarded_janowski": {
+        "nd": -1.0,
+        "dt": -2.0,
+        "cf": -1.0,
+        "vig": 0.0,
+        "cl": -1.0,
+        "previous_mover_vig": -0.0
+      },
+      "frozen_ridge": {
+        "nd": -1.0,
+        "dt": -2.0,
+        "cf": -1.0,
+        "vig": 0.0,
+        "cl": -1.0,
+        "previous_mover_vig": -0.0
+      },
+      "network_life": {
+        "nd": -1.0,
+        "dt": -2.0,
+        "cf": -1.0,
+        "vig": 0.0,
+        "cl": -1.0,
+        "previous_mover_vig": -0.0
+      },
+      "state_life": {
+        "nd": -1.0,
+        "dt": -2.0,
+        "cf": -1.0,
+        "vig": 0.0,
+        "cl": -1.0,
+        "previous_mover_vig": -0.0
+      },
+      "jump": {
+        "nd": -1.0,
+        "dt": -2.0,
+        "cf": -1.0,
+        "vig": 0.0,
+        "cl": -1.0,
+        "previous_mover_vig": -0.0
+      },
+      "ridge": {
+        "nd": -1.0,
+        "dt": -2.0,
+        "cf": -1.0,
+        "vig": 0.0,
+        "cl": -1.0,
+        "previous_mover_vig": -0.0
+      },
+      "branch_net": {
+        "nd": -1.0,
+        "dt": -2.0,
+        "cf": -1.0,
+        "vig": 0.0,
+        "cl": -1.0,
+        "previous_mover_vig": -0.0
+      },
+      "optimal_net": {
+        "cf": -1.0,
+        "vig": 0.0,
+        "cl": -1.0,
+        "previous_mover_vig": -0.0
+      },
+      "transfer_life": {
+        "nd": -1.0,
+        "dt": -2.0,
+        "cf": -1.0,
+        "vig": 0.0,
+        "cl": -1.0,
+        "previous_mover_vig": -0.0
+      },
+      "transfer_net": {
+        "nd": -0.9998145359568298,
+        "dt": -2.0,
+        "cf": -0.9998145359568298,
+        "vig": 0.0001854640431702137,
+        "cl": -1.0,
+        "previous_mover_vig": -0.0001854640431702137
+      }
+    },
+    "archived_rollout_labels": {
+      "target_cl": -1.0,
+      "target_cf": -1.0,
+      "target_vig": 0.0,
+      "vig_se": 0.0,
+      "equity_nd": -1.0,
+      "equity_dt": -2.0,
+      "n_trials": 576
+    },
+    "position": {
+      "id": "large-test/1167/turn/83/cube",
+      "root_id": "large-test/1167/turn/83/cube",
+      "group": "large-test/1167",
+      "cluster": "large-test/1167",
+      "seed": 13871556867299333634,
+      "turn": 83,
+      "player": 1,
+      "split": "test",
+      "source": "large-test_s11r2_2p",
+      "away1": 0,
+      "away2": 0,
+      "is_crawford": false,
+      "jacoby": true,
+      "beaver": true,
+      "perspective": "pre_roll",
+      "kind": "cube",
+      "board": [
+        0,
+        3,
+        2,
+        3,
+        2,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        -2,
+        0
+      ],
+      "parent_board": null,
+      "owner": "player",
+      "cube_value": 2,
+      "can_offer": true,
+      "action": "no_double",
+      "eligible_turns_in_game": 84,
+      "inclusion_probability": 0.05875526961324344,
+      "inverse_probability_weight": 17.01975,
+      "predecessor": {
+        "id": "large-test/1167/turn/82/checker",
+        "parent_board": [
+          0,
+          2,
+          1,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          -1,
+          -2,
+          -3,
+          -2,
+          -3,
+          0
+        ],
+        "dice": [
+          5,
+          6
+        ],
+        "forced": true,
+        "dance": false
+      },
+      "route": "purerace",
+      "network": "purerace",
+      "route_slot": 0,
+      "sampling_state_id": "7880f262380180dcd7366810aa8fe4f0d3ee59ca43dd57af6a336cb5c54845be"
+    }
+  }
+}

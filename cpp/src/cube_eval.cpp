@@ -25,6 +25,7 @@
 //     serial because trial dispatch already saturates the cores.
 
 #include "bgbot/cube.h"
+#include "bgbot/cube_vig_ridge.h"
 #include "bgbot/neural_net.h"
 #include "bgbot/bearoff.h"
 #include "bgbot/board.h"
@@ -330,6 +331,11 @@ void eval_groups_pair(const S& s, const std::vector<Board>& cands,
                 out[idxs[k]] = is_pr ? from_prefix(compute_tesauro_inputs(cands[idxs[k]]))
                                      : from_prefix(compute_extended_contact_inputs(cands[idxs[k]]));
             }
+            if constexpr (std::is_same_v<S, BackgameAwarePairStrategy>) {
+                // This kernel forwards the NN directly, bypassing the strategy's
+                // normal candidate evaluation before the interior checker pick.
+                s.bound_nn_probs(out[idxs[k]], cands[idxs[k]]);
+            }
             done[k] = 1;
         }
     }
@@ -482,7 +488,7 @@ void exact_bearoff_pre_roll(const Strategy& strategy, const Board& board,
 // their leaves for free.
 void leaf_from_post_probs(
     const Board& board,
-    const CubeInfo aci_in[], int cci, bool fTop,
+    const CubeInfo aci_in[], int cci, bool fTop, const Strategy& strategy,
     const std::array<float, NUM_OUTPUTS>& post_probs,
     float arCubeful[],
     std::array<float, NUM_OUTPUTS>* arProbsOut)
@@ -499,6 +505,13 @@ void leaf_from_post_probs(
     make_cube_pos_local(aci_in, cci, fTop, aci, false);
 
     float arCf[EVAL_MAX_CCI * 2];
+    // Expanded cube states share a leaf board. The learned unlimited branches
+    // depend on the relative owner, with all payouts in current-cube units.
+    std::array<float, NUM_OUTPUTS> canonical{};
+    bool have_canonical = false;
+    int exact_outcome = 0;
+    std::array<bool, 3> priced{};
+    std::array<float, 3> continuation{};
     for (int i = 0; i < 2 * cci; i++) {
         if (aci[i].cube_value <= 0) {
             arCf[i] = 0.0f;
@@ -510,7 +523,25 @@ void leaf_from_post_probs(
         }
         float x = (aci[i].cube_x_override >= 0.0f)
                    ? aci[i].cube_x_override : default_x;
-        if (aci[i].is_money()) {
+        if (strategy.cube_vig_model() != CubeVigModel::Janowski && fitted_cube_vig_supported(aci[i])) {
+            const int owner = static_cast<int>(aci[i].owner);
+            if (!priced[owner]) {
+                const Board endpoint = flip(board);
+                if (!have_canonical) {
+                    canonical = invert_probs(strategy.evaluate_probs(endpoint, race));
+                    have_canonical = true;
+                }
+                auto fit = fitted_cube_vig(board, canonical, aci[i], strategy.cube_vig_model());
+                exact_outcome = fit.exact_outcome;
+                // Each expanded state supplies a continuation. get_ecf3_local
+                // resolves the immediate offer once, after both branches exist.
+                fit.decision.optimal_equity = fit.decision.equity_nd;
+                continuation[owner] = -fitted_checker_equity(endpoint, flip_cube_perspective(aci[i]),
+                        -cubeless_equity(pre_roll_probs), fit);
+                priced[owner] = true;
+            }
+            arCf[i] = continuation[owner];
+        } else if (aci[i].is_money()) {
             arCf[i] = cl2cf_money(pre_roll_probs, aci[i].owner, x,
                                    aci[i].jacoby_active());
         } else {
@@ -519,7 +550,7 @@ void leaf_from_post_probs(
     }
 
     get_ecf3_local(arCubeful, cci, arCf, aci);
-    if (arProbsOut) *arProbsOut = pre_roll_probs;
+    if (arProbsOut) *arProbsOut = exact_outcome ? terminal_probs(static_cast<GameResult>(exact_outcome)) : pre_roll_probs;
 }
 
 // Terminal accumulation for a chosen move that ends the game. `tp` is the
@@ -683,7 +714,7 @@ void cubeful_eval_recursive(
         bool race = is_race(board);
         auto post_probs = pinned_post_probs(*ctx.strategy, flipped, race, ctx.pinned_nn);
         std::array<float, NUM_OUTPUTS> pre_out{};
-        leaf_from_post_probs(board, aciCubePos, cci, fTop, post_probs,
+        leaf_from_post_probs(board, aciCubePos, cci, fTop, *ctx.strategy, post_probs,
                              arCubeful, &pre_out);
         if (arProbsOut) *arProbsOut = pre_out;
         if (can_cache) {
@@ -838,7 +869,7 @@ void cubeful_eval_recursive(
                 // no move played). NN eval of flip(opp_board) == board.
                 bool lrace = is_race(opp_board);
                 auto post = pinned_post_probs(*ctx.strategy, flip(opp_board), lrace, ctx.pinned_nn);
-                leaf_from_post_probs(opp_board, aci, expanded_cci, false, post,
+                leaf_from_post_probs(opp_board, aci, expanded_cci, false, *ctx.strategy, post,
                                      arCfLocal, &probsTmp);
             } else {
                 cubeful_eval_recursive(opp_board, aci, expanded_cci, ctx, plies - 1,
@@ -918,10 +949,7 @@ void cubeful_eval_recursive(
             cf_vals.resize(n_eval);
             for (int c = 0; c < n_eval; ++c) {
                 const Board& cand = (*eval_candidates)[c];
-                bool crace = is_race(cand);
-                auto [pp, op] = pip_counts(cand);
-                float cube_x = cube_efficiency(cand_probs[c], crace, pp, op);
-                cf_vals[c] = cl2cf(cand_probs[c], aciCubePos[0], cube_x);
+                cf_vals[c] = evaluate_checker_vig_1ply(cand, cand_probs[c], aciCubePos[0], *ctx.strategy);
             }
             const int local_best =
                 pick_best_with_tiebreak(cf_vals.data(), cand_probs.data(), n_eval);
@@ -948,7 +976,7 @@ void cubeful_eval_recursive(
                 chosen_post_probs =
                     pinned_post_probs(*ctx.strategy, chosen, lrace, ctx.pinned_nn);
             }
-            leaf_from_post_probs(opp_pre_roll, aci, expanded_cci, false,
+            leaf_from_post_probs(opp_pre_roll, aci, expanded_cci, false, *ctx.strategy,
                                  chosen_post_probs, arCfLocal, &probsTmp);
         } else {
             cubeful_eval_recursive(opp_pre_roll, aci, expanded_cci, ctx, plies - 1,
@@ -1062,13 +1090,13 @@ void cubeful_eval_recursive(
 }
 
 // 1-ply pre-roll cubeful evaluation: one NN evaluation shared across all
-// cube states, then Janowski per state.
+// cube states. Only an explicitly fixed root skips the roller's cube decision.
 void eval_pre_roll_1ply_multi(
     const Board& board,
     const CubeInfo* cubes,
     int n_cubes,
     const Strategy& strategy,
-    float* out_raw,                  // money equity / match MWC per cube
+    float* out, bool fixed_root,     // normalized pre-roll equity per cube
     std::array<float, NUM_OUTPUTS>* probs_out,
     int pinned = -1)
 {
@@ -1076,39 +1104,36 @@ void eval_pre_roll_1ply_multi(
     bool race = is_race(board);
 
     GameResult result = check_game_over(flipped);
-    std::array<float, NUM_OUTPUTS> pre_roll_probs;
+    std::array<float, NUM_OUTPUTS> pre_roll_probs, raw_probs;
     bool terminal = (result != GameResult::NOT_OVER);
     if (terminal) {
         pre_roll_probs = invert_probs(terminal_probs(result));
     } else {
         auto post_probs = pinned_post_probs(strategy, flipped, race, pinned);
-        pre_roll_probs = invert_probs(post_probs);
+        raw_probs = pre_roll_probs = invert_probs(post_probs);
         clamp_probs_to_board(pre_roll_probs, board);
     }
+    auto reported_probs = pre_roll_probs;
 
     for (int i = 0; i < n_cubes; ++i) {
         const CubeInfo& cube = cubes[i];
         if (terminal) {
-            if (cube.is_money()) {
-                out_raw[i] = cube.jacoby_active()
-                    ? (2.0f * pre_roll_probs[0] - 1.0f)
-                    : cubeless_equity(pre_roll_probs);
-            } else {
-                out_raw[i] = cubeless_mwc(pre_roll_probs,
-                    cube.match.away1, cube.match.away2,
-                    cube.cube_value, cube.match.is_crawford);
-            }
+            out[i] = -post_move_cubeful_equity_1ply(terminal_probs(result),
+                flip_cube_perspective(cube), 0.0f, result);
             continue;
         }
         float x = resolve_cube_x_local(pre_roll_probs, cube, board, race);
-        if (cube.is_money()) {
-            out_raw[i] = cl2cf_money(pre_roll_probs, cube.owner, x,
-                                      cube.jacoby_active());
+        if (strategy.cube_vig_model() != CubeVigModel::Janowski && fitted_cube_vig_supported(cube)) {
+            if (pinned >= 0) raw_probs = invert_probs(strategy.evaluate_probs(flipped, race));
+            reported_probs = raw_probs;
+            const auto cd = evaluate_cube_vig_1ply(board, reported_probs, cube, strategy, x);
+            out[i] = fixed_root ? cd.equity_nd : cd.optimal_equity;
         } else {
-            out_raw[i] = cl2cf_match(pre_roll_probs, cube, x);
+            out[i] = fixed_root ? cl2cf(pre_roll_probs, cube, x)
+                                : cube_decision_1ply(pre_roll_probs, cube, x).optimal_equity;
         }
     }
-    if (probs_out) *probs_out = pre_roll_probs;
+    if (probs_out) *probs_out = reported_probs;
 }
 
 } // namespace
@@ -1156,16 +1181,7 @@ static void cubeful_equity_nply_multi_impl(
     const int pinned = root_board ? strategy.root_pin_for(*root_board) : -1;
 
     if (n_plies <= 1) {
-        float raw[EVAL_MAX_CCI];
-        eval_pre_roll_1ply_multi(board, cubes, n_cubes, strategy, raw, probs_out, pinned);
-        for (int i = 0; i < n_cubes; ++i) {
-            if (cubes[i].is_money()) {
-                out[i] = raw[i];
-            } else {
-                out[i] = mwc2eq(raw[i], cubes[i].match.away1, cubes[i].match.away2,
-                                cubes[i].cube_value, cubes[i].match.is_crawford);
-            }
-        }
+        eval_pre_roll_1ply_multi(board, cubes, n_cubes, strategy, out, fTop, probs_out, pinned);
         return;
     }
 
@@ -1271,13 +1287,21 @@ static void cube_decision_nply_multi_impl(
         Board flipped = flip(board);
         bool race = is_race(board);
         auto post_probs = pinned_post_probs(strategy, flipped, race, pinned);
-        auto pre_roll_probs = invert_probs(post_probs);
+        auto raw_probs = invert_probs(post_probs);
+        auto pre_roll_probs = raw_probs;
         clamp_probs_to_board(pre_roll_probs, board);
-        if (probs_out) *probs_out = pre_roll_probs;
+        auto reported_probs = pre_roll_probs;
         for (int i = 0; i < n_cubes; ++i) {
             float x = resolve_cube_x_local(pre_roll_probs, cubes[i], board, race);
-            out[i] = cube_decision_1ply(pre_roll_probs, cubes[i], x);
+            if (strategy.cube_vig_model() != CubeVigModel::Janowski && fitted_cube_vig_supported(cubes[i])) {
+                if (pinned >= 0) raw_probs = invert_probs(strategy.evaluate_probs(flipped, race));
+                reported_probs = raw_probs;
+                out[i] = evaluate_cube_vig_1ply(board, reported_probs, cubes[i], strategy, x);
+            } else {
+                out[i] = cube_decision_1ply(pre_roll_probs, cubes[i], x);
+            }
         }
+        if (probs_out) *probs_out = reported_probs;
         return;
     }
 

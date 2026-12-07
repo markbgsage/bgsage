@@ -22,6 +22,7 @@ class Request(C.Structure):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build", type=Path, required=True)
+    parser.add_argument("--cube-vig", choices=("janowski", "ridge", "branch_net"), default="janowski")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     build = args.build.resolve()
@@ -43,7 +44,13 @@ def main():
     paths = (C.c_char_p * len(weights.weight_paths_list))(*[str(p).encode() for p in weights.weight_paths_list])
     hidden = (C.c_int * len(weights.hidden_sizes_list))(*weights.hidden_sizes_list)
     initialization_started = time.perf_counter()
-    handle = lib.bgsage_mobile_create(weights.strategy_type.encode(), paths, hidden, len(paths), str(bearoff_db_path()).encode())
+    config = (weights.strategy_type.encode(), paths, hidden, len(paths), str(bearoff_db_path()).encode())
+    if args.cube_vig == "janowski":
+        handle = lib.bgsage_mobile_create(*config)
+    else:
+        lib.bgsage_mobile_create_with_cube_vig.argtypes = [*lib.bgsage_mobile_create.argtypes, C.c_char_p]
+        lib.bgsage_mobile_create_with_cube_vig.restype = C.c_void_p
+        handle = lib.bgsage_mobile_create_with_cube_vig(*config, args.cube_vig.encode())
     initialization_ms = (time.perf_counter() - initialization_started) * 1000
     assert handle, lib.bgsage_mobile_last_error()
     boards = [list(STARTING_BOARD)]
@@ -62,7 +69,7 @@ def main():
     timings = []
     try:
         for ply in (1, 2):
-            reference = BgBotAnalyzer(eval_level=f"{ply}ply", parallel_threads=2)
+            reference = BgBotAnalyzer(eval_level=f"{ply}ply", parallel_threads=2, cube_vig=args.cube_vig)
             for index, board in enumerate(boards):
                 match = index % 3 == 1
                 settings = dict(cube_value=2 if index % 2 else 1, cube_owner=("centered", "player", "opponent")[index % 3],

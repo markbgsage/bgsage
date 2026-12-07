@@ -4,9 +4,11 @@
 
 #include "types.h"
 #include "board.h"
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <string_view>
 #include <vector>
 
 namespace bgbot {
@@ -16,6 +18,9 @@ namespace bgbot {
 // header only needs the type name. strategy.cpp includes cube.h for the
 // default implementations.
 struct CubeInfo;
+
+enum class CubeVigModel { Janowski, Ridge, BranchNet };
+CubeVigModel parse_cube_vig_model(std::string_view name, std::string_view strategy_type);
 
 constexpr int NUM_OUTPUTS = 5;  // P(win), P(gw), P(bw), P(gl), P(bl)
 
@@ -56,12 +61,20 @@ inline std::array<float, NUM_OUTPUTS> invert_probs(
     };
 }
 
+// Win, gammon, and backgammon events are nested for each side.
+inline void clamp_cumulative_probs(std::array<float, NUM_OUTPUTS>& probs) {
+    probs[0] = std::clamp(probs[0], 0.0f, 1.0f);
+    probs[1] = std::clamp(probs[1], 0.0f, probs[0]);
+    probs[2] = std::clamp(probs[2], 0.0f, probs[1]);
+    probs[3] = std::clamp(probs[3], 0.0f, 1.0f - probs[0]);
+    probs[4] = std::clamp(probs[4], 0.0f, probs[3]);
+}
+
 // Clamp cubeless probabilities to enforce sanity invariants implied by the
 // board state. `probs` are from the perspective of the player whose checkers
 // are positive on `board` (the standard "current player" / mover convention).
 //
-// Invariants enforced (NN may emit small non-zero values for impossible
-// outcomes; this zeros them out exactly):
+// A network can assign probability to an outcome the board rules out:
 //
 //   1. If the player has at least one checker borne off, gammon and
 //      backgammon LOSS are impossible -> P(gl)=0, P(bl)=0.
@@ -79,12 +92,12 @@ inline std::array<float, NUM_OUTPUTS> invert_probs(
 // and sent to the bar (re-entering in opponent's home), so the property
 // could be re-violated; once contact is broken, no re-entry is possible.
 //
-// This is a pure post-hoc clamp on cubeless probabilities — it does not
-// adjust P(win) or P(gw)/P(gl). Equity remains a linear function of the
-// (possibly clamped) probs.
+// Gammon probabilities include backgammons and are bounded by each side's
+// chance of winning. Derive equities from the resulting probabilities.
 inline void clamp_probs_to_board(
     std::array<float, NUM_OUTPUTS>& probs, const Board& board)
 {
+    clamp_cumulative_probs(probs);
     // Invariant 1: player has borne off at least one checker.
     if (player_borne_off(board) > 0) {
         probs[3] = 0.0f;  // P(gl)
@@ -121,6 +134,9 @@ inline void clamp_probs_to_board(
 class Strategy {
 public:
     virtual ~Strategy() = default;
+
+    // Fixed per evaluator so instances and their subtree caches stay independent.
+    virtual CubeVigModel cube_vig_model() const { return CubeVigModel::Janowski; }
 
     // Identity of the underlying evaluator, used to key shared evaluation
     // caches (the cubeful evaluation engine's per-thread cache). Wrappers
@@ -172,12 +188,12 @@ public:
     //
     // Cube-aware variant of best_move_index: returns the candidate with the
     // highest cubeful equity under the given cube state. The cube state may
-    // be money or match; the dispatcher cl2cf handles both. `cube_x` is the
+    // be money or match. The next roller may double before rolling. `cube_x` is the
     // Janowski cube efficiency for the pre-move board, computed once by the
     // caller and reused per cube state to avoid redundant work.
     //
     // The default implementation evaluates cubeless probs for each candidate
-    // via evaluate_probs (clamped against the candidate board), applies cl2cf,
+    // via evaluate_probs (clamped against the candidate board), scores that decision,
     // and returns the argmax. Strategies with batch evaluation (NNStrategy)
     // or deeper search (MultiPlyStrategy, RolloutStrategy) override this for
     // speed and accuracy.
@@ -191,7 +207,7 @@ public:
     // state. Returns one index per cube into out_indices[0..n_cubes-1]. The
     // default implementation evaluates cubeless probs for each candidate
     // exactly once (the expensive part — NN forward pass) and then loops
-    // cl2cf per cube state (essentially free). Strategies that share work
+    // over cube states to score the opponent's response. Strategies that share work
     // across cubes more aggressively (MultiPlyStrategy via
     // cubeful_equity_nply_multi) can override.
     virtual void best_move_index_cubeful_multi(

@@ -1,0 +1,99 @@
+{
+  "rows": 3194,
+  "roots": 579,
+  "changed_input_rows_1e_7": 542,
+  "models": {
+    "original": {
+      "janowski": {
+        "vig_rmse": 0.021779388844958537,
+        "cf_rmse": 0.0523201759832769
+      },
+      "janowski_final_clip": {
+        "vig_rmse": 0.046357236631885144,
+        "cf_rmse": 0.032555139910881555
+      },
+      "jump": {
+        "vig_rmse": 0.04510806500330203,
+        "cf_rmse": 0.031184437257585615
+      },
+      "learned_life": {
+        "vig_rmse": 0.04399226261819282,
+        "cf_rmse": 0.031642348891166024
+      },
+      "analogue": {
+        "vig_rmse": 0.044202166036308436,
+        "cf_rmse": 0.029957056287836598
+      },
+      "board_net": {
+        "vig_rmse": 0.04546830113691979,
+        "cf_rmse": 0.0319302041972105
+      },
+      "learned_before_final_clip": {
+        "vig_rmse": 0.016145202401428627,
+        "cf_rmse": 0.05175714407082947
+      }
+    },
+    "bounded": {
+      "janowski": {
+        "vig_rmse": 0.021775406881158043,
+        "cf_rmse": 0.032582252953742744
+      },
+      "janowski_final_clip": {
+        "vig_rmse": 0.021775406881151496,
+        "cf_rmse": 0.0325822527160837
+      },
+      "jump": {
+        "vig_rmse": 0.018982062266674093,
+        "cf_rmse": 0.031210062346344727
+      },
+      "learned_life": {
+        "vig_rmse": 0.016142637007313856,
+        "cf_rmse": 0.031657365496426254
+      },
+      "analogue": {
+        "vig_rmse": 0.01670543266796625,
+        "cf_rmse": 0.029973078793575816
+      },
+      "board_net": {
+        "vig_rmse": 0.019818817156892658,
+        "cf_rmse": 0.03195650849445922
+      },
+      "learned_before_final_clip": {
+        "vig_rmse": 0.016142637007316003,
+        "cf_rmse": 0.03165736578691328
+      }
+    }
+  },
+  "example": {
+    "id": "standard/e9ebb3968ac04b6fad61503a9afa4124/checker/c82b2b8bde62b5cd",
+    "rollout_cf": -2.0,
+    "rollout_cl": -2.0,
+    "owner": "player",
+    "original": {
+      "p": [
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.864542543888092
+      ],
+      "cl": -2.864542543888092,
+      "janowski_cf": -2.8645424842834473,
+      "learned_cf": -2.0
+    },
+    "bounded": {
+      "p": [
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0
+      ],
+      "cl": -2.0,
+      "janowski_cf": -2.0,
+      "learned_cf": -2.0
+    }
+  },
+  "original_cl_rmse": 0.048548815507372,
+  "bounded_cl_rmse": 0.0260679984555222
+}

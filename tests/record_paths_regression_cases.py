@@ -4,12 +4,12 @@
 
 The recorded-rollout work (``RolloutStrategy.record_paths``) moved the body of
 ``cubeful_cube_decision`` into a driver shared with the recorder, and added
-recording hooks to the trial loop. With recording off, every rollout must give
-byte-identical results to the engine before that change. This module defines
-the cases, captures them from the current build, and is what
-``tests/test_record_paths.py`` compares against.
+recording hooks to the trial loop. These cases pin production behavior with
+recording off. The current fixtures include the next roller's cube option
+when scoring checker plays and valuing the paired roll-luck controls. They also
+cover S11's board-bounded checker probabilities and final cubeless estimates.
 
-Capture (run once against the build that predates the change):
+Capture after verifying an intended change in play or evaluation:
 
     python tests/record_paths_regression_cases.py --write
 

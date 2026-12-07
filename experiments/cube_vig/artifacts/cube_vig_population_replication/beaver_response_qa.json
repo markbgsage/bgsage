@@ -1,0 +1,21 @@
+{
+  "dataset_sha256": "e58eecb00540ecd26376e984987645c260fce48b9210443ce200ae804125d70d",
+  "by_split": {
+    "all": {
+      "n": 96,
+      "automatic_beavers_chosen": 0,
+      "hypothetical_offer_values_changed": 21,
+      "optimal_equities_changed": 0,
+      "max_optimal_equity_change": 0.0,
+      "affected_occurrences": []
+    },
+    "test": {
+      "n": 96,
+      "automatic_beavers_chosen": 0,
+      "hypothetical_offer_values_changed": 21,
+      "optimal_equities_changed": 0,
+      "max_optimal_equity_change": 0.0,
+      "affected_occurrences": []
+    }
+  }
+}

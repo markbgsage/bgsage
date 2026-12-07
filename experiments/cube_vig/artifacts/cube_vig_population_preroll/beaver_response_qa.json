@@ -1,0 +1,37 @@
+{
+  "dataset_sha256": "a5e124ad0501ea3438618f9cbf4804770e4079b21b5a3732dca4cbcac91e1165",
+  "by_split": {
+    "all": {
+      "n": 1152,
+      "automatic_beavers_chosen": 0,
+      "hypothetical_offer_values_changed": 354,
+      "optimal_equities_changed": 0,
+      "max_optimal_equity_change": 0.0,
+      "affected_occurrences": []
+    },
+    "train": {
+      "n": 640,
+      "automatic_beavers_chosen": 0,
+      "hypothetical_offer_values_changed": 202,
+      "optimal_equities_changed": 0,
+      "max_optimal_equity_change": 0.0,
+      "affected_occurrences": []
+    },
+    "validation": {
+      "n": 192,
+      "automatic_beavers_chosen": 0,
+      "hypothetical_offer_values_changed": 64,
+      "optimal_equities_changed": 0,
+      "max_optimal_equity_change": 0.0,
+      "affected_occurrences": []
+    },
+    "test": {
+      "n": 320,
+      "automatic_beavers_chosen": 0,
+      "hypothetical_offer_values_changed": 88,
+      "optimal_equities_changed": 0,
+      "max_optimal_equity_change": 0.0,
+      "affected_occurrences": []
+    }
+  }
+}

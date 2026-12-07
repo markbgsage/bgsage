@@ -1,0 +1,193 @@
+{
+  "rows_verified": 145835,
+  "max_abs_probability_difference": 0.0,
+  "model": "stage11r",
+  "binary_sha256": "3e903f6c9aef9fcaf5dd38fdcad6d608e176b3ecf8bb038f58e8e524bca55aa4",
+  "dataset_sha256": "4419fd8a785e6addb9dc30a0b30a20e32e2a951c47904ffdae6735f0ac32ce78",
+  "features_sha256": "857b54346c0648769ce66e342aaf696cc72ccd505d4b9864fc4d647809bcb868",
+  "routes_sha256": "6a75c9e359d1c44b206710d7de45a4cca429d8431d2e9fdf3eaa705115e3e5e8",
+  "script_sha256": "60a6d957a3424b2869a2284efd04b19fb3a710a00d8880349ff9459daa1de1b1",
+  "nominal_slot_counts": {
+    "1": 9158,
+    "7": 1748,
+    "6": 1425,
+    "14": 4253,
+    "20": 4533,
+    "8": 4125,
+    "2": 2699,
+    "5": 3154,
+    "0": 9177,
+    "4": 1911,
+    "10": 2004,
+    "11": 398,
+    "13": 11319,
+    "15": 6714,
+    "3": 670,
+    "-1": 3069,
+    "12": 1488,
+    "9": 1837,
+    "21": 16509,
+    "17": 10994,
+    "16": 30,
+    "18": 13968,
+    "23": 15367,
+    "19": 9852,
+    "22": 9433
+  },
+  "physical_network_counts": {
+    "race_race": 9158,
+    "att_prim": 1748,
+    "att_att": 1425,
+    "anch_att": 4253,
+    "bg_p3": 4533,
+    "att_anch": 4125,
+    "race_att": 2699,
+    "att_race": 3154,
+    "purerace": 9177,
+    "race_anch": 1911,
+    "prim_att": 2004,
+    "prim_anch": 8630,
+    "anch_race": 11319,
+    "race_prim": 670,
+    "bearoff_db": 3069,
+    "prim_race": 1837,
+    "bg_containment": 16509,
+    "bg_deep": 10994,
+    "bg_middle": 13968,
+    "bg_massive": 15367,
+    "bg_double": 9852,
+    "bg_snake": 9433
+  },
+  "weights_by_slot": {
+    "0": [
+      "purerace",
+      "purerace",
+      "sl_s9_purerace.weights.best"
+    ],
+    "1": [
+      "race_race",
+      "race_race",
+      "sl_s9_race_race.weights.best"
+    ],
+    "2": [
+      "race_att",
+      "race_att",
+      "sl_s9_race_att.weights.best"
+    ],
+    "3": [
+      "race_prim",
+      "race_prim",
+      "sl_s9_race_prim.weights.best"
+    ],
+    "4": [
+      "race_anch",
+      "race_anch",
+      "sl_s9_race_anch.weights.best"
+    ],
+    "5": [
+      "att_race",
+      "att_race",
+      "sl_s9_att_race.weights.best"
+    ],
+    "6": [
+      "att_att",
+      "att_att",
+      "sl_s9_att_att.weights.best"
+    ],
+    "7": [
+      "att_prim",
+      "att_prim",
+      "sl_s9_att_prim.weights.best"
+    ],
+    "8": [
+      "att_anch",
+      "att_anch",
+      "sl_s9_att_anch.weights.best"
+    ],
+    "9": [
+      "prim_race",
+      "prim_race",
+      "sl_s9_prim_race.weights.best"
+    ],
+    "10": [
+      "prim_att",
+      "prim_att",
+      "sl_s9_prim_att.weights.best"
+    ],
+    "11": [
+      "prim_prim",
+      "prim_anch",
+      "sl_s9_prim_anch.weights.best"
+    ],
+    "12": [
+      "prim_anch",
+      "prim_anch",
+      "sl_s9_prim_anch.weights.best"
+    ],
+    "13": [
+      "anch_race",
+      "anch_race",
+      "sl_s9_anch_race.weights.best"
+    ],
+    "14": [
+      "anch_att",
+      "anch_att",
+      "sl_s9_anch_att.weights.best"
+    ],
+    "15": [
+      "anch_prim",
+      "prim_anch",
+      "sl_s9_prim_anch.weights.best"
+    ],
+    "16": [
+      "anch_anch",
+      "prim_anch",
+      "sl_s9_prim_anch.weights.best"
+    ],
+    "17": [
+      "bg_deep",
+      "bg_deep",
+      "sl_s11r_bg_deep.weights.best"
+    ],
+    "18": [
+      "bg_middle",
+      "bg_middle",
+      "sl_s11r_bg_middle.weights.best"
+    ],
+    "19": [
+      "bg_double",
+      "bg_double",
+      "sl_s11r_bg_double.weights.best"
+    ],
+    "20": [
+      "bg_p3",
+      "bg_p3",
+      "sl_s11r_bg_p3.weights.best"
+    ],
+    "21": [
+      "bg_containment",
+      "bg_containment",
+      "sl_s11r_bg_containment.weights.best"
+    ],
+    "22": [
+      "bg_snake",
+      "bg_snake",
+      "sl_s11r_bg_snake.weights.best"
+    ],
+    "23": [
+      "bg_massive",
+      "bg_massive",
+      "sl_s11r_bg_massive.weights.best"
+    ],
+    "-1": [
+      "bearoff_db",
+      "bearoff_db",
+      ""
+    ],
+    "-2": [
+      "terminal",
+      "terminal",
+      ""
+    ]
+  }
+}

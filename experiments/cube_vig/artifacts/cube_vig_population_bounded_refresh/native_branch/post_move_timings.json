@@ -1,0 +1,40 @@
+{
+  "scope": "per-call wall clock microseconds for sequential public 1P post_move_analytics; 4,000 original benchmark endpoints; six warmed, rotated passes per model; Python 3.14 Windows, same process, descriptive only",
+  "native_sha": "735cd2d625d5fba8d44978e71c7ea7b575e4f009b6b706ad359035f6b7c37b6b",
+  "median_us": {
+    "janowski": 5.866587511263788,
+    "ridge": 8.678137499373406,
+    "branch_net": 8.926262526074424
+  },
+  "per_pass_us": {
+    "janowski": [
+      5.770599993411452,
+      5.962575029116124,
+      6.02012500166893,
+      5.610974971204996,
+      5.968575016595423,
+      5.720250017475337
+    ],
+    "ridge": [
+      8.67307500448078,
+      8.683199994266033,
+      8.812225016299635,
+      8.490850043017417,
+      8.284499985165894,
+      8.729449997190386
+    ],
+    "branch_net": [
+      8.846949960570782,
+      9.485999995376915,
+      8.906300005037338,
+      8.769350009970367,
+      9.132649982348084,
+      8.946225047111511
+    ]
+  },
+  "checksums": {
+    "janowski": -146.5539852177899,
+    "ridge": -138.07982204516884,
+    "branch_net": -145.18548677430954
+  }
+}

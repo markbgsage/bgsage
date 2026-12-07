@@ -69,7 +69,7 @@ struct RolloutConfig {
     bool move1_full_ply = false;
 
     // When true (default), trial-level checker move selection uses CUBEFUL
-    // equity (cl2cf) against the branch's current cube state instead of
+    // equity including the next roller's cube option instead of
     // cubeless equity. A single active branch selects for its own cube state.
     // The ND and DT branches share the chosen board, with ND driving selection
     // while both are active. A post-move rollout uses this same two-branch
@@ -160,6 +160,7 @@ struct RolloutResult {
 // compared to a dedicated cubeless function.
 class RolloutStrategy : public Strategy {
 public:
+    CubeVigModel cube_vig_model() const override { return base_->cube_vig_model(); }
     RolloutStrategy(std::shared_ptr<Strategy> base, RolloutConfig config);
 
     // Hybrid constructor: uses filter_base for 1-ply filtering/opponent move
@@ -179,10 +180,9 @@ public:
     int best_move_index(const std::vector<Board>& candidates,
                         const Board& pre_move_board) const override;
 
-    // Cube-aware overrides: runs the cubeless 1-ply filter to narrow
-    // candidates, then evaluates each survivor with cubeful_rollout_position
-    // for each cube state. cube_x is unused — the inner cubeful rollouts
-    // compute their own per-leaf cube efficiency.
+    // Screen endpoints by 1-ply post-move equity for each cube, then evaluate
+    // survivors with cubeful_rollout_position. The filter uses cube_x and
+    // the deeper rollouts compute their own leaf cube efficiencies.
     //
     // NOTE: This is expensive (per-candidate per-cube cubeful rollout). The
     // primary use case is when this RolloutStrategy is the trial-level checker
@@ -489,6 +489,7 @@ private:
             std::array<float, NUM_OUTPUTS> mover_probs = {};
             std::array<std::array<float, NUM_OUTPUTS>, Move0Cache::N_ROLLS> roll_best_probs = {};
             std::array<int, Move0Cache::N_ROLLS> best_candidate_idx = {};
+            std::array<GameResult, Move0Cache::N_ROLLS> roll_results = {};
             std::array<double, NUM_OUTPUTS> cl_mean_probs = {0, 0, 0, 0, 0};
             double cl_mean_eq = 0.0;
             std::array<Board, Move0Cache::N_ROLLS> chosen = {};
@@ -661,7 +662,8 @@ private:
     void evaluate_vr_rolls(
         const Board& board, const std::array<std::vector<Board>, 21>& candidates,
         const CubeInfo* cubes, int cube_count, float cube_x, std::array<int, 21>& picks,
-        std::array<std::array<float, NUM_OUTPUTS>, 21>& probabilities) const;
+        std::array<std::array<float, NUM_OUTPUTS>, 21>& probabilities,
+        std::array<GameResult, 21>& results) const;
 
     // Precompute the move-0 choice for each opening roll.
     //

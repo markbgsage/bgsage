@@ -3,6 +3,7 @@
 
 #include "bearoff.h"
 #include "cube.h"
+#include "cube_vig_ridge.h"
 #include "neural_net.h"
 #include <algorithm>
 #include <typeinfo>
@@ -24,6 +25,11 @@ inline bool try_rollout_vr_rolls(
     std::array<std::array<float, NUM_OUTPUTS>, 21>& probs)
 {
     if (!cubes || n_cubes == 0 || typeid(base) != typeid(BackgameAwarePairStrategy))
+        return false;
+    // This fast fan embeds the Janowski checker ranking. The configured
+    // evaluator's ordinary batched move selection supplies the matching
+    // played and expected winners for the fitted cube-vig policy.
+    if (base.cube_vig_model() != CubeVigModel::Janowski && fitted_cube_vig_supported(cubes[0]))
         return false;
     if (check_game_over(board) != GameResult::NOT_OVER) return false;
     // The opponent cannot move home on our roll. If already home, delegate
@@ -76,7 +82,7 @@ inline bool try_rollout_vr_rolls(
                 ? nn.forward_board_from_base(moves[i], board, hidden.data(), inputs.data())
                 : terminal_probs(result);
             clamp_probs_to_board(p, moves[i]);
-            values[i] = cl2cf(p, cubes[0], cube_x);
+            values[i] = post_move_cubeful_equity_1ply(p, cubes[0], cube_x, result);
             entry = {&moves[i], p, values[i]};
         }
         const int best = moves.size() == 1 ? 0 :

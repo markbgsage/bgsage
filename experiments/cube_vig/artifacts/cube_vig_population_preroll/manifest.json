@@ -1,0 +1,182 @@
+{
+  "unit": "One visit to a nonterminal turn start before its cube decision, expressed from the roller's side.",
+  "target": "Optimal preroll cubeful equity less true cubeless equity, both in units of the cube before the offer.",
+  "source_policy": "Historical Sage cubeful 3P selfplay. Opening mover fixed; both seats identical. The original generator (4a57390) selected the Stage 9 production default; the archive does not pin the historical binary or weights. Network labels here describe the later frozen S11R2 1P evaluator.",
+  "rules": "Ordinary unlimited, Jacoby and beavers enabled. Historical trajectory execution only took or passed offers.",
+  "opening": {
+    "excluded_games_by_reason": {
+      "opening_doublet": 92
+    },
+    "opening_contests_removed": 408
+  },
+  "method": "Exactly the existing label-blind draw of post-move occurrences transferred to the next roller. No terminal checker play has a next turn. Retain positions preceding a drop and those where the roller cannot double.",
+  "weighting": "Every occurrence has identical weight inside its partition. For pooled draw estimates, use inverse_probability_weight. For an equal-game secondary estimand also divide by eligible_turns_in_game. Bootstrap whole games.",
+  "deduplication": "Identical board, roller-relative stake/owner and rules share trial batches within a split; predictions and scores retain all occurrences. Draws in other splits require independent seeds.",
+  "inputs": {
+    "manifest.json": "7b95c00ddc5870874087d177a96326d2cbadd9f997a5a5908591c43912155cd8",
+    "frame.jsonl": "18f6a79c70fb1f05ee9419a1c821a4b80c38c5cfb9ea835fe18f72103dafb1d9",
+    "draw.jsonl": "35f21ea0c7b6dfdb0f96dbacf3ad3851e6dd0323dc6e106d5f8435aca0bbe75a",
+    "cube_frame.jsonl": "1033a2d14362bade0138310f96cae113662812bf7d0f44f55cc3f4273cf6aa96",
+    "source_hashes.json": "ad488d2c8f75917f7b91b2968707bfdbbb7b84d9b4ad6f2c0b73963ed4c7d74b"
+  },
+  "outputs": {
+    "frame.jsonl": "01a595ab47197f9739b04424336f53a2d47b2e78b3591c4b82d932ad5ffa1b3e",
+    "draw.jsonl": "b7d6971ebceedf958427e5fe9fa4d35c902b3e13b37fc748832c855953b56161",
+    "unique_states.jsonl": "7aae81ed83034a76e76d2dcaa886895ff0855f939b3e03e417787952a9458001"
+  },
+  "frame": {
+    "all": {
+      "occurrences": 15982,
+      "games": 408,
+      "states": 15354,
+      "cube_owner": {
+        "centered": 5700,
+        "player": 5213,
+        "opponent": 5069
+      },
+      "observed_action": {
+        "no_double": 10370,
+        "double_pass": 189,
+        "double_take": 354,
+        "opponent_owns_cube": 5069
+      },
+      "forced_predecessor": 2712,
+      "dance_predecessor": 1492
+    },
+    "train": {
+      "occurrences": 10480,
+      "games": 266,
+      "states": 10107,
+      "cube_owner": {
+        "centered": 3604,
+        "player": 3482,
+        "opponent": 3394
+      },
+      "observed_action": {
+        "no_double": 6738,
+        "double_pass": 124,
+        "double_take": 224,
+        "opponent_owns_cube": 3394
+      },
+      "forced_predecessor": 1816,
+      "dance_predecessor": 1022
+    },
+    "validation": {
+      "occurrences": 2395,
+      "games": 62,
+      "states": 2340,
+      "cube_owner": {
+        "centered": 937,
+        "player": 739,
+        "opponent": 719
+      },
+      "observed_action": {
+        "no_double": 1595,
+        "double_pass": 26,
+        "double_take": 55,
+        "opponent_owns_cube": 719
+      },
+      "forced_predecessor": 389,
+      "dance_predecessor": 206
+    },
+    "test": {
+      "occurrences": 3107,
+      "games": 80,
+      "states": 3024,
+      "cube_owner": {
+        "centered": 1159,
+        "player": 992,
+        "opponent": 956
+      },
+      "observed_action": {
+        "no_double": 2037,
+        "double_take": 75,
+        "opponent_owns_cube": 956,
+        "double_pass": 39
+      },
+      "forced_predecessor": 507,
+      "dance_predecessor": 264
+    }
+  },
+  "draw": {
+    "all": {
+      "occurrences": 1152,
+      "games": 348,
+      "states": 1128,
+      "cube_owner": {
+        "opponent": 374,
+        "centered": 429,
+        "player": 349
+      },
+      "observed_action": {
+        "opponent_owns_cube": 374,
+        "no_double": 732,
+        "double_take": 30,
+        "double_pass": 16
+      },
+      "forced_predecessor": 197,
+      "dance_predecessor": 106
+    },
+    "train": {
+      "occurrences": 640,
+      "games": 222,
+      "states": 627,
+      "cube_owner": {
+        "opponent": 226,
+        "centered": 216,
+        "player": 198
+      },
+      "observed_action": {
+        "opponent_owns_cube": 226,
+        "no_double": 389,
+        "double_take": 16,
+        "double_pass": 9
+      },
+      "forced_predecessor": 113,
+      "dance_predecessor": 68
+    },
+    "validation": {
+      "occurrences": 192,
+      "games": 55,
+      "states": 190,
+      "cube_owner": {
+        "centered": 75,
+        "opponent": 56,
+        "player": 61
+      },
+      "observed_action": {
+        "no_double": 126,
+        "opponent_owns_cube": 56,
+        "double_take": 7,
+        "double_pass": 3
+      },
+      "forced_predecessor": 27,
+      "dance_predecessor": 11
+    },
+    "test": {
+      "occurrences": 320,
+      "games": 71,
+      "states": 319,
+      "cube_owner": {
+        "player": 90,
+        "centered": 138,
+        "opponent": 92
+      },
+      "observed_action": {
+        "no_double": 217,
+        "opponent_owns_cube": 92,
+        "double_pass": 4,
+        "double_take": 7
+      },
+      "forced_predecessor": 57,
+      "dance_predecessor": 27
+    }
+  },
+  "split_unique_rollout_jobs": 1136,
+  "state_key_across_draw_splits": 1128,
+  "inclusion_probability": {
+    "train": 0.061068702290076333,
+    "validation": 0.0801670146137787,
+    "test": 0.10299324106855487
+  }
+}

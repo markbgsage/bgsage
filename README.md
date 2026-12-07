@@ -52,6 +52,8 @@ The engine exposes Python and C++ interfaces. In Python, import `BgBotAnalyzer` 
 * Game plan classification identifies both players' game plans.
 * Game utilities (flip a board, etc).
 
+S11 accepts `cube_vig="janowski"` (default), `"ridge"`, or `"branch_net"` on the analyzer and batch APIs. In ordinary unlimited play, the branch network uses 244 board inputs and 26 position and cube inputs to adjust the no-double and accepted-double equities. [Algorithm, parameters and benchmark](CUBE_VIG.md)
+
 ## Benchmarking multi-ply and truncated-rollout analytics
 
 The timing runner measures 100 checker calls, 100 cube calls and 100 post-move calls. Each 100-position set is split evenly between unlimited play and five-point matches, with 20 positions per game plan. The cube and post-move calls use the same physical positions from opposite players' perspectives. The runner saves every returned field and reports timings by API, game plan and play format. [Positions and commands](data/multi_ply_benchmark/README.md)
