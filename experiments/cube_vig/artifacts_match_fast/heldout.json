@@ -1,0 +1,146 @@
+{
+  "sha256": "7a6fbbfaac18636e0b2f67e9b10c96eb2028aa620ca02eb69b7f85faaf470b69",
+  "teacher": {
+    "2:4": {
+      "positions": 4000,
+      "vig": 0.020839901641011238,
+      "branches": 0.017464471980929375,
+      "p95_absolute_vig_difference": 0.04227379709482193,
+      "max_absolute_vig_difference": 0.34698352217674255
+    },
+    "3:7": {
+      "positions": 4000,
+      "vig": 0.017697695642709732,
+      "branches": 0.023651638999581337,
+      "p95_absolute_vig_difference": 0.03435630351305008,
+      "max_absolute_vig_difference": 0.29252469539642334
+    },
+    "5:3": {
+      "positions": 4000,
+      "vig": 0.009656768292188644,
+      "branches": 0.00919419713318348,
+      "p95_absolute_vig_difference": 0.018434440717101097,
+      "max_absolute_vig_difference": 0.19225072860717773
+    }
+  },
+  "rollouts": {
+    "match_2_4": {
+      "student": 0.038255367041317795,
+      "roll21": 0.03370947041711339,
+      "static": 0.0804357355094226,
+      "janowski": 0.08247453497725603,
+      "student_minus_teacher_ci": [
+        0.0030810505190091673,
+        0.006061163111362776
+      ],
+      "student_minus_static_ci": [
+        -0.045140820985095344,
+        -0.039245769821686934
+      ]
+    },
+    "match_5_3": {
+      "student": 0.02929343745993337,
+      "roll21": 0.029255868862395187,
+      "static": 0.030185417256017824,
+      "janowski": 0.03107362995435803,
+      "student_minus_teacher_ci": [
+        -0.0005379235253612029,
+        0.0005406682918225855
+      ],
+      "student_minus_static_ci": [
+        -0.0015446901988327246,
+        -0.0002481887820421665
+      ]
+    },
+    "match_3_7": {
+      "student": 0.03245748961746801,
+      "roll21": 0.030371710751855643,
+      "static": 0.04225668070403332,
+      "janowski": 0.04681134995953928,
+      "student_minus_teacher_ci": [
+        0.0008768528859311842,
+        0.0032143966162130107
+      ],
+      "student_minus_static_ci": [
+        -0.011919004368731879,
+        -0.00771116307110057
+      ]
+    }
+  },
+  "unseen_score_teacher": {
+    "student": {
+      "2:8": {
+        "positions": 512,
+        "vig": 0.020642783492803574,
+        "branches": 0.03322029486298561,
+        "p95_absolute_vig_difference": 0.045330289751291275,
+        "max_absolute_vig_difference": 0.10847622156143188
+      },
+      "4:7": {
+        "positions": 512,
+        "vig": 0.015764480456709862,
+        "branches": 0.020983075723052025,
+        "p95_absolute_vig_difference": 0.03208073601126671,
+        "max_absolute_vig_difference": 0.1255854368209839
+      },
+      "6:5": {
+        "positions": 512,
+        "vig": 0.00885338056832552,
+        "branches": 0.011718477122485638,
+        "p95_absolute_vig_difference": 0.018938159570097923,
+        "max_absolute_vig_difference": 0.06489026546478271
+      },
+      "9:3": {
+        "positions": 512,
+        "vig": 0.010407427325844765,
+        "branches": 0.014179719612002373,
+        "p95_absolute_vig_difference": 0.020176740363240242,
+        "max_absolute_vig_difference": 0.0704488754272461
+      },
+      "15:5": {
+        "positions": 512,
+        "vig": 0.011557710357010365,
+        "branches": 0.016117334365844727,
+        "p95_absolute_vig_difference": 0.023910757154226303,
+        "max_absolute_vig_difference": 0.0790545642375946
+      }
+    },
+    "static": {
+      "2:8": {
+        "positions": 512,
+        "vig": 0.07253552973270416,
+        "branches": 0.11201339960098267,
+        "p95_absolute_vig_difference": 0.1829785853624344,
+        "max_absolute_vig_difference": 0.43327802419662476
+      },
+      "4:7": {
+        "positions": 512,
+        "vig": 0.026755617931485176,
+        "branches": 0.05987058952450752,
+        "p95_absolute_vig_difference": 0.06333164870738983,
+        "max_absolute_vig_difference": 0.19165730476379395
+      },
+      "6:5": {
+        "positions": 512,
+        "vig": 0.009649809449911118,
+        "branches": 0.016034210100769997,
+        "p95_absolute_vig_difference": 0.017130833119153976,
+        "max_absolute_vig_difference": 0.10378122329711914
+      },
+      "9:3": {
+        "positions": 512,
+        "vig": 0.015889013186097145,
+        "branches": 0.022275028750300407,
+        "p95_absolute_vig_difference": 0.025278974324464798,
+        "max_absolute_vig_difference": 0.12283432483673096
+      },
+      "15:5": {
+        "positions": 512,
+        "vig": 0.018727784976363182,
+        "branches": 0.01997039094567299,
+        "p95_absolute_vig_difference": 0.02704467996954918,
+        "max_absolute_vig_difference": 0.15329578518867493
+      }
+    }
+  }
+}

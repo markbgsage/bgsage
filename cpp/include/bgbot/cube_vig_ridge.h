@@ -187,9 +187,11 @@ inline CubeDecision decision(float nd, float take, const CubeInfo& cube) {
 
 } // namespace ridge_detail
 
-// Both frozen fits were trained with Jacoby and beavers enabled.
-inline FittedCubeVig fitted_cube_vig(const Board& board, const std::array<float, NUM_OUTPUTS>& raw,
-                                     const CubeInfo& cube, CubeVigModel mode)
+// Both reference fits were trained with Jacoby and beavers enabled. Match
+// transfer can reuse the board encoding for its own two continuations.
+inline FittedCubeVig reference_cube_vig(const Board& board, const std::array<float, NUM_OUTPUTS>& raw,
+                                        const CubeInfo& cube, CubeVigModel mode,
+                                        std::array<float, EXTENDED_CONTACT_INPUTS>* shared_inputs)
 {
     using namespace ridge_detail;
     const int terminal = static_cast<int>(check_game_over(board));
@@ -227,6 +229,7 @@ inline FittedCubeVig fitted_cube_vig(const Board& board, const std::array<float,
         // The vig network was trained on the roller's canonical extended
         // contact encoding, even when the checker evaluator routes to a race NN.
         const auto inputs = compute_extended_contact_inputs(board);
+        if (shared_inputs) *shared_inputs = inputs;
         static_assert(EXTENDED_CONTACT_INPUTS == 244, "branch network board inputs");
         position[13] = inputs[102];
         position[14] = inputs[224];
@@ -261,6 +264,11 @@ inline FittedCubeVig fitted_cube_vig(const Board& board, const std::array<float,
     const float take = estimate(CubeOwner::OPPONENT);
     const float nd = cube.owner == CubeOwner::OPPONENT ? take : estimate(cube.owner);
     return {decision(nd, take, cube), cl, 0, take};
+}
+
+inline FittedCubeVig fitted_cube_vig(const Board& board, const std::array<float, NUM_OUTPUTS>& raw,
+                                     const CubeInfo& cube, CubeVigModel mode) {
+    return reference_cube_vig(board, raw, cube, mode, nullptr);
 }
 
 inline RidgeCubeVig ridge_cube_vig(

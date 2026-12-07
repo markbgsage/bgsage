@@ -3,5 +3,6 @@
 large_fit_plan.json -text
 artifacts/** -text -whitespace
 artifacts_rule_transfer/** -text -whitespace
+artifacts_match_fast/** -text -whitespace
 *.patch -text -whitespace
 rule_transfer_lookahead.cpp -text

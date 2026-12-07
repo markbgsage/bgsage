@@ -1,0 +1,8 @@
+{
+  "source": "general_tactical_model.json",
+  "sha256": "7a6fbbfaac18636e0b2f67e9b10c96eb2028aa620ca02eb69b7f85faaf470b69",
+  "criterion": "Equal mean over validation scores of .7 \u00d7 vig RMSE + .3 \u00d7 own-stake branch RMSE vs the 21-roll teacher.",
+  "candidates": {
+    "general_tactical_model.json": 0.016224135500378906
+  }
+}

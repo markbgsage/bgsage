@@ -62,6 +62,7 @@ sdist.exclude = [
     "backgame_ref_positions/",
     "experiments/cube_vig/artifacts/",
     "experiments/cube_vig/artifacts_rule_transfer/",
+    "experiments/cube_vig/artifacts_match_fast/",
     "assets/",
     "scripts/",
     "tests/",

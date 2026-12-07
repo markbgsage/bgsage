@@ -1118,9 +1118,9 @@ class BgBotAnalyzer:
             ``"ridge"`` fits the two branches in uncapped unlimited play with
             Jacoby and beavers. ``"branch_net"`` prices those branches with a
             16-unit neural network. It applies a static Janowski adjustment for
-            other unlimited rules and averages the adjustment over the 21 rolls
-            for match play. Match equities use the score and stake of each
-            branch. Known settlements use their exact payouts. Explicit cube
+            other unlimited rules. In matches, a second network estimates the
+            21-roll adjustment from the current position. Match equities use
+            the score and stake of each branch. Known settlements use their exact payouts. Explicit cube
             caps use Janowski, as do rules outside the ridge fit.
         filter_max_moves: Candidate-selection filter width for
             ``eval_level='rollout'`` checker play — how many of the top

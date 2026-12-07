@@ -1,0 +1,395 @@
+{
+  "quantity": "Public BgBotAnalyzer.cube_action elapsed wall time in microseconds",
+  "protocol": "Windows Intel Core i9-14900F, CPU Release, one search thread pinned to logical processor 11. Shuffled ordinary held-out turn occurrences without replacement (seed 261207), reusing the same sample for all five rules and both builds. Warm each model then alternate model order. Clear native N-ply caches before every measurement.",
+  "original": "b640d97 exhaustive 21-roll branch_net",
+  "candidate": "distilled branch_net",
+  "driver": "experiments/cube_vig/match_fast_latency.py",
+  "depths": {
+    "1": {
+      "positions_per_scenario": 1000,
+      "repetitions": 2,
+      "scenarios": {
+        "money_on": {
+          "janowski_original_build": {
+            "mean_us": 14.66,
+            "median_us": 13.7,
+            "p95_us": 20.0
+          },
+          "original_branch_net": {
+            "mean_us": 14.64,
+            "median_us": 14.1,
+            "p95_us": 20.3
+          },
+          "janowski_candidate_build": {
+            "mean_us": 11.7,
+            "median_us": 11.4,
+            "p95_us": 14.4
+          },
+          "candidate_branch_net": {
+            "mean_us": 13.49,
+            "median_us": 12.4,
+            "p95_us": 15.8
+          },
+          "mean_speedup": 1.09
+        },
+        "money_off": {
+          "janowski_original_build": {
+            "mean_us": 14.76,
+            "median_us": 13.7,
+            "p95_us": 19.5
+          },
+          "original_branch_net": {
+            "mean_us": 15.53,
+            "median_us": 14.4,
+            "p95_us": 20.5
+          },
+          "janowski_candidate_build": {
+            "mean_us": 12.26,
+            "median_us": 11.3,
+            "p95_us": 14.5
+          },
+          "candidate_branch_net": {
+            "mean_us": 13.56,
+            "median_us": 12.5,
+            "p95_us": 15.5
+          },
+          "mean_speedup": 1.15
+        },
+        "match_2_4": {
+          "janowski_original_build": {
+            "mean_us": 16.2,
+            "median_us": 14.7,
+            "p95_us": 22.2
+          },
+          "original_branch_net": {
+            "mean_us": 428.07,
+            "median_us": 76.65,
+            "p95_us": 1525.9
+          },
+          "janowski_candidate_build": {
+            "mean_us": 11.91,
+            "median_us": 11.5,
+            "p95_us": 14.5
+          },
+          "candidate_branch_net": {
+            "mean_us": 14.22,
+            "median_us": 14.0,
+            "p95_us": 18.2
+          },
+          "mean_speedup": 30.1
+        },
+        "match_5_3": {
+          "janowski_original_build": {
+            "mean_us": 15.82,
+            "median_us": 15.3,
+            "p95_us": 22.7
+          },
+          "original_branch_net": {
+            "mean_us": 646.48,
+            "median_us": 460.6,
+            "p95_us": 1740.4
+          },
+          "janowski_candidate_build": {
+            "mean_us": 12.2,
+            "median_us": 11.6,
+            "p95_us": 14.8
+          },
+          "candidate_branch_net": {
+            "mean_us": 15.18,
+            "median_us": 14.9,
+            "p95_us": 18.6
+          },
+          "mean_speedup": 42.58
+        },
+        "match_3_7": {
+          "janowski_original_build": {
+            "mean_us": 16.8,
+            "median_us": 15.3,
+            "p95_us": 23.4
+          },
+          "original_branch_net": {
+            "mean_us": 674.9,
+            "median_us": 493.1,
+            "p95_us": 1800.4
+          },
+          "janowski_candidate_build": {
+            "mean_us": 11.9,
+            "median_us": 11.5,
+            "p95_us": 14.7
+          },
+          "candidate_branch_net": {
+            "mean_us": 16.64,
+            "median_us": 16.0,
+            "p95_us": 19.6
+          },
+          "mean_speedup": 40.56
+        }
+      }
+    },
+    "2": {
+      "positions_per_scenario": 96,
+      "repetitions": 2,
+      "scenarios": {
+        "money_on": {
+          "janowski_original_build": {
+            "mean_us": 265.13,
+            "median_us": 232.0,
+            "p95_us": 518.3
+          },
+          "original_branch_net": {
+            "mean_us": 785.11,
+            "median_us": 721.45,
+            "p95_us": 1420.0
+          },
+          "janowski_candidate_build": {
+            "mean_us": 261.4,
+            "median_us": 216.7,
+            "p95_us": 523.7
+          },
+          "candidate_branch_net": {
+            "mean_us": 728.3,
+            "median_us": 659.55,
+            "p95_us": 1338.6
+          },
+          "mean_speedup": 1.08
+        },
+        "money_off": {
+          "janowski_original_build": {
+            "mean_us": 281.71,
+            "median_us": 252.7,
+            "p95_us": 558.8
+          },
+          "original_branch_net": {
+            "mean_us": 852.3,
+            "median_us": 781.6,
+            "p95_us": 1690.8
+          },
+          "janowski_candidate_build": {
+            "mean_us": 244.64,
+            "median_us": 210.1,
+            "p95_us": 481.8
+          },
+          "candidate_branch_net": {
+            "mean_us": 761.17,
+            "median_us": 709.4,
+            "p95_us": 1409.0
+          },
+          "mean_speedup": 1.12
+        },
+        "match_2_4": {
+          "janowski_original_build": {
+            "mean_us": 298.72,
+            "median_us": 248.8,
+            "p95_us": 575.7
+          },
+          "original_branch_net": {
+            "mean_us": 105660.15,
+            "median_us": 10471.15,
+            "p95_us": 427791.6
+          },
+          "janowski_candidate_build": {
+            "mean_us": 276.1,
+            "median_us": 226.25,
+            "p95_us": 546.6
+          },
+          "candidate_branch_net": {
+            "mean_us": 984.58,
+            "median_us": 929.9,
+            "p95_us": 2030.8
+          },
+          "mean_speedup": 107.31
+        },
+        "match_5_3": {
+          "janowski_original_build": {
+            "mean_us": 326.55,
+            "median_us": 263.8,
+            "p95_us": 644.1
+          },
+          "original_branch_net": {
+            "mean_us": 190032.7,
+            "median_us": 109508.45,
+            "p95_us": 585356.5
+          },
+          "janowski_candidate_build": {
+            "mean_us": 279.39,
+            "median_us": 243.3,
+            "p95_us": 542.4
+          },
+          "candidate_branch_net": {
+            "mean_us": 1436.73,
+            "median_us": 1332.65,
+            "p95_us": 2688.4
+          },
+          "mean_speedup": 132.27
+        },
+        "match_3_7": {
+          "janowski_original_build": {
+            "mean_us": 334.25,
+            "median_us": 280.6,
+            "p95_us": 608.3
+          },
+          "original_branch_net": {
+            "mean_us": 186559.48,
+            "median_us": 100010.1,
+            "p95_us": 556153.9
+          },
+          "janowski_candidate_build": {
+            "mean_us": 275.37,
+            "median_us": 231.25,
+            "p95_us": 533.3
+          },
+          "candidate_branch_net": {
+            "mean_us": 1269.06,
+            "median_us": 1109.1,
+            "p95_us": 2664.1
+          },
+          "mean_speedup": 147.01
+        }
+      }
+    },
+    "3": {
+      "positions_per_scenario": 6,
+      "repetitions": 1,
+      "scenarios": {
+        "money_on": {
+          "janowski_original_build": {
+            "mean_us": 4235.13,
+            "median_us": 4889.2,
+            "p95_us": 6546.3
+          },
+          "original_branch_net": {
+            "mean_us": 14817.77,
+            "median_us": 16244.45,
+            "p95_us": 24191.9
+          },
+          "janowski_candidate_build": {
+            "mean_us": 4470.5,
+            "median_us": 4878.05,
+            "p95_us": 6971.1
+          },
+          "candidate_branch_net": {
+            "mean_us": 14086.22,
+            "median_us": 16080.1,
+            "p95_us": 22232.0
+          },
+          "mean_speedup": 1.05
+        },
+        "money_off": {
+          "janowski_original_build": {
+            "mean_us": 4397.97,
+            "median_us": 4930.05,
+            "p95_us": 6674.5
+          },
+          "original_branch_net": {
+            "mean_us": 16128.2,
+            "median_us": 17827.55,
+            "p95_us": 25515.3
+          },
+          "janowski_candidate_build": {
+            "mean_us": 4405.75,
+            "median_us": 4605.85,
+            "p95_us": 6414.8
+          },
+          "candidate_branch_net": {
+            "mean_us": 15467.77,
+            "median_us": 16892.75,
+            "p95_us": 24810.4
+          },
+          "mean_speedup": 1.04
+        },
+        "match_2_4": {
+          "janowski_original_build": {
+            "mean_us": 4835.2,
+            "median_us": 5653.55,
+            "p95_us": 6615.3
+          },
+          "original_branch_net": {
+            "mean_us": 2056336.18,
+            "median_us": 1428525.4,
+            "p95_us": 6311037.7
+          },
+          "janowski_candidate_build": {
+            "mean_us": 4558.33,
+            "median_us": 5489.7,
+            "p95_us": 6156.0
+          },
+          "candidate_branch_net": {
+            "mean_us": 21911.05,
+            "median_us": 23492.75,
+            "p95_us": 34893.7
+          },
+          "mean_speedup": 93.85
+        },
+        "match_5_3": {
+          "janowski_original_build": {
+            "mean_us": 5211.92,
+            "median_us": 5966.2,
+            "p95_us": 6992.7
+          },
+          "original_branch_net": {
+            "mean_us": 3939123.75,
+            "median_us": 2554546.35,
+            "p95_us": 9336579.9
+          },
+          "janowski_candidate_build": {
+            "mean_us": 4670.43,
+            "median_us": 5283.3,
+            "p95_us": 6734.1
+          },
+          "candidate_branch_net": {
+            "mean_us": 25698.6,
+            "median_us": 27554.1,
+            "p95_us": 36710.0
+          },
+          "mean_speedup": 153.28
+        },
+        "match_3_7": {
+          "janowski_original_build": {
+            "mean_us": 6495.55,
+            "median_us": 6309.95,
+            "p95_us": 13501.2
+          },
+          "original_branch_net": {
+            "mean_us": 2475821.8,
+            "median_us": 1712955.05,
+            "p95_us": 8066924.9
+          },
+          "janowski_candidate_build": {
+            "mean_us": 4888.4,
+            "median_us": 5560.05,
+            "p95_us": 6730.7
+          },
+          "candidate_branch_net": {
+            "mean_us": 27538.97,
+            "median_us": 28257.3,
+            "p95_us": 37879.1
+          },
+          "mean_speedup": 89.9
+        }
+      }
+    }
+  },
+  "original_extension_sha256": "111375f301cc3dcdaefce8276a1d4c715841b6ebb14c81f9f0dbe7d2a6966340",
+  "candidate_extension_sha256": "b332b5510776d9cee60ac8b5736e60bbdfc63a0126fbda124b8bfde02d9dfaa4",
+  "draw_sha256": "dd2e7cd2f2f8c164a53c98bc31ffd69a83ec5b867dcf67f6a124e5dbd1bd6408",
+  "original_mobile_2P": {
+    "platform": "Windows desktop standalone mobile C ABI, 1000 ms budget, mobile/test_parity.py fixture",
+    "passed": 18,
+    "cases": 20,
+    "max_ms": 1068.036,
+    "expensive_checker_ms": {
+      "4": 1031.132,
+      "7": 1068.036
+    }
+  },
+  "fast_mobile_2P": {
+    "platform": "Windows desktop standalone mobile C ABI, 1000 ms budget, mobile/test_parity.py fixture",
+    "passed": 20,
+    "cases": 20,
+    "max_ms": 30.752,
+    "expensive_checker_ms": {
+      "4": 13.036,
+      "7": 28.756
+    }
+  }
+}

@@ -1,4 +1,4 @@
-"""Compare production 1P cube decisions with all five held-out rule-transfer forecasts."""
+"""Compare public 1P decisions with their frozen forecasts at five rule settings."""
 import argparse
 from collections import Counter
 import gzip
@@ -29,13 +29,27 @@ def read_locked(path, digest):
     return [json.loads(line) for line in content.splitlines()]
 
 
+def match_forecasts(implementation):
+    if implementation == "oracle":
+        return {}, {}
+    archive = HERE / "artifacts_match_fast"
+    lock = json.loads((archive / "match_fast_test.lock.json").read_bytes())
+    if hashlib.sha256((archive / "selected_model.json").read_bytes()).hexdigest() != lock["model_sha256"]:
+        raise ValueError("Selected match parameters differ from the forecast lock")
+    rows = read_locked(archive / "match_fast_test.jsonl.gz", lock["predictions_sha256"])
+    forecasts = {(r["id"], r["state"], r["scenario"]): r["model"] for r in rows}
+    if len(forecasts) != len(rows) or len(rows) != lock["rows"]:
+        raise ValueError("Incomplete match model forecast archive")
+    return forecasts, lock
+
+
 def projected(result):
     return {"cl": result.cubeless_equity, "nd": result.equity_nd, "effective_dt": result.equity_dt,
             "dp": result.equity_dp, "cf": result.optimal_equity, "vig": result.optimal_equity - result.cubeless_equity,
             "double": result.should_double, "take": result.should_take, "beaver": result.is_beaver}
 
 
-def replay(positions, predictions, rules, engine, batch_cube_action, weights, threads):
+def replay(positions, predictions, rules, engine, batch_cube_action, weights, threads, fast):
     # Run an independently constructed scalar call as well as the batch evaluator.
     batch = batch_cube_action(positions, weights=weights, cube_vig="branch_net", n_threads=threads, **rules)
     errors = {api: Counter() for api in ("batch", "scalar")}
@@ -43,6 +57,8 @@ def replay(positions, predictions, rules, engine, batch_cube_action, weights, th
     examples = []
     for position, prediction, batched in zip(positions, predictions, batch, strict=True):
         model = prediction["roll21" if position["away1"] else "static"]
+        if fast and position["away1"]:
+            model = fast[(prediction["id"], prediction["state"], prediction["scenario"])]
         expected = {key: model[key] for key in ("nd", "cf", "vig", "double", "take", "beaver")}
         expected.update(cl=prediction["cl_1p"], dp=1., effective_dt=model["dt"] * (2 if model["beaver"] else 1))
         for api, decision in (("batch", batched), ("scalar", engine.cube_action(**position, **rules))):
@@ -79,6 +95,8 @@ def timings(positions, rules, engines, count):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build", type=Path, default=ROOT / "build", help="Directory containing the Python extension")
+    parser.add_argument("--implementation", choices=("fast", "oracle"), default="fast",
+                        help="Use fast for the current branch_net or oracle for the historical b640d97 extension")
     parser.add_argument("--limit", type=int, default=4000, help="Number of original draw occurrences per scenario")
     parser.add_argument("--threads", type=int, default=8, help="Threads for the public batch API")
     parser.add_argument("--timing-count", type=int, default=96, help="Timed scalar decisions per scenario and model")
@@ -104,6 +122,7 @@ def main():
     lock = manifest["prediction_locks"]["test"]
     draw = read_locked(DRAW, lock["draw_sha256"])
     forecasts = read_locked(ARCHIVE / "forecasts/test.jsonl.gz", lock["predictions_sha256"])
+    fast, fast_lock = match_forecasts(args.implementation)
     if len(draw) != lock["turns"] or len(forecasts) != lock["rows"]:
         raise ValueError("Incomplete benchmark")
     weights = WeightConfig.from_model("stage11r")
@@ -112,7 +131,8 @@ def main():
         raise ValueError("Checker weights or bearoff DB differ from the benchmark")
     engines = {model: BgBotAnalyzer(weights=weights, eval_level="1ply", cube_vig=model, parallel_threads=1)
                for model in ("janowski", "branch_net")}
-    report = dict(tolerance=TOL, native_sha256=hashlib.sha256(extension.read_bytes()).hexdigest(),
+    report = dict(implementation=args.implementation, match_forecast_lock=fast_lock,
+                  tolerance=TOL, native_sha256=hashlib.sha256(extension.read_bytes()).hexdigest(),
                   forecasts_sha256=lock["predictions_sha256"], draw_sha256=lock["draw_sha256"],
                   scalar_timing_count=min(args.limit, args.timing_count), scenarios={})
     for scenario, (away1, away2) in SCENARIOS.items():
@@ -122,7 +142,8 @@ def main():
         positions = [dict(board=d["board"], cube_value=d["cube_value"], cube_owner=d["owner"],
                           away1=away1, away2=away2) for d in draw[:args.limit]]
         rules = dict(jacoby=scenario == "money_on", beaver=scenario == "money_on")
-        result = replay(positions, preds[:args.limit], rules, engines["branch_net"], batch_cube_action, weights, args.threads)
+        result = replay(positions, preds[:args.limit], rules, engines["branch_net"], batch_cube_action,
+                        weights, args.threads, fast)
         if args.timing_count:
             result["scalar_latency"] = timings(positions, rules, engines, report["scalar_timing_count"])
         report["scenarios"][scenario] = result

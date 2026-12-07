@@ -1,0 +1,300 @@
+{
+  "teacher_errors": {
+    "pass_64x32": {
+      "epoch": 65,
+      "validation": {
+        "1:7": {
+          "positions": 1800,
+          "vig": 0.02864876389503479,
+          "branches": 0.04253281280398369,
+          "p95_absolute_vig_difference": 0.057930003851652145,
+          "max_absolute_vig_difference": 0.2780219316482544
+        },
+        "2:4": {
+          "positions": 2000,
+          "vig": 0.02219223976135254,
+          "branches": 0.01818549819290638,
+          "p95_absolute_vig_difference": 0.04246622696518898,
+          "max_absolute_vig_difference": 0.28578370809555054
+        },
+        "2:6": {
+          "positions": 1800,
+          "vig": 0.017697112634778023,
+          "branches": 0.024277811869978905,
+          "p95_absolute_vig_difference": 0.03901689127087593,
+          "max_absolute_vig_difference": 0.1845574676990509
+        },
+        "3:7": {
+          "positions": 2000,
+          "vig": 0.017484301701188087,
+          "branches": 0.023983631283044815,
+          "p95_absolute_vig_difference": 0.0379648432135582,
+          "max_absolute_vig_difference": 0.16826191544532776
+        },
+        "4:5": {
+          "positions": 1800,
+          "vig": 0.01544581912457943,
+          "branches": 0.016763120889663696,
+          "p95_absolute_vig_difference": 0.02758699469268322,
+          "max_absolute_vig_difference": 0.1466616988182068
+        },
+        "5:3": {
+          "positions": 2000,
+          "vig": 0.010354275815188885,
+          "branches": 0.010051007382571697,
+          "p95_absolute_vig_difference": 0.020158933475613594,
+          "max_absolute_vig_difference": 0.09510302543640137
+        },
+        "6:2": {
+          "positions": 1800,
+          "vig": 0.009357974864542484,
+          "branches": 0.012062123976647854,
+          "p95_absolute_vig_difference": 0.01457040011882782,
+          "max_absolute_vig_difference": 0.14675205945968628
+        },
+        "6:9": {
+          "positions": 1800,
+          "vig": 0.012882934883236885,
+          "branches": 0.01865595020353794,
+          "p95_absolute_vig_difference": 0.024019381031394005,
+          "max_absolute_vig_difference": 0.15951520204544067
+        },
+        "7:1": {
+          "positions": 1800,
+          "vig": 0.009135592728853226,
+          "branches": 0.019251922145485878,
+          "p95_absolute_vig_difference": 0.005621557589620352,
+          "max_absolute_vig_difference": 0.1632310152053833
+        },
+        "13:7": {
+          "positions": 1800,
+          "vig": 0.010962625034153461,
+          "branches": 0.01364646665751934,
+          "p95_absolute_vig_difference": 0.02102845162153244,
+          "max_absolute_vig_difference": 0.11323672533035278
+        }
+      },
+      "score": 0.016773625193163756
+    },
+    "pass_96x48": {
+      "epoch": 50,
+      "validation": {
+        "1:7": {
+          "positions": 1800,
+          "vig": 0.0280000027269125,
+          "branches": 0.04348974674940109,
+          "p95_absolute_vig_difference": 0.06050337478518486,
+          "max_absolute_vig_difference": 0.2763482928276062
+        },
+        "2:4": {
+          "positions": 2000,
+          "vig": 0.02148154005408287,
+          "branches": 0.017589814960956573,
+          "p95_absolute_vig_difference": 0.0407400019466877,
+          "max_absolute_vig_difference": 0.2831036150455475
+        },
+        "2:6": {
+          "positions": 1800,
+          "vig": 0.01724911294877529,
+          "branches": 0.024380827322602272,
+          "p95_absolute_vig_difference": 0.03617969527840614,
+          "max_absolute_vig_difference": 0.14329826831817627
+        },
+        "3:7": {
+          "positions": 2000,
+          "vig": 0.01741759292781353,
+          "branches": 0.024395359680056572,
+          "p95_absolute_vig_difference": 0.03489548712968826,
+          "max_absolute_vig_difference": 0.27738651633262634
+        },
+        "4:5": {
+          "positions": 1800,
+          "vig": 0.01366850920021534,
+          "branches": 0.016410425305366516,
+          "p95_absolute_vig_difference": 0.02410559356212616,
+          "max_absolute_vig_difference": 0.12697291374206543
+        },
+        "5:3": {
+          "positions": 2000,
+          "vig": 0.010316272266209126,
+          "branches": 0.009275596588850021,
+          "p95_absolute_vig_difference": 0.019458968192338943,
+          "max_absolute_vig_difference": 0.14912515878677368
+        },
+        "6:2": {
+          "positions": 1800,
+          "vig": 0.009542244486510754,
+          "branches": 0.011792564764618874,
+          "p95_absolute_vig_difference": 0.014763141050934792,
+          "max_absolute_vig_difference": 0.18289411067962646
+        },
+        "6:9": {
+          "positions": 1800,
+          "vig": 0.011867322959005833,
+          "branches": 0.018604956567287445,
+          "p95_absolute_vig_difference": 0.022011548280715942,
+          "max_absolute_vig_difference": 0.12736916542053223
+        },
+        "7:1": {
+          "positions": 1800,
+          "vig": 0.006075957324355841,
+          "branches": 0.019073743373155594,
+          "p95_absolute_vig_difference": 0.003081974107772112,
+          "max_absolute_vig_difference": 0.08427858352661133
+        },
+        "13:7": {
+          "positions": 1800,
+          "vig": 0.010732361115515232,
+          "branches": 0.01430601067841053,
+          "p95_absolute_vig_difference": 0.020681411027908325,
+          "max_absolute_vig_difference": 0.1515865921974182
+        }
+      },
+      "score": 0.016224135500378906
+    }
+  },
+  "static": {
+    "1:7": {
+      "positions": 1800,
+      "vig": 0.08749471604824066,
+      "branches": 0.1385136991739273,
+      "p95_absolute_vig_difference": 0.21046167612075806,
+      "max_absolute_vig_difference": 0.4019322693347931
+    },
+    "2:4": {
+      "positions": 2000,
+      "vig": 0.07222626358270645,
+      "branches": 0.07989344000816345,
+      "p95_absolute_vig_difference": 0.17354385554790497,
+      "max_absolute_vig_difference": 0.40833160281181335
+    },
+    "2:6": {
+      "positions": 1800,
+      "vig": 0.06062619760632515,
+      "branches": 0.09491483122110367,
+      "p95_absolute_vig_difference": 0.15751256048679352,
+      "max_absolute_vig_difference": 0.2772352695465088
+    },
+    "3:7": {
+      "positions": 2000,
+      "vig": 0.039913076907396317,
+      "branches": 0.07718409597873688,
+      "p95_absolute_vig_difference": 0.0969851166009903,
+      "max_absolute_vig_difference": 0.2991667091846466
+    },
+    "4:5": {
+      "positions": 1800,
+      "vig": 0.01902409829199314,
+      "branches": 0.025194358080625534,
+      "p95_absolute_vig_difference": 0.03493142127990723,
+      "max_absolute_vig_difference": 0.23019981384277344
+    },
+    "5:3": {
+      "positions": 2000,
+      "vig": 0.012754244729876518,
+      "branches": 0.011861451901495457,
+      "p95_absolute_vig_difference": 0.022024348378181458,
+      "max_absolute_vig_difference": 0.13941842317581177
+    },
+    "6:2": {
+      "positions": 1800,
+      "vig": 0.011693255975842476,
+      "branches": 0.015527384355664253,
+      "p95_absolute_vig_difference": 0.016650674864649773,
+      "max_absolute_vig_difference": 0.16165778040885925
+    },
+    "6:9": {
+      "positions": 1800,
+      "vig": 0.016835875809192657,
+      "branches": 0.0341683067381382,
+      "p95_absolute_vig_difference": 0.025986040011048317,
+      "max_absolute_vig_difference": 0.20713111758232117
+    },
+    "7:1": {
+      "positions": 1800,
+      "vig": 0.005338579416275024,
+      "branches": 0.023670855909585953,
+      "p95_absolute_vig_difference": 0.0005193058168515563,
+      "max_absolute_vig_difference": 0.09205526113510132
+    },
+    "13:7": {
+      "positions": 1800,
+      "vig": 0.012996421195566654,
+      "branches": 0.018237637355923653,
+      "p95_absolute_vig_difference": 0.02352890744805336,
+      "max_absolute_vig_difference": 0.14254650473594666
+    }
+  },
+  "pass_only": {
+    "1:7": {
+      "positions": 1800,
+      "vig": 0.04386746883392334,
+      "branches": 0.054374389350414276,
+      "p95_absolute_vig_difference": 0.07449930906295776,
+      "max_absolute_vig_difference": 0.5774255990982056
+    },
+    "2:4": {
+      "positions": 2000,
+      "vig": 0.05114918202161789,
+      "branches": 0.041155293583869934,
+      "p95_absolute_vig_difference": 0.0811152383685112,
+      "max_absolute_vig_difference": 0.786108136177063
+    },
+    "2:6": {
+      "positions": 1800,
+      "vig": 0.03607425093650818,
+      "branches": 0.050807759165763855,
+      "p95_absolute_vig_difference": 0.05318603292107582,
+      "max_absolute_vig_difference": 0.3880673050880432
+    },
+    "3:7": {
+      "positions": 2000,
+      "vig": 0.03337535634636879,
+      "branches": 0.05104083940386772,
+      "p95_absolute_vig_difference": 0.051811475306749344,
+      "max_absolute_vig_difference": 0.5455373525619507
+    },
+    "4:5": {
+      "positions": 1800,
+      "vig": 0.019521040841937065,
+      "branches": 0.022158024832606316,
+      "p95_absolute_vig_difference": 0.026125222444534302,
+      "max_absolute_vig_difference": 0.36792469024658203
+    },
+    "5:3": {
+      "positions": 2000,
+      "vig": 0.015132411383092403,
+      "branches": 0.013174591585993767,
+      "p95_absolute_vig_difference": 0.022056102752685547,
+      "max_absolute_vig_difference": 0.28301629424095154
+    },
+    "6:2": {
+      "positions": 1800,
+      "vig": 0.011718444526195526,
+      "branches": 0.015536878257989883,
+      "p95_absolute_vig_difference": 0.016269778832793236,
+      "max_absolute_vig_difference": 0.24870094656944275
+    },
+    "6:9": {
+      "positions": 1800,
+      "vig": 0.022783229127526283,
+      "branches": 0.035612866282463074,
+      "p95_absolute_vig_difference": 0.025748519226908684,
+      "max_absolute_vig_difference": 0.32985129952430725
+    },
+    "7:1": {
+      "positions": 1800,
+      "vig": 0.007219315972179174,
+      "branches": 0.023563891649246216,
+      "p95_absolute_vig_difference": 0.0008645814377814531,
+      "max_absolute_vig_difference": 0.16362091898918152
+    },
+    "13:7": {
+      "positions": 1800,
+      "vig": 0.01561269536614418,
+      "branches": 0.018794042989611626,
+      "p95_absolute_vig_difference": 0.02339818701148033,
+      "max_absolute_vig_difference": 0.3182159960269928
+    }
+  }
+}

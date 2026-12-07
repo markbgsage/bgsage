@@ -169,9 +169,9 @@ def test_explicit_cube_life_overrides_branch_net_at_a_match_score():
     ((0, 0), True,  False, -.05163743, -.07913403, -.49696455),
     ((0, 0), False, True,  -.05163743, -.08694175, -.49696455),
     ((0, 0), False, False, -.05163743, -.08694175, -.49696455),
-    ((2, 4), False, False,  .04450946, -.45149285, -1.86291349),
-    ((5, 3), False, False, -.10270086,  .00202306, -.24433264),
-    ((3, 7), False, False, -.04539998, -.28902207, -1.73013413),
+    ((2, 4), False, False,  .04450946, -.45015404, -1.92627704),
+    ((5, 3), False, False, -.10270086,  .00146451, -.24131794),
+    ((3, 7), False, False, -.04539998, -.29598245, -1.72882664),
 ])
 def test_branch_transfers_both_branches_and_flips_score(branch, away, jacoby, beaver, cl, nd, ordinary_take):
     # Frozen occurrence large-test/920/turn/1/cube. The two mixed unlimited
@@ -201,7 +201,7 @@ def test_branch_applies_match_vig_to_selected_checker_network(branch):
     for result in (branch.checker_play(**checker), batch_checker_play([checker], **bulk)[0]):
         move = next(m for m in result.moves if m.board == board)
         assert abs(move.cubeless_equity - .33497900) > 1e-3
-        assert move.equity - move.cubeless_equity == pytest.approx(-.34382571, abs=3e-6)
+        assert move.equity - move.cubeless_equity == pytest.approx(-.33822465, abs=3e-6)
 
 
 @pytest.mark.parametrize("settings", [dict(away1=1, away2=3, is_crawford=True),
@@ -211,6 +211,16 @@ def test_branch_dead_match_cube_has_zero_vig(branch, settings):
     assert not result.should_double
     assert result.equity_nd == pytest.approx(result.cubeless_equity, abs=2e-6)
     assert result.optimal_equity == result.equity_nd
+
+
+def test_certain_gammon_can_be_too_good_after_crawford(branch):
+    import bgbot_cpp as native
+
+    position = dict(board=CERTAIN_GAMMON, away1=3, away2=1)
+    expected = native.mwc2eq(native.get_met_after(3, 1, 2, True, False), 3, 1, 1, False)
+    result = branch.cube_action(**position)
+    assert expected > 1 and not result.should_double
+    assert (result.cubeless_equity, result.equity_nd, result.optimal_equity) == pytest.approx((expected,) * 3)
 
 
 @pytest.mark.parametrize("rules", [dict(jacoby=False, beaver=True), dict(away1=5, away2=3)])
@@ -281,4 +291,10 @@ def test_match_search_and_truncated_rollout_use_transferred_leaves():
     rollout = BgBotAnalyzer(eval_level="rollout", n_trials=36, truncation_depth=1,
                             decision_ply=1, truncation_ply=1, **options).cube_action(**position)
     for result in (tree, rollout):
-        assert (result.equity_nd, result.equity_dt) == pytest.approx((2.36905360, 3.83197761), abs=2e-5)
+        assert (result.equity_nd, result.equity_dt) == pytest.approx((2.37296605, 3.83197761), abs=2e-5)
+    post = dict(board=flip_board(RACE), cube_value=2, cube_owner="player", away1=3, away2=5)
+    scalar = BgBotAnalyzer(eval_level="2ply", **options).post_move_analytics(**post)
+    batch = batch_post_move_evaluate([post], eval_level="2ply", weights=options["weights"], cube_vig="branch_net")[0]
+    for result in (scalar, batch):
+        assert (result.cubeful_equity, result.cubeless_equity) == pytest.approx(
+            (-tree.optimal_equity, -tree.cubeless_equity), abs=2e-5)

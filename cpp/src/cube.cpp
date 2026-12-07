@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Mark Higgins
 #include "bgbot/cube.h"
 #include "bgbot/cube_vig_ridge.h"
+#include "bgbot/cube_vig_match_fast.h"
 #include "bgbot/board.h"
 #include "bgbot/moves.h"
 #include "bgbot/neural_net.h"
@@ -892,54 +893,7 @@ CubeDecision transferred_decision(float nd, float take, const CubeInfo& cube) {
     return result;
 }
 
-// Compute the change in the Janowski continuation when switching rules. The
-// four cube states share all the expensive move generation and NN evaluations,
-// but choose their own best checker play. No fitted leaf is called recursively.
-std::array<double, 2> roll_rule_delta(const Board& board, const Strategy& strategy,
-                                     const CubeInfo& reference, const CubeInfo& target,
-                                     const std::array<bool, 2>& active) {
-    const std::array<CubeInfo, 4> cubes = {reference, accepted_cube(reference),
-                                          target, accepted_cube(target)};
-    std::array<double, 4> sums{};
-    std::vector<Board> moves;
-    std::vector<Probabilities> parent, canonical;
-    std::vector<float> life, values;
-    std::vector<GameResult> outcomes;
-    std::vector<bool> cached;
-    for (int d1 = 1; d1 <= 6; ++d1) {
-        for (int d2 = 1; d2 <= d1; ++d2) {
-            possible_boards(board, d1, d2, moves);
-            if (moves.empty()) moves.push_back(board);
-            const size_t size = moves.size();
-            parent.resize(size);
-            canonical.resize(size);
-            cached.assign(size, false);
-            life.resize(size);
-            outcomes.resize(size);
-            values.resize(size);
-            for (size_t i = 0; i < size; ++i) {
-                const Board& child = moves[i];
-                parent[i] = strategy.evaluate_probs(child, board);
-                outcomes[i] = check_game_over(child);
-                auto [mover, next] = pip_counts(child);
-                life[i] = cube_efficiency(invert_probs(parent[i]), is_race(child), next, mover);
-            }
-            for (size_t b = 0; b < cubes.size(); ++b) {
-                if (!active[b % 2]) continue;
-                for (size_t i = 0; i < size; ++i)
-                    values[i] = post_move_cubeful_equity_1ply(parent[i], cubes[b], life[i], outcomes[i]);
-                const int best = pick_best_with_tiebreak(values.data(), parent.data(), static_cast<int>(size));
-                if (!cached[best]) {
-                    canonical[best] = strategy.evaluate_probs(moves[best], is_race(moves[best]));
-                    cached[best] = true;
-                }
-                const float price = post_move_cubeful_equity_1ply(moves[best], canonical[best], cubes[b]);
-                sums[b] += (d1 == d2 ? 1.0 : 2.0) * price / 36.0;
-            }
-        }
-    }
-    return {sums[2] - sums[0], sums[3] - sums[1]};
-}
+#include "cube_vig_match_fast.inc"
 } // namespace
 
 FittedCubeVig fitted_cube_vig(const Board& board, const Probabilities& raw,
@@ -947,7 +901,9 @@ FittedCubeVig fitted_cube_vig(const Board& board, const Probabilities& raw,
     CubeInfo reference = cube;
     reference.match = {};
     reference.jacoby = reference.beaver = true;
-    auto fit = fitted_cube_vig(board, raw, reference, strategy.cube_vig_model());
+    std::array<float, EXTENDED_CONTACT_INPUTS> match_inputs;
+    auto fit = reference_cube_vig(board, raw, reference, strategy.cube_vig_model(),
+                                  cube.is_money() ? nullptr : &match_inputs);
     if (ridge_cube_vig_supported(cube)) return fit;
 
     const CubeInfo taken = accepted_cube(cube);
@@ -969,21 +925,23 @@ FittedCubeVig fitted_cube_vig(const Board& board, const Probabilities& raw,
     const auto limits = ridge_detail::outcome_limits(board, race);
     const auto nd_range = rule_bounds(limits, cube, fit.cubeless);
     const auto take_range = rule_bounds(limits, taken, cube_vig_cubeless(raw, taken));
-    std::array<double, 2> delta{};
+    float nd = fit.decision.equity_nd;
     if (cube.is_money()) {
         // Once accepted, Jacoby drops out. The static ordinary-take
         // continuation is consequently identical under all unlimited rules.
-        const auto nd = [&](const CubeInfo& ci) {
+        const auto static_nd = [&](const CubeInfo& ci) {
             return cube_decision_1ply(raw, ci, board, race).equity_nd;
         };
-        delta[0] = nd(cube) - nd(reference);
-    } else if (nd_range.low < nd_range.high || take_range.low < take_range.high) {
-        delta = roll_rule_delta(board, strategy, reference, cube,
-                                {nd_range.low < nd_range.high, take_range.low < take_range.high});
+        nd += static_nd(cube) - static_nd(reference);
+    } else {
+        if (nd_range.low < nd_range.high)
+            nd = distilled_match_branch(board, raw, match_inputs.data(), cube, nd, nd_range.low, nd_range.high);
+        if (take_range.low < take_range.high)
+            fit.take = distilled_match_branch(board, raw, match_inputs.data(), taken, fit.take,
+                                              take_range.low, take_range.high);
     }
-    const float nd = nd_range.apply(static_cast<float>(fit.decision.equity_nd + delta[0]));
-    fit.take = take_range.apply(static_cast<float>(fit.take + delta[1]));
-    fit.decision = transferred_decision(nd, fit.take, cube);
+    fit.take = take_range.apply(fit.take);
+    fit.decision = transferred_decision(nd_range.apply(nd), fit.take, cube);
     return fit;
 }
 
