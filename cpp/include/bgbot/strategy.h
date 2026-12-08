@@ -133,6 +133,10 @@ inline void clamp_probs_to_board(
 // A strategy evaluates board positions and selects the best move.
 class Strategy {
 public:
+    Strategy() = default;
+    // A copied evaluator can be configured independently. Give it its own
+    // cache identity, just as when constructing it from weights.
+    Strategy(const Strategy&) {}
     virtual ~Strategy() = default;
 
     // Fixed per evaluator so instances and their subtree caches stay independent.

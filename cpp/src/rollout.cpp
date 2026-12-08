@@ -10,6 +10,7 @@
 #include "bgbot/moves.h"
 #include "bgbot/encoding.h"
 #include "bgbot/bearoff.h"
+#include "bgbot/neural_net.h"
 #include <algorithm>
 #include <numeric>
 #include <random>
@@ -447,50 +448,32 @@ static void build_rollout_strategies(
     truncation_strat = base;
 }
 
-// Common post-construction init for both RolloutStrategy constructors.
-void RolloutStrategy_common_init(RolloutStrategy& self,
-                                  const RolloutConfig& config,
-                                  int cached_max_moves);
+// Clone only the evaluator policy. S11 checker weights and any bearoff DB
+// remain shared with the caller. Child rollouts inherit this trial base.
+static std::shared_ptr<Strategy> trial_base(std::shared_ptr<Strategy> base, const RolloutConfig& config) {
+    if (!base || base->cube_vig_model() == CubeVigModel::Janowski || config.uses_selected_cube_vig())
+        return base;
+    if (auto s11 = std::dynamic_pointer_cast<BackgameAwarePairStrategy>(base))
+        return s11->with_janowski_vig();
+    if (auto bearoff = std::dynamic_pointer_cast<BearoffStrategy>(base)) {
+        return std::make_shared<BearoffStrategy>(trial_base(bearoff->shared_base(), config), &bearoff->db());
+    }
+    return base;
+}
 
 RolloutStrategy::RolloutStrategy(std::shared_ptr<Strategy> base, RolloutConfig config)
-    : base_(std::move(base))
-    , config_(config)
-    , cached_max_moves_((config.truncation_depth > 0)
-                       ? config.truncation_depth + 10
-                       : 200)
-{
-    build_rollout_strategies(base_, nullptr, config_,
-                             checker_strat_, checker_late_strat_,
-                             cube_eval_config_, cube_late_eval_config_,
-                             cube_inner_rollout_, cube_late_inner_rollout_,
-                             truncation_strat_);
-
-    // Effective truncation ply (for N-ply cubeful evaluation at truncation)
-    truncation_ply_ = (config_.truncation_ply >= 1) ? config_.truncation_ply : config_.decision_ply;
-
-    // VR enabled flag
-    vr_enabled_ = config_.enable_vr;
-
-    if (config_.n_trials > 0 && cached_max_moves_ > 0) {
-        generate_stratified_dice(
-            config_.n_trials, cached_max_moves_, config_.seed, cached_dice_);
-    }
-
-    if (rollout_thread_count(config_.n_trials) > 1) {
-        shared_pos_cache_ = std::make_unique<SharedPosCache>();
-    }
-}
+    : RolloutStrategy(std::move(base), nullptr, config) {}
 
 RolloutStrategy::RolloutStrategy(std::shared_ptr<Strategy> base,
                                  std::shared_ptr<Strategy> filter_base,
                                  RolloutConfig config)
-    : base_(std::move(base))
+    : base_(trial_base(std::move(base), config))
     , config_(config)
     , cached_max_moves_((config.truncation_depth > 0)
                        ? config.truncation_depth + 10
                        : 200)
 {
-    build_rollout_strategies(base_, filter_base, config_,
+    build_rollout_strategies(base_, trial_base(std::move(filter_base), config), config_,
                              checker_strat_, checker_late_strat_,
                              cube_eval_config_, cube_late_eval_config_,
                              cube_inner_rollout_, cube_late_inner_rollout_,
@@ -1425,7 +1408,7 @@ RolloutStrategy::TrialResult RolloutStrategy::run_trial_unified(
             bool use_cube_1ply = (cube_cfg->ply <= 1 && !cube_cfg->is_rollout());
 
             if (use_cube_1ply) {
-                // 1-ply Janowski path (original behavior)
+                // Direct 1-ply cube decision using the trial evaluator.
                 std::array<float, NUM_OUTPUTS> mover_probs;
                 if (move1_entry) {
                     mover_probs = move1_entry->mover_probs;

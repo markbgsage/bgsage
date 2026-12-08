@@ -14,7 +14,7 @@ if os.name == "nt" and os.environ.get("CUDA_PATH"):
                   (Path(os.environ["CUDA_PATH"])/"bin", Path(os.environ["CUDA_PATH"])/"bin"/"x64")
                   if p.is_dir()]
 
-from bgsage import (BgBotAnalyzer, WeightConfig, batch_cube_action, batch_checker_play,
+from bgsage import (BgBotAnalyzer, TrialEvalConfig, WeightConfig, batch_cube_action, batch_checker_play,
                     batch_post_move_evaluate, flip_board)
 
 CONTACT = [0,-1,0,0,3,-2,3,3,2,0,2,0,0,0,0,0,2,-1,-1,-2,-2,-3,-2,0,-1,0]
@@ -617,3 +617,64 @@ def test_match_search_and_truncated_rollout_use_transferred_leaves():
     for result in (scalar, batch):
         assert (result.cubeful_equity, result.cubeless_equity) == pytest.approx(
             (-tree.optimal_equity, -tree.cubeless_equity), abs=2e-5)
+
+
+@pytest.mark.parametrize("level,janowski_branches", [
+    ("truncated1", (0.55505961, 0.48999393)),
+    ("truncated2", (0.53286940, 0.44665033)),
+    ("truncated3", (0.57455450, 0.48691353)),
+])
+def test_named_rollout_uses_its_starting_checker_and_cube_depths(level, janowski_branches):
+    options = dict(weights=WeightConfig.from_model("stage11r"), eval_level=level,
+                   parallel_threads=1, seed=650083)
+    janowski = BgBotAnalyzer(cube_vig="janowski", **options).cube_action(CONTACT)
+    branch = BgBotAnalyzer(cube_vig="branch_net", **options).cube_action(CONTACT)
+    assert (janowski.equity_nd, janowski.equity_dt) == pytest.approx(janowski_branches, abs=2e-5)
+    if level == "truncated1":
+        assert (branch.equity_nd, branch.equity_dt) == pytest.approx((0.58074731, 0.51104134), abs=2e-5)
+    else:
+        # Includes probabilities, standard errors, individual branches and recommendation.
+        assert branch == janowski
+
+
+@pytest.mark.parametrize("checker,cube,branch_equities", [
+    (1, 2, (0.57392800, 0.51357090)),
+    (2, 1, (0.57776898, 0.51777953)),
+])
+def test_custom_rollout_with_either_starting_evaluator_at_one_ply(checker, cube, branch_equities):
+    options = dict(weights=WeightConfig.from_model("stage11r"), eval_level="rollout",
+                   n_trials=36, truncation_depth=3, truncation_ply=1, decision_ply=2,
+                   checker=TrialEvalConfig(ply=checker), cube=TrialEvalConfig(ply=cube),
+                   parallel_threads=1, seed=650083)
+    branch = BgBotAnalyzer(cube_vig="branch_net", **options).cube_action(CONTACT)
+    janowski = BgBotAnalyzer(cube_vig="janowski", **options).cube_action(CONTACT)
+    assert (branch.equity_nd, branch.equity_dt) == pytest.approx(branch_equities, abs=2e-5)
+    assert abs(branch.equity_nd - janowski.equity_nd) > 0.01
+
+
+def test_custom_deep_rollout_keeps_janowski_at_late_one_ply_and_in_checker_analysis():
+    options = dict(weights=WeightConfig.from_model("stage11r"), eval_level="rollout",
+                   n_trials=36, truncation_depth=3, truncation_ply=1, decision_ply=1,
+                   checker=TrialEvalConfig(ply=2), cube=TrialEvalConfig(ply=2), late_threshold=1,
+                   checker_late=TrialEvalConfig(ply=1), cube_late=TrialEvalConfig(ply=1),
+                   parallel_threads=1, seed=650083)
+    requested = BgBotAnalyzer(cube_vig="branch_net", **options)
+    janowski = BgBotAnalyzer(cube_vig="janowski", **options)
+    assert requested.cube_action(CONTACT) == janowski.cube_action(CONTACT)
+    match = dict(away1=2, away2=4)
+    assert requested.post_move_analytics(NEXT_ROLLER, **match) == janowski.post_move_analytics(
+        NEXT_ROLLER, **match)
+    assert requested.checker_play(PARENT_CHANGED_ROUTE, 3, 1, **match) == janowski.checker_play(
+        PARENT_CHANGED_ROUTE, 3, 1, **match)
+
+
+def test_two_t_checker_screen_uses_the_rollout_model():
+    # On this held-out 4-6, the 1P screen admits different moves under the two estimators.
+    board = [0, 0, 0, 0, 0, 0, 5, -2, 3, 0, 0, 1, -3, 4, 0, 0, 0, -3, -2, -5, 0, 1, 0, 0, 1, 0]
+    options = dict(weights=WeightConfig.from_model("stage11r"), eval_level="truncated2",
+                   parallel_threads=1, seed=650083)
+    play = dict(board=board, die1=4, die2=6, away1=2, away2=4)
+    requested = BgBotAnalyzer(cube_vig="branch_net", **options).checker_play(**play)
+    janowski = BgBotAnalyzer(cube_vig="janowski", **options).checker_play(**play)
+    assert len(janowski.moves) > 1
+    assert requested == janowski

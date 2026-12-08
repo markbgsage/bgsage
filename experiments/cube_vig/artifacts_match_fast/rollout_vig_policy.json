@@ -1,0 +1,154 @@
+{
+  "model": "stage11r",
+  "method": "Public BgBotAnalyzer.cube_action on six frozen held-out board/rule cases. Use each sampled cube value and owner. The same board from outside the panel warms every model and preset. Three separate initialized processes take turns on the eight performance cores, in rotated order. Each timing excludes initialization. Summary times are the mean of the six per-case medians. Absolute timings reflect this Windows i9-14900F workstation.",
+  "versions": {
+    "old_branch": {
+      "revision": "c354c1e6dc378d48984482e5efd2870b2fac5e17",
+      "configured": "branch_net",
+      "effective_1T_2T_3T": [
+        "branch_net",
+        "branch_net",
+        "branch_net"
+      ],
+      "native_sha256": "dd3f59170842bcdcbbd027a8b25fcc28a17e264d991e5f58e528bf750c1e368b",
+      "analyzer_sha256": "b070658de0bcf701a88dccde2302dd2c0f58224993ea904d0d2eae0d48333979"
+    },
+    "new_branch": {
+      "revision": "rollout opening-depth policy",
+      "configured": "branch_net",
+      "effective_1T_2T_3T": [
+        "branch_net",
+        "janowski",
+        "janowski"
+      ],
+      "native_sha256": "5bb2298410bf4c3c85a19acd2a6dfded32429d301bfa479e4a0c4a8648d9b1b1",
+      "analyzer_sha256": "1c2a12624f15640b386a9ad9034145ffdfcb9fca55148efbf0d1b73a7c62a726"
+    },
+    "new_janowski": {
+      "revision": "rollout opening-depth policy",
+      "configured": "janowski",
+      "effective_1T_2T_3T": [
+        "janowski",
+        "janowski",
+        "janowski"
+      ],
+      "native_sha256": "5bb2298410bf4c3c85a19acd2a6dfded32429d301bfa479e4a0c4a8648d9b1b1",
+      "analyzer_sha256": "1c2a12624f15640b386a9ad9034145ffdfcb9fca55148efbf0d1b73a7c62a726"
+    }
+  },
+  "seed": 650083,
+  "threads": 8,
+  "logical_cpus": [
+    0,
+    2,
+    4,
+    6,
+    8,
+    10,
+    12,
+    14
+  ],
+  "repetitions": 3,
+  "draw": "artifacts/cube_vig_population_bounded_refresh/test/draw.jsonl.gz",
+  "decompressed_draw_sha256": "dd2e7cd2f2f8c164a53c98bc31ffd69a83ec5b867dcf67f6a124e5dbd1bd6408",
+  "cases": [
+    {
+      "draw_zero_based_index": 695,
+      "rule": "match_5_3"
+    },
+    {
+      "draw_zero_based_index": 1134,
+      "rule": "match_5_3"
+    },
+    {
+      "draw_zero_based_index": 2043,
+      "rule": "match_3_7"
+    },
+    {
+      "draw_zero_based_index": 2149,
+      "rule": "match_2_4"
+    },
+    {
+      "draw_zero_based_index": 3090,
+      "rule": "unlimited_off"
+    },
+    {
+      "draw_zero_based_index": 3097,
+      "rule": "unlimited"
+    }
+  ],
+  "presets": {
+    "truncated1": {
+      "trials": 72,
+      "half_moves": 5,
+      "mean_ms": {
+        "old_branch": 16.622,
+        "new_branch": 16.612,
+        "new_janowski": 12.918
+      },
+      "previous_branch_over_new_branch": 1.0006,
+      "new_branch_over_explicit_janowski": 1.2859,
+      "paired_comparison_model": "old_branch",
+      "paired_calls": 18,
+      "paired_complete_result_mismatches": 0,
+      "previous_branch_vs_new_branch": {
+        "unique_cases": 6,
+        "changed": {
+          "action": 0,
+          "double": 0,
+          "take": 0,
+          "beaver": 0
+        },
+        "max_abs_change_optimal_equity": 0.0
+      }
+    },
+    "truncated2": {
+      "trials": 360,
+      "half_moves": 7,
+      "mean_ms": {
+        "old_branch": 438.896,
+        "new_branch": 124.68,
+        "new_janowski": 118.566
+      },
+      "previous_branch_over_new_branch": 3.5202,
+      "new_branch_over_explicit_janowski": 1.0516,
+      "paired_comparison_model": "new_janowski",
+      "paired_calls": 18,
+      "paired_complete_result_mismatches": 0,
+      "previous_branch_vs_new_branch": {
+        "unique_cases": 6,
+        "changed": {
+          "action": 0,
+          "double": 0,
+          "take": 0,
+          "beaver": 0
+        },
+        "max_abs_change_optimal_equity": 0.035332322120666504
+      }
+    },
+    "truncated3": {
+      "trials": 360,
+      "half_moves": 7,
+      "mean_ms": {
+        "old_branch": 1319.835,
+        "new_branch": 531.018,
+        "new_janowski": 541.145
+      },
+      "previous_branch_over_new_branch": 2.4855,
+      "new_branch_over_explicit_janowski": 0.9813,
+      "paired_comparison_model": "new_janowski",
+      "paired_calls": 18,
+      "paired_complete_result_mismatches": 0,
+      "previous_branch_vs_new_branch": {
+        "unique_cases": 6,
+        "changed": {
+          "action": 0,
+          "double": 0,
+          "take": 0,
+          "beaver": 0
+        },
+        "max_abs_change_optimal_equity": 0.008872807025909424
+      }
+    }
+  }
+}

@@ -94,6 +94,15 @@ struct RolloutConfig {
     TrialEvalConfig cube;           // Cube decision evaluation
     TrialEvalConfig cube_late;      // Compatibility field. Take/pass uses cube throughout the trial.
 
+    // A direct 1P opening checker or cube decision uses the selected cube-vig
+    // model. When both start deeper, all trial evaluators use Janowski.
+    bool uses_selected_cube_vig() const {
+        const auto is_one_ply = [this](const TrialEvalConfig& eval) {
+            return !eval.is_rollout() && (eval.is_set() ? eval.ply : decision_ply) <= 1;
+        };
+        return is_one_ply(checker) || is_one_ply(cube);
+    }
+
     // Cancellation flag. When non-null and set to true, the rollout aborts
     // between trial chunks. Checked by run_trials_parallel() and
     // cubeful_cube_decision(). Thread-safe: read with relaxed ordering.
@@ -126,7 +135,7 @@ struct RolloutResult {
 // from the given position. At each half-move in a trial:
 //   1. VR mean: evaluate best move for all 21 dice outcomes at 1-ply
 //   2. Move selection: pick best move for actual roll using checker strategy
-//   3. Cube decisions: evaluate pre-roll probs using cube strategy + Janowski
+//   3. Cube decisions: evaluate pre-roll probabilities with the trial cube policy
 //   4. VR luck: evaluate chosen move at 1-ply, luck = actual(1-ply) - mean(1-ply)
 //   5. Accumulate luck from starting player's perspective
 //   6. At truncation/game-end: VR result = outcome - accumulated luck
@@ -374,6 +383,11 @@ public:
         RolloutProgressCallback progress = nullptr) const;
 
     const RolloutConfig& config() const { return config_; }
+    // The rollout's own 1P policy, including exact bearoff once configured.
+    // Public checker filters use the same evaluator as their simulated trials.
+    const std::shared_ptr<Strategy>& trial_evaluator() const {
+        return base_bearoff_ ? base_bearoff_ : base_;
+    }
 
     // Reseed the rollout RNG (changes the stratified dice). Used to run
     // independent seeded batches of the same position while keeping the
@@ -437,7 +451,7 @@ private:
 
     // Cube decision evaluation configs (resolved from RolloutConfig).
     // Used to dispatch to the right cube decision function during trials:
-    //   ply == 1: cube_decision_1ply (Janowski on 1-ply probs)
+    //   ply == 1: the selected 1-ply cube approximation
     //   ply > 1:  cube_decision_nply (full cubeful N-ply recursion)
     //   is_rollout: inner_rollout->cubeful_cube_decision (cubeful rollout)
     TrialEvalConfig cube_eval_config_;

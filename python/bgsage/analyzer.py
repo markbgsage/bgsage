@@ -151,12 +151,15 @@ def _move_order_key(m: dict):
 class _CubelessBase:
     """Shared infrastructure for cubeless analyzers."""
 
-    def __init__(self, weights: WeightConfig | WeightConfigPair, cube_vig: str | None = None):
+    def __init__(self, weights: WeightConfig | WeightConfigPair, cube_vig: str | None = None,
+                 *, strategy_1ply=None):
         self._weights = weights
         self._cube_vig_kwargs = _cube_vig_kwargs(weights, cube_vig)
-        self._strategy_1ply = bgbot_cpp.create_strategy(
-            weights.strategy_type, weights.weight_paths_list, weights.hidden_sizes_list,
-            **self._cube_vig_kwargs)
+        if strategy_1ply is None:
+            strategy_1ply = bgbot_cpp.create_strategy(
+                weights.strategy_type, weights.weight_paths_list, weights.hidden_sizes_list,
+                **self._cube_vig_kwargs)
+        self._strategy_1ply = strategy_1ply
         self._bearoff_db = None  # Set by BgBotAnalyzer after construction
 
     def _post_move_values(self, board, probs, cubeless, cube_value, owner,
@@ -501,7 +504,6 @@ class _RolloutAnalyzer(_CubelessBase):
         move1_full_ply=False,
         cube_vig=None,
     ):
-        super().__init__(weights, cube_vig)
         # Candidate-selection filter for checker_play_analytics: how many of
         # the top scored moves get rolled out (the rest keep their filter-stage
         # equity). Instance attrs shadow the TINY class defaults when a wider
@@ -517,17 +519,6 @@ class _RolloutAnalyzer(_CubelessBase):
         # out. When 0, the legacy single-stage 1-ply TINY filter is used.
         self._prefilter_threshold = float(prefilter_threshold)
         self._parallel_threads = max(1, n_threads if n_threads > 0 else _default_parallel_threads())
-        self._strategy_2ply = None
-        if self._prefilter_threshold > 0:
-            self._strategy_2ply = bgbot_cpp.create_multipy(
-                weights.strategy_type,
-                weights.weight_paths_list,
-                weights.hidden_sizes_list,
-                n_plies=2,
-                parallel_evaluate=True,
-                parallel_threads=self._parallel_threads,
-                **self._cube_vig_kwargs,
-            )
         self._parallelize_trials = bool(parallelize_trials)
         self._rollout_config = {
             "n_trials": n_trials,
@@ -550,7 +541,7 @@ class _RolloutAnalyzer(_CubelessBase):
 
         self._rollout_strategy = bgbot_cpp.create_rollout(
             weights.strategy_type, weights.weight_paths_list, weights.hidden_sizes_list,
-            **self._cube_vig_kwargs,
+            **_cube_vig_kwargs(weights, cube_vig),
             n_trials=n_trials,
             truncation_depth=truncation_depth,
             decision_ply=decision_ply,
@@ -571,6 +562,21 @@ class _RolloutAnalyzer(_CubelessBase):
             max_batches=max_batches,
             move1_full_ply=move1_full_ply,
         )
+        # Rank the root checker candidates and score filtered moves with the
+        # same estimator that the native rollout chose for its opening policy.
+        # Older extensions used the configured estimator throughout.
+        trial = self._rollout_strategy
+        if hasattr(trial, "trial_evaluator"):
+            super().__init__(weights, trial.effective_cube_vig, strategy_1ply=trial.trial_evaluator())
+        else:
+            super().__init__(weights, cube_vig)
+        self._strategy_2ply = None
+        if self._prefilter_threshold > 0:
+            self._strategy_2ply = bgbot_cpp.create_multipy(
+                weights.strategy_type, weights.weight_paths_list, weights.hidden_sizes_list,
+                n_plies=2, parallel_evaluate=True, parallel_threads=self._parallel_threads,
+                **self._cube_vig_kwargs,
+            )
 
     def set_seed(self, seed):
         """Reseed the rollout RNG (for independent seeded batches; keeps the
@@ -1147,7 +1153,11 @@ class BgBotAnalyzer:
             the score and stake of each branch. A cube cap limits future turns
             and the stake of a beaver. At the cap both branches settle at the
             fixed stake. Known settlements use their exact payouts. Ridge uses
-            Janowski outside its fit.
+            Janowski outside its fit. A rollout uses the configured estimator
+            throughout its trials if its opening checker or cube decisions use
+            1-ply. If both opening evaluators are deeper, the simulation uses
+            Janowski throughout, including later 1-ply turns.
+            Thus 1T uses the configured estimator, and 2T and 3T use Janowski.
         filter_max_moves: Candidate-selection filter width for
             ``eval_level='rollout'`` checker play — how many of the top
             scored moves are rolled out (default 5; the rest keep their

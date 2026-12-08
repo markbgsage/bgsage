@@ -599,6 +599,12 @@ public:
                                    ridge_cube_vig ? CubeVigModel::Ridge : CubeVigModel::Janowski) {}
 
     CubeVigModel cube_vig_model() const override { return cube_vig_; }
+    // Separate policy and cache identity, sharing the trained checker networks.
+    std::shared_ptr<BackgameAwarePairStrategy> with_janowski_vig() const {
+        auto sibling = std::make_shared<BackgameAwarePairStrategy>(*this);
+        sibling->cube_vig_ = CubeVigModel::Janowski;
+        return sibling;
+    }
 
     double evaluate(const Board& board, bool pre_move_is_race) const override;
 
@@ -670,7 +676,7 @@ private:
     std::vector<std::shared_ptr<NeuralNetwork>> nns_;  // 19 (base), 20 (categorized) or 21 (hybrid)
     bool blended_backgame_ = false;      // true when 21 NNs are loaded
     bool categorized_backgame_ = false;  // true when 20 NNs are loaded (Stage 11)
-    const CubeVigModel cube_vig_;
+    CubeVigModel cube_vig_;
     bool phase_containment_ = false;     // Stage 11 phased: out-of-region early
                                          // containment -> NN 20
     bool snake_ = false;                 // phased with 23+ NNs: snake -> NN 22

@@ -2392,6 +2392,15 @@ PYBIND11_MODULE(bgbot_cpp, m) {
 
     py::class_<RolloutStrategy, Strategy, std::shared_ptr<RolloutStrategy>>(m, "RolloutStrategy")
         .def("config", &RolloutStrategy::config, py::return_value_policy::reference_internal)
+        .def("trial_evaluator", &RolloutStrategy::trial_evaluator,
+             "The 1-ply evaluator used by the simulation and its checker filters.")
+        .def_property_readonly("effective_cube_vig", [](const RolloutStrategy& self) {
+            switch (self.cube_vig_model()) {
+                case CubeVigModel::BranchNet: return "branch_net";
+                case CubeVigModel::Ridge: return "ridge";
+                default: return "janowski";
+            }
+        })
         .def("clear_internal_caches", &RolloutStrategy::clear_internal_caches,
              "Clear thread-local N-ply caches to prevent state accumulation")
         .def("cancel", &RolloutStrategy::cancel,

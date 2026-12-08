@@ -196,6 +196,7 @@ public:
         int* out_indices) const override;
 
     const Strategy& base() const { return *base_; }
+    const std::shared_ptr<Strategy>& shared_base() const { return base_; }
     const BearoffDB& db() const { return *db_; }
 
 private:
