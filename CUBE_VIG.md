@@ -44,7 +44,33 @@ The native S11 option reproduced all 4,000 held-out double, take and beaver deci
 
 #### Evaluation speed
 
-The December 2026 implementation uses the same trained parameters as revision `515a794`. It tabulates the first-layer contribution of each checker count on each point, reuses tactical board inputs across perspectives and cube branches, and evaluates the small neural layers with vector arithmetic. Search prices the continuations it needs and reuses checker evaluations when two rolls reach the same board. When moves have nearly equal equity, search rechecks their canonical values before breaking the tie.
+The second optimization pass (December 8, 2026) compares the public S11R2 analyzer with revision `81b90fd`. Each number below is the time for one complete pre-roll cube action. The first away count belongs to the roller.
+
+| Rules | 1P before → after (µs) | 2P before → after (ms) | 3P before → after (ms) |
+| --- | ---: | ---: | ---: |
+| Unlimited, Jacoby and beavers on | 21.33 → 11.96 | 0.665 → 0.616 | 10.21 → 9.44 |
+| Unlimited, both off | 21.45 → 12.03 | 0.696 → 0.630 | 11.35 → 10.00 |
+| 2-away / 4-away | 22.90 → 13.37 | 0.910 → 0.815 | 15.62 → 13.99 |
+| 5-away / 3-away | 24.40 → 14.44 | 1.247 → 1.091 | 20.41 → 17.54 |
+| 3-away / 7-away | 24.95 → 14.99 | 1.237 → 1.072 | 20.22 → 17.69 |
+
+The public scalar analyzer passes its loaded strategy directly into native code and constructs the result once. This also speeds up Janowski. Within `branch_net`, the native evaluator groups the board features for the first neural layer, shares board geometry across cube branches and reuses score-specific match equity table entries. At a dead cube, checker search can settle the fixed stake directly. Rollout variance reduction can reuse an endpoint's canonical evaluation across rolls while preserving each roll's original checker ranking and the played move's probabilities.
+
+The two versions ran on the same pinned Windows CPU, alternating blocks of identical positions. Each setting used 4,000 held-out turns at 1P, 384 at 2P and 32 at 3P. Repeating the public comparison with each distinct board assigned to only one setting gave a 1.64–1.75× 1P speedup. An independent native-only timing on 15,239 fresh, deduplicated boards drawn from all three splits gave a 1.11–1.18× speedup. In the full public comparison, 2P with a cap of 4 improved by 1.11–1.24×, and 1P checker analysis by 1.03–1.08×. [Paired times, inputs and protocols](experiments/cube_vig/artifacts_match_fast/runtime_optimization_pass2.json)
+
+All five held-out benchmark vig RMSEs changed by less than 0.000000002, including the pure-race subsets. The frozen scalar and batch forecast replay passed on all 20,000 cases. All 65,832 supplemental cube actions matched, including capped and post-Crawford cases, with a maximum change in optimal equity of 0.00000203. Every candidate kept its rank in 5,085 checker plays covering 90,010 legal moves. [Accuracy results](experiments/cube_vig/artifacts_match_fast/runtime_optimization_pass2.json)
+
+Seeded 36-trial cube rollouts on six fixtures took 0.070 → 0.028 seconds at one half-move, 2.76 → 1.99 seconds at four half-moves, and 24.72 → 21.69 seconds for full games. These are medians over three single-worker runs of all six fixtures. Full-game recording took 20.95 → 20.06 seconds, within the observed timing variation. All 18 rollout cube decisions, equities and probabilities matched, as did all 5,452 checker plays in 216 separately recorded games. [Seeds, fixtures and raw replicate times](experiments/cube_vig/artifacts_match_fast/runtime_optimization_pass2.json)
+
+In a direct comparison on the same optimized build, those 1P-policy rollouts took 8.29 ms with Janowski and 26.89 ms with `branch_net` at one half-move, 0.471 and 1.849 seconds at four half-moves, and 3.432 and 13.618 seconds for full games. Recording took 4.057 and 16.271 seconds. Both models started from the same fixtures and seed. Each used its own decisions during play, which can change the subsequent positions. [Same-build rollout samples](experiments/cube_vig/artifacts_match_fast/runtime_optimization_pass2.json)
+
+Against Janowski in the previous `81b90fd` build, the optimized `branch_net` took 2.29× as long at one half-move, 3.80× at four half-moves, 3.63× for full cube rollouts (3.49 → 12.67 seconds), and 3.56× for full-game recording. [Previous-build Janowski rollout samples](experiments/cube_vig/artifacts_match_fast/runtime_optimization_pass2.json)
+
+For public cube actions using the named S11R2 rollout levels, six seeded held-out boards (three contact, three pure races) were each timed under all five rule settings with eight workers. The paired means on the optimized build were 13.01 ms for Janowski and 15.84 ms for `branch_net` at 1T (1.22×), 117.47 and 399.73 ms at 2T (3.40×), and 590.72 and 1,501.10 ms at 3T (2.54×). A comparison against Janowski at `81b90fd` yielded 1.22×, 3.36× and 2.34×, respectively. The standard presets ran all 72 trials to five half-moves for 1T and all 360 trials to seven half-moves for 2T and 3T. The short 1T calls used elevated process priority to reduce scheduling variation. [Panel, rules and paired measurements](experiments/cube_vig/artifacts_match_fast/runtime_optimization_pass2.json)
+
+##### Earlier comparison against `515a794`
+
+Revision `81b90fd` used the same trained parameters as `515a794`. It tabulated the first-layer contribution of each checker count on each point, reused tactical board inputs across perspectives and cube branches, and evaluated the small neural layers with vector arithmetic. Search reused checker evaluations when two rolls reached the same board and rechecked near-ties before choosing a move.
 
 The following desktop measurements compare complete S11R2 calls on the same turns. The first away count belongs to the roller. A ratio of 1.00× means the optimized branch network and Janowski took equal time.
 

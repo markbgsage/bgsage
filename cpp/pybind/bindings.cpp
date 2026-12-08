@@ -130,6 +130,28 @@ static std::vector<int> board_to_list(const Board& b) {
     return std::vector<int>(b.begin(), b.end());
 }
 
+struct OnePlyCubeAnalysis {
+    std::array<float, NUM_OUTPUTS> probs;
+    CubeDecision decision;
+    float cubeless, cube_x;
+    bool race;
+};
+
+static OnePlyCubeAnalysis analyze_one_ply_cube(const Board& board, const CubeInfo& ci,
+                                               const Strategy& strategy) {
+    const bool race = is_race(board);
+    auto probs = invert_probs(strategy.evaluate_probs(flip(board), race));
+    float x;
+    if (ci.cube_x_override >= 0.f) {
+        x = ci.cube_x_override;
+    } else {
+        const auto [pp, op] = pip_counts(board);
+        x = cube_efficiency(probs, race, pp, op);
+    }
+    const auto decision = evaluate_cube_vig_1ply(board, probs, ci, strategy, x);
+    return {probs, decision, cube_vig_cubeless(probs, ci, strategy.cube_vig_model()), x, race};
+}
+
 // The generic Strategy batch overload can receive a MultiPlyStrategy. The
 // branch model belongs at the 1P leaves of that search.
 static bool branch_post_search(const Board& endpoint, const CubeInfo& cube,
@@ -5741,6 +5763,18 @@ PYBIND11_MODULE(bgbot_cpp, m) {
        py::arg("opponent_away"), py::arg("player_away"), py::arg("is_crawford"),
        py::arg("jacoby"), py::arg("beaver"), py::arg("bearoff_db"), py::arg("max_cube_value"));
 
+    // The public analyzer already owns its strategy, including its bearoff DB.
+    // A tuple avoids building a dictionary only to unpack it for the public result.
+    m.def("cube_action_1ply_loaded", [](const std::vector<int>& checkers, const Strategy& strategy,
+                                       int cube_value, CubeOwner owner, int away1, int away2,
+                                       bool is_crawford, bool jacoby, bool beaver, int max_cube_value) {
+        CubeInfo ci{cube_value, owner, {away1, away2, is_crawford}, -1.f, jacoby, beaver, max_cube_value};
+        const auto r = analyze_one_ply_cube(list_to_board(checkers), ci, strategy);
+        const auto& d = r.decision;
+        return py::make_tuple(r.probs, r.cubeless, d.equity_nd, d.equity_dt, d.equity_dp,
+                              d.should_double, d.should_take, d.optimal_equity, d.is_beaver);
+    });
+
     // --- Unified 1-ply cube decision ---
     m.def("evaluate_cube_decision_unified", [](const std::vector<int>& checkers,
                                                 int cube_value, CubeOwner owner,
@@ -5756,24 +5790,13 @@ PYBIND11_MODULE(bgbot_cpp, m) {
         if (!loaded_strategy)
             loaded_strategy = make_strategy_from_type(strategy_type, weight_paths, hidden_sizes);
         auto strat = with_bearoff_db(std::move(loaded_strategy), bearoff_db);
-        Board flipped = flip(board);
-        bool race = is_race(board);
-        auto post_move_probs = strat->evaluate_probs(flipped, race);
-        auto pre_roll_probs = invert_probs(post_move_probs);
-        float x;
-        if (cube_x_override >= 0.0f) {
-            x = cube_x_override;
-        } else {
-            auto [pp, op] = pip_counts(board);
-            x = cube_efficiency(pre_roll_probs, race, pp, op);
-        }
         CubeInfo ci{cube_value, owner, {away1, away2, is_crawford}, cube_x_override, jacoby, beaver, max_cube_value};
-        auto cd = evaluate_cube_vig_1ply(board, pre_roll_probs, ci, *strat, x);
-        float cl_eq = cube_vig_cubeless(pre_roll_probs, ci, strat->cube_vig_model());
+        const auto r = analyze_one_ply_cube(board, ci, *strat);
+        const auto& cd = r.decision;
         py::dict result;
-        result["probs"] = pre_roll_probs;
-        result["cubeless_equity"] = cl_eq;
-        result["cube_x"] = x;
+        result["probs"] = r.probs;
+        result["cubeless_equity"] = r.cubeless;
+        result["cube_x"] = r.cube_x;
         result["equity_nd"] = cd.equity_nd;
         result["equity_dt"] = cd.equity_dt;
         result["equity_dp"] = cd.equity_dp;
@@ -5781,7 +5804,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
         result["should_take"] = cd.should_take;
         result["optimal_equity"] = cd.optimal_equity;
         result["is_beaver"] = cd.is_beaver;
-        result["is_race"] = race;
+        result["is_race"] = r.race;
         return result;
     }, "Unified 1-ply cube decision for any strategy type.",
        py::arg("checkers"),

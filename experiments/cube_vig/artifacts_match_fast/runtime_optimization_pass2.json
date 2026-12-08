@@ -1,0 +1,2284 @@
+{
+  "before_engine": "81b90fd7958fec6a4f0f99b0132896eb6293bca6",
+  "models": {
+    "before": {
+      "native_sha256": "9c9a25c01d6c378748227107a757da4fa7d21c8d6f8353da11e0b30a88d216b3",
+      "analyzer_sha256": "38d836501a5c2f3b93531af9d23948a4ff4fe73213289df08b27d1a1ab29fb76"
+    },
+    "after": {
+      "native_sha256": "dd3f59170842bcdcbbd027a8b25fcc28a17e264d991e5f58e528bf750c1e368b",
+      "analyzer_sha256": "b070658de0bcf701a88dccde2302dd2c0f58224993ea904d0d2eae0d48333979"
+    }
+  },
+  "platform": "Intel Core i9-14900F, Windows 11, Release AVX2, CPython 3.14",
+  "public_draw_sha256": "dd2e7cd2f2f8c164a53c98bc31ffd69a83ec5b867dcf67f6a124e5dbd1bd6408",
+  "scenario_order": [
+    "money_on",
+    "money_off",
+    "match_2_4",
+    "match_5_3",
+    "match_3_7"
+  ],
+  "public_protocol": "Public S11 1P checker includes all legal move scores. Cube actions exclude Python caller setup. Revisions interleaved in blocks on logical CPU 6 with one search thread, alternating Janowski and branch_net. Search cache cleared at the start of each decision, with normal reuse within searches. Elapsed microseconds, occurrence-weighted mean of per-occurrence medians.",
+  "public_all_scores": {
+    "1p": {
+      "positions": 4000,
+      "repetitions": 4,
+      "measured_calls_per_model": [
+        16000,
+        16000,
+        16000,
+        16000,
+        16000
+      ],
+      "max_cube": 0,
+      "times_us": {
+        "before_branch_net": [
+          21.332,
+          21.445,
+          22.901,
+          24.403,
+          24.948
+        ],
+        "after_branch_net": [
+          11.958,
+          12.028,
+          13.37,
+          14.436,
+          14.988
+        ],
+        "before_janowski": [
+          20.149,
+          20.058,
+          20.438,
+          20.531,
+          20.475
+        ],
+        "after_janowski": [
+          10.996,
+          10.983,
+          11.244,
+          11.428,
+          11.431
+        ]
+      }
+    },
+    "2p": {
+      "positions": 384,
+      "repetitions": 4,
+      "measured_calls_per_model": [
+        1536,
+        1536,
+        1536,
+        1536,
+        1536
+      ],
+      "max_cube": 0,
+      "times_us": {
+        "before_branch_net": [
+          664.561,
+          696.209,
+          909.693,
+          1247.292,
+          1237.299
+        ],
+        "after_branch_net": [
+          616.208,
+          630.484,
+          815.102,
+          1091.044,
+          1072.485
+        ],
+        "before_janowski": [
+          488.885,
+          488.201,
+          514.644,
+          539.227,
+          537.274
+        ],
+        "after_janowski": [
+          491.518,
+          488.779,
+          512.444,
+          537.285,
+          535.298
+        ]
+      }
+    },
+    "checker1-cap0": {
+      "positions": 384,
+      "repetitions": 4,
+      "measured_calls_per_model": [
+        1536,
+        1536,
+        1536,
+        1536,
+        1536
+      ],
+      "max_cube": 0,
+      "times_us": {
+        "before_branch_net": [
+          172.042,
+          173.961,
+          189.912,
+          221.035,
+          214.392
+        ],
+        "after_branch_net": [
+          166.343,
+          166.294,
+          176.042,
+          205.489,
+          200.289
+        ],
+        "before_janowski": [
+          241.083,
+          240.176,
+          244.349,
+          247.265,
+          245.074
+        ],
+        "after_janowski": [
+          238.754,
+          237.29,
+          240.259,
+          244.377,
+          242.387
+        ]
+      }
+    },
+    "cube2-cap4": {
+      "positions": 384,
+      "repetitions": 4,
+      "measured_calls_per_model": [
+        1536,
+        1536,
+        1536,
+        1536,
+        1536
+      ],
+      "max_cube": 4,
+      "times_us": {
+        "before_branch_net": [
+          702.847,
+          724.531,
+          944.292,
+          1369.045,
+          1352.443
+        ],
+        "after_branch_net": [
+          634.58,
+          639.557,
+          840.868,
+          1100.252,
+          1127.791
+        ],
+        "before_janowski": [
+          508.326,
+          508.35,
+          535.643,
+          553.557,
+          555.265
+        ],
+        "after_janowski": [
+          504.682,
+          508.007,
+          531.902,
+          548.515,
+          553.917
+        ]
+      }
+    },
+    "3p": {
+      "positions": 32,
+      "repetitions": 2,
+      "measured_calls_per_model": [
+        64,
+        64,
+        64,
+        64,
+        64
+      ],
+      "max_cube": 0,
+      "times_us": {
+        "before_branch_net": [
+          10214.062,
+          11348.455,
+          15624.77,
+          20413.523,
+          20217.873
+        ],
+        "after_branch_net": [
+          9440.642,
+          9996.714,
+          13993.634,
+          17538.034,
+          17688.184
+        ],
+        "before_janowski": [
+          7232.02,
+          7252.381,
+          7520.812,
+          7999.281,
+          8235.65
+        ],
+        "after_janowski": [
+          7302.895,
+          7242.902,
+          7670.931,
+          7976.702,
+          8096.788
+        ]
+      }
+    }
+  },
+  "public_disjoint_protocol": "One rule per distinct physical board in each workload. Disjoint warmup; one pass per process. Counts cover all five rules combined. Same affinity and interleaving as the all-score workload.",
+  "public_disjoint": {
+    "1p": {
+      "positions": 3906,
+      "repetitions": 1,
+      "measured_calls_per_model": [
+        782,
+        781,
+        781,
+        781,
+        781
+      ],
+      "max_cube": 0,
+      "times_us": {
+        "before_branch_net": [
+          26.243,
+          26.495,
+          27.433,
+          29.336,
+          30.45
+        ],
+        "after_branch_net": [
+          15.014,
+          15.181,
+          16.073,
+          17.472,
+          18.613
+        ],
+        "before_janowski": [
+          24.977,
+          24.647,
+          24.356,
+          24.98,
+          25.056
+        ],
+        "after_janowski": [
+          13.743,
+          13.795,
+          13.725,
+          13.799,
+          13.941
+        ]
+      }
+    },
+    "2p": {
+      "positions": 1920,
+      "repetitions": 1,
+      "measured_calls_per_model": [
+        384,
+        384,
+        384,
+        384,
+        384
+      ],
+      "max_cube": 0,
+      "times_us": {
+        "before_branch_net": [
+          769.69,
+          824.507,
+          1073.101,
+          1372.946,
+          1436.72
+        ],
+        "after_branch_net": [
+          711.839,
+          745.067,
+          956.508,
+          1200.185,
+          1254.033
+        ],
+        "before_janowski": [
+          578.933,
+          586.883,
+          611.525,
+          583.75,
+          625.45
+        ],
+        "after_janowski": [
+          575.887,
+          580.674,
+          606.76,
+          586.56,
+          626.768
+        ]
+      }
+    },
+    "checker1-cap0": {
+      "positions": 1920,
+      "repetitions": 1,
+      "measured_calls_per_model": [
+        384,
+        384,
+        384,
+        384,
+        384
+      ],
+      "max_cube": 0,
+      "times_us": {
+        "before_branch_net": [
+          193.685,
+          230.103,
+          235.034,
+          240.523,
+          268.507
+        ],
+        "after_branch_net": [
+          190.156,
+          223.778,
+          221.421,
+          226.982,
+          250.524
+        ],
+        "before_janowski": [
+          278.348,
+          317.651,
+          298.567,
+          267.822,
+          297.921
+        ],
+        "after_janowski": [
+          277.115,
+          314.697,
+          296.863,
+          262.807,
+          296.752
+        ]
+      }
+    },
+    "cube2-cap4": {
+      "positions": 1920,
+      "repetitions": 1,
+      "measured_calls_per_model": [
+        384,
+        384,
+        384,
+        384,
+        384
+      ],
+      "max_cube": 4,
+      "times_us": {
+        "before_branch_net": [
+          757.224,
+          830.397,
+          1054.213,
+          1502.646,
+          1505.108
+        ],
+        "after_branch_net": [
+          682.682,
+          729.032,
+          940.362,
+          1212.349,
+          1231.549
+        ],
+        "before_janowski": [
+          552.741,
+          582.364,
+          593.734,
+          602.77,
+          611.905
+        ],
+        "after_janowski": [
+          549.721,
+          583.549,
+          596.659,
+          606.947,
+          610.754
+        ]
+      }
+    },
+    "3p": {
+      "positions": 160,
+      "repetitions": 1,
+      "measured_calls_per_model": [
+        32,
+        32,
+        32,
+        32,
+        32
+      ],
+      "max_cube": 0,
+      "times_us": {
+        "before_branch_net": [
+          11769.325,
+          13798.147,
+          16287.334,
+          24721.694,
+          24584.194
+        ],
+        "after_branch_net": [
+          10871.566,
+          12349.35,
+          14402.322,
+          21477.553,
+          21216.594
+        ],
+        "before_janowski": [
+          8880.647,
+          9052.409,
+          7676.113,
+          10095.344,
+          9127.341
+        ],
+        "after_janowski": [
+          8385.737,
+          8997.212,
+          7721.925,
+          10076.184,
+          9155.809
+        ]
+      }
+    }
+  },
+  "native_fresh_protocol": "Production evaluate_cube_vig_1ply with frozen checker probabilities and precomputed cube efficiency. Each timed board appears once across the five settings; 200 disjoint warmup boards. One fresh process per revision/model/repetition on logical CPU 10. Builds alternate for consecutive blocks of the same boards. Values are median ns per call over repetitions.",
+  "native_fresh": {
+    "repetitions": 16,
+    "paired_block": 512,
+    "inputs_sha256": "05466f8af9c5e378c4fc03e89dd820ff4af22d0a419793dcdceb3f7d4e56a77b",
+    "distinct_timed_boards": [
+      3048,
+      3048,
+      3048,
+      3048,
+      3047
+    ],
+    "times_ns": {
+      "before_janowski": [
+        36.65,
+        33.53,
+        140.8,
+        204.02,
+        243.37
+      ],
+      "after_janowski": [
+        34.17,
+        34.69,
+        143.59,
+        211.45,
+        248.41
+      ],
+      "before_branch_net": [
+        1604.07,
+        1576.85,
+        2034.3,
+        3370.6,
+        3738.79
+      ],
+      "after_branch_net": [
+        1360.22,
+        1372.79,
+        1751.28,
+        3030.0,
+        3377.45
+      ]
+    },
+    "median_thread_cycles": {
+      "before_janowski": [
+        72.23,
+        68.56,
+        281.63,
+        407.79,
+        486.47
+      ],
+      "after_janowski": [
+        69.97,
+        70.89,
+        288.41,
+        420.46,
+        496.63
+      ],
+      "before_branch_net": [
+        3197.69,
+        3148.49,
+        4040.03,
+        6718.29,
+        7454.34
+      ],
+      "after_branch_net": [
+        2691.23,
+        2735.03,
+        3495.31,
+        6036.93,
+        6703.22
+      ]
+    }
+  },
+  "accuracy": {
+    "heldout_occurrences_per_setting": 4000,
+    "heldout_pure_races_per_setting": 698,
+    "rollout_rmse_before": [
+      0.021468351770068887,
+      0.022614275524286118,
+      0.03825536790064799,
+      0.029293436541988606,
+      0.03245749015604481
+    ],
+    "rollout_rmse_after": [
+      0.021468351749463273,
+      0.022614275433739908,
+      0.03825536794159395,
+      0.02929343556360811,
+      0.032457491391191425
+    ],
+    "pure_race_rmse_before": [
+      0.010989715332767155,
+      0.010989715332767155,
+      0.01161867503942638,
+      0.011157224907379318,
+      0.016804201817661343
+    ],
+    "pure_race_rmse_after": [
+      0.01098971583386709,
+      0.01098971583386709,
+      0.01161867512777882,
+      0.011157224951574425,
+      0.016804202544479358
+    ],
+    "forecast_cases": 20000,
+    "frozen_forecast_tolerance": 3e-06,
+    "forecast_replay_passed": true,
+    "cube_action_parity": {
+      "1p": {
+        "cases": 57505,
+        "changed_actions": 0,
+        "max_abs_delta": {
+          "optimal": 2.0265579223632812e-06,
+          "no_double": 2.0265579223632812e-06,
+          "take": 1.430511474609375e-06,
+          "probability": 0.0
+        }
+      },
+      "2p": {
+        "cases": 3815,
+        "changed_actions": 0,
+        "max_abs_delta": {
+          "optimal": 1.3709068298339844e-06,
+          "no_double": 1.3709068298339844e-06,
+          "take": 1.7434358596801758e-06,
+          "probability": 0.0
+        }
+      },
+      "3p": {
+        "cases": 320,
+        "changed_actions": 0,
+        "max_abs_delta": {
+          "optimal": 9.08970832824707e-07,
+          "no_double": 9.08970832824707e-07,
+          "take": 6.854534149169922e-07,
+          "probability": 0.0
+        }
+      }
+    },
+    "cube_action_parity_caps": {
+      "1p": [
+        2,
+        4,
+        8
+      ],
+      "2p": [
+        0,
+        4
+      ],
+      "3p": [
+        0,
+        4
+      ]
+    },
+    "additional_rule_parity": {
+      "1p": {
+        "cases": 3072,
+        "changed_actions": 0,
+        "max_abs_delta": {
+          "optimal": 9.5367431640625e-07,
+          "no_double": 1.8775463104248047e-06,
+          "take": 1.430511474609375e-06,
+          "probability": 0.0
+        }
+      },
+      "2p": {
+        "cases": 1024,
+        "changed_actions": 0,
+        "max_abs_delta": {
+          "optimal": 1.1920928955078125e-06,
+          "no_double": 1.1920928955078125e-06,
+          "take": 1.3709068298339844e-06,
+          "probability": 0.0
+        }
+      },
+      "3p": {
+        "cases": 96,
+        "changed_actions": 0,
+        "max_abs_delta": {
+          "optimal": 1.6689300537109375e-06,
+          "no_double": 1.6689300537109375e-06,
+          "take": 1.9073486328125e-06,
+          "probability": 0.0
+        }
+      }
+    },
+    "additional_rule_settings": [
+      "Jacoby only",
+      "beavers only",
+      "1-away/1-away",
+      "Crawford 1-away/5-away",
+      "post-Crawford 5-away/1-away",
+      "7-away/7-away",
+      "9-away/13-away",
+      "17-away/3-away"
+    ],
+    "checker_parity": {
+      "decisions": 5085,
+      "candidates": 90010,
+      "changed_best": 0,
+      "changed_order": 0,
+      "max_change_equity": 1.8477439880371094e-06,
+      "max_change_cubeless": 0.0,
+      "max_change_probability": 0.0,
+      "max_best_choice_cost": 0.0
+    }
+  },
+  "drivers": {
+    "public": "../paired_latency.py",
+    "public_disjoint": "../paired_latency.py --disjoint-boards",
+    "native_inputs": "../fresh_kernel_inputs.py",
+    "native_workload": "../fresh_kernel.cpp",
+    "native_timing": "../fresh_kernel_timing.py",
+    "forecast_replay": "../verify_native_rule_transfer.py"
+  },
+  "seeded_rollouts": {
+    "base_commit": "81b90fd7958fec6a4f0f99b0132896eb6293bca6",
+    "pyd_sha256": {
+      "baseline": "9c9a25c01d6c378748227107a757da4fa7d21c8d6f8353da11e0b30a88d216b3",
+      "combined": "dd3f59170842bcdcbbd027a8b25fcc28a17e264d991e5f58e528bf750c1e368b"
+    },
+    "seed": 650083,
+    "trials_per_position": 36,
+    "checker_ply": 1,
+    "cube_ply": 1,
+    "truncation_evaluator_ply": 1,
+    "model": "branch_net",
+    "weights": "stage11r",
+    "bearoff_db": true,
+    "timing": "single worker, pinned to logical CPU 4, separate process per six-scenario run, alternating build order, API calls only in seconds",
+    "fixtures_in_tests/test_s11_cube_vig.py": [
+      [
+        "CONTACT",
+        1,
+        "centered",
+        0,
+        0,
+        true,
+        true,
+        0
+      ],
+      [
+        "CONTACT",
+        1,
+        "centered",
+        2,
+        4,
+        false,
+        false,
+        0
+      ],
+      [
+        "BEAVER_BOARD",
+        2,
+        "player",
+        0,
+        0,
+        true,
+        true,
+        8
+      ],
+      [
+        "RACE",
+        2,
+        "opponent",
+        5,
+        3,
+        false,
+        false,
+        4
+      ],
+      [
+        "PARENT_CHANGED_ROUTE",
+        1,
+        "centered",
+        0,
+        0,
+        false,
+        false,
+        0
+      ],
+      [
+        "NEXT_ROLLER",
+        1,
+        "centered",
+        3,
+        7,
+        false,
+        false,
+        0
+      ]
+    ],
+    "fixture_fields": [
+      "board",
+      "cube_value",
+      "cube_owner",
+      "away1",
+      "away2",
+      "jacoby",
+      "beaver",
+      "max_cube_value"
+    ],
+    "workloads": {
+      "one": {
+        "repeats": 3,
+        "seconds": {
+          "baseline": [
+            0.10475749964825809,
+            0.06995429960079491,
+            0.04181729978881776
+          ],
+          "combined": [
+            0.06298549985513091,
+            0.027991200098767877,
+            0.024373599560931325
+          ]
+        },
+        "median": {
+          "baseline": 0.06995429960079491,
+          "combined": 0.027991200098767877
+        },
+        "speedup": 2.4991532822443787
+      },
+      "four": {
+        "repeats": 3,
+        "seconds": {
+          "baseline": [
+            5.955508000217378,
+            2.5481195002794266,
+            2.7601835997775197
+          ],
+          "combined": [
+            3.276412800187245,
+            1.986832900205627,
+            1.4356589999515563
+          ]
+        },
+        "median": {
+          "baseline": 2.7601835997775197,
+          "combined": 1.986832900205627
+        },
+        "speedup": 1.3892379170346207
+      },
+      "full": {
+        "repeats": 3,
+        "seconds": {
+          "baseline": [
+            51.12402389966883,
+            20.700692200101912,
+            24.71521579986438
+          ],
+          "combined": [
+            32.16007799981162,
+            17.38295349944383,
+            21.68931629974395
+          ]
+        },
+        "median": {
+          "baseline": 24.71521579986438,
+          "combined": 21.68931629974395
+        },
+        "speedup": 1.1395110596527265
+      },
+      "record": {
+        "repeats": 3,
+        "seconds": {
+          "baseline": [
+            19.780649399850518,
+            21.709443300496787,
+            20.947076400276273
+          ],
+          "combined": [
+            28.04673169949092,
+            20.06311189988628,
+            19.08838710002601
+          ]
+        },
+        "median": {
+          "baseline": 20.947076400276273,
+          "combined": 20.06311189988628
+        },
+        "speedup": 1.0440591920536018
+      }
+    },
+    "timed_api": "One frozen Python rollout wrapper for both native revisions. one/four/full are cube_action with 1/4/0 half-move truncation. record uses record_paths without truncation. Times are for all six positions together.",
+    "parity": {
+      "cube_action_analyses": 18,
+      "changed_actions": 0,
+      "max_equity_difference": 0,
+      "max_probability_difference": 0,
+      "max_standard_error_difference": 3.73e-09,
+      "recorded_games": 216,
+      "recorded_checker_steps": 5452,
+      "listed_move_candidates": 19545,
+      "changed_boards": 0,
+      "changed_outcomes": 0,
+      "max_recorded_equity_difference": 4.77e-07
+    }
+  },
+  "rollouts_janowski_comparison": {
+    "protocol": "Same optimized binary and pinned CPU, alternating models per fixture, three repetitions with warmup. Seconds per batch of all six fixtures. Each model plays its own checker and cube policy.",
+    "build_sha256": "dd3f59170842bcdcbbd027a8b25fcc28a17e264d991e5f58e528bf750c1e368b",
+    "seed": 650083,
+    "trials": 36,
+    "thread_count": 1,
+    "cpu": 4,
+    "scenarios": [
+      [
+        "CONTACT",
+        1,
+        "centered",
+        0,
+        0,
+        true,
+        0
+      ],
+      [
+        "CONTACT",
+        1,
+        "centered",
+        2,
+        4,
+        false,
+        0
+      ],
+      [
+        "BEAVER_BOARD",
+        2,
+        "player",
+        0,
+        0,
+        true,
+        8
+      ],
+      [
+        "RACE",
+        2,
+        "opponent",
+        5,
+        3,
+        false,
+        4
+      ],
+      [
+        "PARENT_CHANGED_ROUTE",
+        1,
+        "centered",
+        0,
+        0,
+        false,
+        0
+      ],
+      [
+        "NEXT_ROLLER",
+        1,
+        "centered",
+        3,
+        7,
+        false,
+        0
+      ]
+    ],
+    "stats": {
+      "one": {
+        "median_seconds": {
+          "janowski": 0.008289599791169167,
+          "branch_net": 0.0268929002340883
+        },
+        "branch_net_over_janowski": 3.244173532084994
+      },
+      "four": {
+        "median_seconds": {
+          "janowski": 0.47085149958729744,
+          "branch_net": 1.8490400002337992
+        },
+        "branch_net_over_janowski": 3.9270130855577343
+      },
+      "full": {
+        "median_seconds": {
+          "janowski": 3.43158569955267,
+          "branch_net": 13.61784980027005
+        },
+        "branch_net_over_janowski": 3.9683840045274774
+      },
+      "record": {
+        "median_seconds": {
+          "janowski": 4.056813499890268,
+          "branch_net": 16.270866400096565
+        },
+        "branch_net_over_janowski": 4.01075040805713
+      }
+    },
+    "samples": {
+      "one": {
+        "janowski": [
+          {
+            "sec": 0.007627799641340971,
+            "fixture_seconds": [
+              0.0019948999397456646,
+              0.002109099877998233,
+              0.0008666999638080597,
+              6.560003384947777e-05,
+              0.00031569995917379856,
+              0.0022757998667657375
+            ]
+          },
+          {
+            "sec": 0.00904219993390143,
+            "fixture_seconds": [
+              0.002279300009831786,
+              0.0022092999424785376,
+              0.0016994001343846321,
+              0.00014999997802078724,
+              0.0005216000135987997,
+              0.0021825998555868864
+            ]
+          },
+          {
+            "sec": 0.008289599791169167,
+            "fixture_seconds": [
+              0.002191100036725402,
+              0.0022491998970508575,
+              0.0015024999156594276,
+              0.0001175999641418457,
+              0.0005435000639408827,
+              0.0016856999136507511
+            ]
+          }
+        ],
+        "branch_net": [
+          {
+            "sec": 0.023499600123614073,
+            "fixture_seconds": [
+              0.0053442001808434725,
+              0.006956700002774596,
+              0.002218100009486079,
+              0.0001984001137316227,
+              0.0007112999446690083,
+              0.008070899872109294
+            ]
+          },
+          {
+            "sec": 0.0268929002340883,
+            "fixture_seconds": [
+              0.006203999975696206,
+              0.0068986001424491405,
+              0.0041056000627577305,
+              0.0003083001356571913,
+              0.0013234999496489763,
+              0.008052899967879057
+            ]
+          },
+          {
+            "sec": 0.03860000008717179,
+            "fixture_seconds": [
+              0.005206400062888861,
+              0.015976800117641687,
+              0.007446199888363481,
+              0.0003410999197512865,
+              0.0013385999482125044,
+              0.008290900150313973
+            ]
+          }
+        ]
+      },
+      "four": {
+        "janowski": [
+          {
+            "sec": 0.40304520004428923,
+            "fixture_seconds": [
+              0.08128479984588921,
+              0.1032718000933528,
+              0.06662539998069406,
+              0.021404099883511662,
+              0.06255970010533929,
+              0.06789940013550222
+            ]
+          },
+          {
+            "sec": 0.47085149958729744,
+            "fixture_seconds": [
+              0.08507589995861053,
+              0.10345069994218647,
+              0.11598899983800948,
+              0.02845399989746511,
+              0.08291639992967248,
+              0.054965500021353364
+            ]
+          },
+          {
+            "sec": 0.5747407001908869,
+            "fixture_seconds": [
+              0.09496039990335703,
+              0.14670350006781518,
+              0.09939390001818538,
+              0.027649400057271123,
+              0.11798890004865825,
+              0.08804460009559989
+            ]
+          }
+        ],
+        "branch_net": [
+          {
+            "sec": 1.6352496999315917,
+            "fixture_seconds": [
+              0.2831435000989586,
+              0.40591599978506565,
+              0.28276000008918345,
+              0.1280706999823451,
+              0.2207266001496464,
+              0.31463289982639253
+            ]
+          },
+          {
+            "sec": 1.9535035998560488,
+            "fixture_seconds": [
+              0.3207121000159532,
+              0.4359945000614971,
+              0.3697452999185771,
+              0.15218480001203716,
+              0.31927630002610385,
+              0.35559059982188046
+            ]
+          },
+          {
+            "sec": 1.8490400002337992,
+            "fixture_seconds": [
+              0.2788257000502199,
+              0.4013174001593143,
+              0.2593837999738753,
+              0.13802920002490282,
+              0.3871831998694688,
+              0.38430070015601814
+            ]
+          }
+        ]
+      },
+      "full": {
+        "janowski": [
+          {
+            "sec": 4.21487360005267,
+            "fixture_seconds": [
+              0.42256460012868047,
+              0.5849386998452246,
+              1.1808752999641001,
+              0.028183799935504794,
+              1.1968853001017123,
+              0.8014259000774473
+            ]
+          },
+          {
+            "sec": 3.43158569955267,
+            "fixture_seconds": [
+              0.32359089981764555,
+              0.3636292000301182,
+              0.8135012998245656,
+              0.023035099962726235,
+              1.0503555999603122,
+              0.8574735999573022
+            ]
+          },
+          {
+            "sec": 3.0429609999991953,
+            "fixture_seconds": [
+              0.37401500018313527,
+              0.39041079999879,
+              0.8116792999207973,
+              0.02793539990670979,
+              0.9249311001040041,
+              0.5139893998857588
+            ]
+          }
+        ],
+        "branch_net": [
+          {
+            "sec": 15.22944139991887,
+            "fixture_seconds": [
+              1.3445880999788642,
+              2.2487884999718517,
+              3.3997845998965204,
+              0.1470786000136286,
+              3.8339257000479847,
+              4.2552759000100195
+            ]
+          },
+          {
+            "sec": 12.522068499820307,
+            "fixture_seconds": [
+              1.463592299958691,
+              1.5143891000188887,
+              2.706986099947244,
+              0.1084751000162214,
+              3.086169400019571,
+              3.6424564998596907
+            ]
+          },
+          {
+            "sec": 13.61784980027005,
+            "fixture_seconds": [
+              1.25075520016253,
+              1.8105627000331879,
+              2.4428966999985278,
+              0.11910929996520281,
+              3.922123200027272,
+              4.07240270008333
+            ]
+          }
+        ]
+      },
+      "record": {
+        "janowski": [
+          {
+            "sec": 4.056813499890268,
+            "fixture_seconds": [
+              0.3185149000491947,
+              0.4574325999710709,
+              0.7903934000059962,
+              0.028119999915361404,
+              1.3975802999921143,
+              1.0647722999565303
+            ]
+          },
+          {
+            "sec": 3.9481572997756302,
+            "fixture_seconds": [
+              0.506382399937138,
+              0.5760333999060094,
+              0.8007094000931829,
+              0.04790799994952977,
+              0.9394342999439687,
+              1.0776897999458015
+            ]
+          },
+          {
+            "sec": 4.737187799997628,
+            "fixture_seconds": [
+              0.527422099839896,
+              0.5359032999258488,
+              0.9955698999110609,
+              0.029863600153476,
+              1.3427854999899864,
+              1.3056434001773596
+            ]
+          }
+        ],
+        "branch_net": [
+          {
+            "sec": 15.432091999799013,
+            "fixture_seconds": [
+              1.1714514000341296,
+              1.9364320000167936,
+              2.624125399859622,
+              0.15919599984772503,
+              4.484124599955976,
+              5.056762600084767
+            ]
+          },
+          {
+            "sec": 16.536047300323844,
+            "fixture_seconds": [
+              1.1667895000427961,
+              2.5458248001523316,
+              2.9011377999559045,
+              0.17758000013418496,
+              4.627595500089228,
+              5.117119699949399
+            ]
+          },
+          {
+            "sec": 16.270866400096565,
+            "fixture_seconds": [
+              1.720087599940598,
+              1.8856901999097317,
+              3.0448096999898553,
+              0.18696850002743304,
+              4.398374200100079,
+              5.034936200128868
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "rollouts_previous_janowski_comparison": {
+    "builds": {
+      "old_janowski": {
+        "native_sha256": "9c9a25c01d6c378748227107a757da4fa7d21c8d6f8353da11e0b30a88d216b3",
+        "analyzer_sha256": "38d836501a5c2f3b93531af9d23948a4ff4fe73213289df08b27d1a1ab29fb76"
+      },
+      "new_branch": {
+        "native_sha256": "dd3f59170842bcdcbbd027a8b25fcc28a17e264d991e5f58e528bf750c1e368b",
+        "analyzer_sha256": "b070658de0bcf701a88dccde2302dd2c0f58224993ea904d0d2eae0d48333979"
+      }
+    },
+    "scenario_fields": [
+      "fixture",
+      "cube",
+      "owner",
+      "roller_away",
+      "opponent_away",
+      "jacoby_and_beaver",
+      "cap"
+    ],
+    "scenarios": [
+      [
+        "CONTACT",
+        1,
+        "centered",
+        0,
+        0,
+        true,
+        0
+      ],
+      [
+        "CONTACT",
+        1,
+        "centered",
+        2,
+        4,
+        false,
+        0
+      ],
+      [
+        "BEAVER_BOARD",
+        2,
+        "player",
+        0,
+        0,
+        true,
+        8
+      ],
+      [
+        "RACE",
+        2,
+        "opponent",
+        5,
+        3,
+        false,
+        4
+      ],
+      [
+        "PARENT_CHANGED_ROUTE",
+        1,
+        "centered",
+        0,
+        0,
+        false,
+        0
+      ],
+      [
+        "NEXT_ROLLER",
+        1,
+        "centered",
+        3,
+        7,
+        false,
+        0
+      ]
+    ],
+    "trials": 36,
+    "worker_count": 1,
+    "logical_cpu": 4,
+    "seed": 650083,
+    "stats": {
+      "one": {
+        "median_seconds": {
+          "old_janowski": 0.00835080025717616,
+          "new_branch": 0.019121700199320912
+        },
+        "ratio": 2.289804522972383
+      },
+      "four": {
+        "median_seconds": {
+          "old_janowski": 0.441311800153926,
+          "new_branch": 1.6776468001771718
+        },
+        "ratio": 3.8014999816275523
+      },
+      "full": {
+        "median_seconds": {
+          "old_janowski": 3.4883900000713766,
+          "new_branch": 12.66861220006831
+        },
+        "ratio": 3.631650188140975
+      },
+      "record": {
+        "median_seconds": {
+          "old_janowski": 3.9455620998051018,
+          "new_branch": 14.033327300101519
+        },
+        "ratio": 3.556737150530395,
+        "steps": {
+          "old_janowski": 5137,
+          "new_branch": 5452
+        }
+      }
+    },
+    "samples": {
+      "one": {
+        "old_janowski": [
+          {
+            "total_seconds": 0.0067843005526810884,
+            "fixtures": [
+              {
+                "seconds": 0.0013159001246094704
+              },
+              {
+                "seconds": 0.002184400102123618
+              },
+              {
+                "seconds": 0.0011033001355826855
+              },
+              {
+                "seconds": 0.00012340000830590725
+              },
+              {
+                "seconds": 0.0004008000250905752
+              },
+              {
+                "seconds": 0.001656500156968832
+              }
+            ]
+          },
+          {
+            "total_seconds": 0.00835080025717616,
+            "fixtures": [
+              {
+                "seconds": 0.001965800067409873
+              },
+              {
+                "seconds": 0.002146200044080615
+              },
+              {
+                "seconds": 0.0013101999647915363
+              },
+              {
+                "seconds": 0.0001463000662624836
+              },
+              {
+                "seconds": 0.0006035000551491976
+              },
+              {
+                "seconds": 0.0021788000594824553
+              }
+            ]
+          },
+          {
+            "total_seconds": 0.009382300078868866,
+            "fixtures": [
+              {
+                "seconds": 0.0011990999337285757
+              },
+              {
+                "seconds": 0.0039083999581635
+              },
+              {
+                "seconds": 0.0015168001409620047
+              },
+              {
+                "seconds": 0.00016350019723176956
+              },
+              {
+                "seconds": 0.0005308999679982662
+              },
+              {
+                "seconds": 0.00206359988078475
+              }
+            ]
+          }
+        ],
+        "new_branch": [
+          {
+            "total_seconds": 0.01574400020763278,
+            "fixtures": [
+              {
+                "seconds": 0.002887600101530552
+              },
+              {
+                "seconds": 0.004686899948865175
+              },
+              {
+                "seconds": 0.0026672999374568462
+              },
+              {
+                "seconds": 0.00024119997397065163
+              },
+              {
+                "seconds": 0.0007749001961201429
+              },
+              {
+                "seconds": 0.004486100049689412
+              }
+            ]
+          },
+          {
+            "total_seconds": 0.025218200171366334,
+            "fixtures": [
+              {
+                "seconds": 0.004884900059551001
+              },
+              {
+                "seconds": 0.005892100045457482
+              },
+              {
+                "seconds": 0.0035237998235970736
+              },
+              {
+                "seconds": 0.0003858001437038183
+              },
+              {
+                "seconds": 0.001291800057515502
+              },
+              {
+                "seconds": 0.009239800041541457
+              }
+            ]
+          },
+          {
+            "total_seconds": 0.019121700199320912,
+            "fixtures": [
+              {
+                "seconds": 0.002867500064894557
+              },
+              {
+                "seconds": 0.004084100015461445
+              },
+              {
+                "seconds": 0.0036241000052541494
+              },
+              {
+                "seconds": 0.00031969998963177204
+              },
+              {
+                "seconds": 0.001253599999472499
+              },
+              {
+                "seconds": 0.00697270012460649
+              }
+            ]
+          }
+        ]
+      },
+      "four": {
+        "old_janowski": [
+          {
+            "total_seconds": 0.4262944001238793,
+            "fixtures": [
+              {
+                "seconds": 0.08469839999452233
+              },
+              {
+                "seconds": 0.07501720008440316
+              },
+              {
+                "seconds": 0.07958739995956421
+              },
+              {
+                "seconds": 0.021503200056031346
+              },
+              {
+                "seconds": 0.07920820009894669
+              },
+              {
+                "seconds": 0.08627999993041158
+              }
+            ]
+          },
+          {
+            "total_seconds": 0.4519490997772664,
+            "fixtures": [
+              {
+                "seconds": 0.08708859980106354
+              },
+              {
+                "seconds": 0.11186740011908114
+              },
+              {
+                "seconds": 0.07878639991395175
+              },
+              {
+                "seconds": 0.021410099929198623
+              },
+              {
+                "seconds": 0.0821720000822097
+              },
+              {
+                "seconds": 0.07062459993176162
+              }
+            ]
+          },
+          {
+            "total_seconds": 0.441311800153926,
+            "fixtures": [
+              {
+                "seconds": 0.08176809991709888
+              },
+              {
+                "seconds": 0.10458759986795485
+              },
+              {
+                "seconds": 0.08425409998744726
+              },
+              {
+                "seconds": 0.022223400184884667
+              },
+              {
+                "seconds": 0.07980280020274222
+              },
+              {
+                "seconds": 0.06867579999379814
+              }
+            ]
+          }
+        ],
+        "new_branch": [
+          {
+            "total_seconds": 1.6607158004771918,
+            "fixtures": [
+              {
+                "seconds": 0.27398190018720925
+              },
+              {
+                "seconds": 0.3756785001605749
+              },
+              {
+                "seconds": 0.2515207000542432
+              },
+              {
+                "seconds": 0.1339408999774605
+              },
+              {
+                "seconds": 0.2703406000509858
+              },
+              {
+                "seconds": 0.3552532000467181
+              }
+            ]
+          },
+          {
+            "total_seconds": 1.705916300183162,
+            "fixtures": [
+              {
+                "seconds": 0.3073032998945564
+              },
+              {
+                "seconds": 0.4515199000015855
+              },
+              {
+                "seconds": 0.2829189000185579
+              },
+              {
+                "seconds": 0.13390240003354847
+              },
+              {
+                "seconds": 0.26654980005696416
+              },
+              {
+                "seconds": 0.26372200017794967
+              }
+            ]
+          },
+          {
+            "total_seconds": 1.6776468001771718,
+            "fixtures": [
+              {
+                "seconds": 0.2785255000926554
+              },
+              {
+                "seconds": 0.36564800003543496
+              },
+              {
+                "seconds": 0.29243639996275306
+              },
+              {
+                "seconds": 0.13888409989885986
+              },
+              {
+                "seconds": 0.259135200176388
+              },
+              {
+                "seconds": 0.3430176000110805
+              }
+            ]
+          }
+        ]
+      },
+      "full": {
+        "old_janowski": [
+          {
+            "total_seconds": 3.4883900000713766,
+            "fixtures": [
+              {
+                "seconds": 0.379073099931702
+              },
+              {
+                "seconds": 0.4826617001090199
+              },
+              {
+                "seconds": 0.9738187999464571
+              },
+              {
+                "seconds": 0.02024600002914667
+              },
+              {
+                "seconds": 1.1051619001664221
+              },
+              {
+                "seconds": 0.5274284998886287
+              }
+            ]
+          },
+          {
+            "total_seconds": 3.646284900372848,
+            "fixtures": [
+              {
+                "seconds": 0.28828469989821315
+              },
+              {
+                "seconds": 0.35420470009557903
+              },
+              {
+                "seconds": 1.0229440999682993
+              },
+              {
+                "seconds": 0.029523600125685334
+              },
+              {
+                "seconds": 1.2020007001701742
+              },
+              {
+                "seconds": 0.7493271001148969
+              }
+            ]
+          },
+          {
+            "total_seconds": 3.1821494000032544,
+            "fixtures": [
+              {
+                "seconds": 0.29851410002447665
+              },
+              {
+                "seconds": 0.5222272998653352
+              },
+              {
+                "seconds": 0.7986672001425177
+              },
+              {
+                "seconds": 0.021879399893805385
+              },
+              {
+                "seconds": 0.7855899999849498
+              },
+              {
+                "seconds": 0.7552714000921696
+              }
+            ]
+          }
+        ],
+        "new_branch": [
+          {
+            "total_seconds": 11.852133699692786,
+            "fixtures": [
+              {
+                "seconds": 1.4218806999269873
+              },
+              {
+                "seconds": 2.1036508998367935
+              },
+              {
+                "seconds": 2.174402199918404
+              },
+              {
+                "seconds": 0.0943771000020206
+              },
+              {
+                "seconds": 3.150623200228438
+              },
+              {
+                "seconds": 2.9071995997801423
+              }
+            ]
+          },
+          {
+            "total_seconds": 12.66861220006831,
+            "fixtures": [
+              {
+                "seconds": 0.977516199927777
+              },
+              {
+                "seconds": 1.5237527000717819
+              },
+              {
+                "seconds": 2.5304934000596404
+              },
+              {
+                "seconds": 0.15712259989231825
+              },
+              {
+                "seconds": 4.15181150007993
+              },
+              {
+                "seconds": 3.3279158000368625
+              }
+            ]
+          },
+          {
+            "total_seconds": 12.82611049991101,
+            "fixtures": [
+              {
+                "seconds": 0.9408690999262035
+              },
+              {
+                "seconds": 2.070595300057903
+              },
+              {
+                "seconds": 3.143756200093776
+              },
+              {
+                "seconds": 0.11400619987398386
+              },
+              {
+                "seconds": 2.5093259001150727
+              },
+              {
+                "seconds": 4.047557799844071
+              }
+            ]
+          }
+        ]
+      },
+      "record": {
+        "old_janowski": [
+          {
+            "total_seconds": 3.9455620998051018,
+            "fixtures": [
+              {
+                "seconds": 0.4941869000904262,
+                "steps": 708
+              },
+              {
+                "seconds": 0.3555920999497175,
+                "steps": 846
+              },
+              {
+                "seconds": 0.7694492998998612,
+                "steps": 1348
+              },
+              {
+                "seconds": 0.019796299980953336,
+                "steps": 222
+              },
+              {
+                "seconds": 1.132830600021407,
+                "steps": 1090
+              },
+              {
+                "seconds": 1.1737068998627365,
+                "steps": 923
+              }
+            ]
+          },
+          {
+            "total_seconds": 4.605865300400183,
+            "fixtures": [
+              {
+                "seconds": 0.41711949999444187,
+                "steps": 708
+              },
+              {
+                "seconds": 0.5482280999422073,
+                "steps": 846
+              },
+              {
+                "seconds": 0.9359569000080228,
+                "steps": 1348
+              },
+              {
+                "seconds": 0.018919400172308087,
+                "steps": 222
+              },
+              {
+                "seconds": 1.3707096001598984,
+                "steps": 1090
+              },
+              {
+                "seconds": 1.3149318001233041,
+                "steps": 923
+              }
+            ]
+          },
+          {
+            "total_seconds": 3.61500579980202,
+            "fixtures": [
+              {
+                "seconds": 0.3917867001146078,
+                "steps": 708
+              },
+              {
+                "seconds": 0.3644709999207407,
+                "steps": 846
+              },
+              {
+                "seconds": 0.7025663999374956,
+                "steps": 1348
+              },
+              {
+                "seconds": 0.029219300020486116,
+                "steps": 222
+              },
+              {
+                "seconds": 1.0684261999558657,
+                "steps": 1090
+              },
+              {
+                "seconds": 1.0585361998528242,
+                "steps": 923
+              }
+            ]
+          }
+        ],
+        "new_branch": [
+          {
+            "total_seconds": 13.506651599891484,
+            "fixtures": [
+              {
+                "seconds": 1.3831877999473363,
+                "steps": 686
+              },
+              {
+                "seconds": 1.4623123998753726,
+                "steps": 830
+              },
+              {
+                "seconds": 2.149674099870026,
+                "steps": 1454
+              },
+              {
+                "seconds": 0.11722599994391203,
+                "steps": 222
+              },
+              {
+                "seconds": 3.8177428001072258,
+                "steps": 1165
+              },
+              {
+                "seconds": 4.576508500147611,
+                "steps": 1095
+              }
+            ]
+          },
+          {
+            "total_seconds": 16.59934249985963,
+            "fixtures": [
+              {
+                "seconds": 1.5620307000353932,
+                "steps": 686
+              },
+              {
+                "seconds": 2.2468013998586684,
+                "steps": 830
+              },
+              {
+                "seconds": 2.8840177000965923,
+                "steps": 1454
+              },
+              {
+                "seconds": 0.13246800005435944,
+                "steps": 222
+              },
+              {
+                "seconds": 4.793381299823523,
+                "steps": 1165
+              },
+              {
+                "seconds": 4.980643399991095,
+                "steps": 1095
+              }
+            ]
+          },
+          {
+            "total_seconds": 14.033327300101519,
+            "fixtures": [
+              {
+                "seconds": 1.286975100170821,
+                "steps": 686
+              },
+              {
+                "seconds": 1.647524300031364,
+                "steps": 830
+              },
+              {
+                "seconds": 2.379339599981904,
+                "steps": 1454
+              },
+              {
+                "seconds": 0.14815369993448257,
+                "steps": 222
+              },
+              {
+                "seconds": 4.253876799950376,
+                "steps": 1165
+              },
+              {
+                "seconds": 4.317457800032571,
+                "steps": 1095
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "old_janowski_revision": "81b90fd7958fec6a4f0f99b0132896eb6293bca6",
+    "models": {
+      "old_janowski": "janowski",
+      "new_branch": "branch_net"
+    },
+    "method": "Each revision loaded its own frozen analyzer and native binary in a separate process, pinned to the same logical CPU. Each model completed an untimed one-half-move warmup. The two processes then alternated on each fixture with reversed order on the next paired repetition. Three workload totals per model, six fixtures per total. Ratio is final branch_net median / previous Janowski median.",
+    "source_sha256": "cd16c64653fa5965d13de5b855aae4f14b1b01445d792bedcdf663ef3954b531"
+  },
+  "named_truncated_cube_actions": {
+    "one_ply_preset": {
+      "board_indices": [
+        3097,
+        3090,
+        2149,
+        1134,
+        2043,
+        695
+      ],
+      "summary": {
+        "unlimited": {
+          "cases": 6,
+          "sum_of_median_s": {
+            "old_janowski": 0.07654679962433875,
+            "current_janowski": 0.07725879992358387,
+            "current_branch_net": 0.0906313001178205
+          },
+          "branch_over_current_janowski": 1.1730870814387913,
+          "branch_over_old_janowski": 1.1839985546437328
+        },
+        "match_2_4": {
+          "cases": 6,
+          "sum_of_median_s": {
+            "old_janowski": 0.07752510043792427,
+            "current_janowski": 0.07992360019125044,
+            "current_branch_net": 0.09628950012847781
+          },
+          "branch_over_current_janowski": 1.2047693034105715,
+          "branch_over_old_janowski": 1.2420428942956163
+        },
+        "unlimited_off": {
+          "cases": 6,
+          "sum_of_median_s": {
+            "old_janowski": 0.07620989973656833,
+            "current_janowski": 0.07735999999567866,
+            "current_branch_net": 0.08799870009534061
+          },
+          "branch_over_current_janowski": 1.137521976476942,
+          "branch_over_old_janowski": 1.1546885693265854
+        },
+        "match_5_3": {
+          "cases": 6,
+          "sum_of_median_s": {
+            "old_janowski": 0.07905280007980764,
+            "current_janowski": 0.07726719952188432,
+            "current_branch_net": 0.09980399999767542
+          },
+          "branch_over_current_janowski": 1.2916735770837406,
+          "branch_over_old_janowski": 1.262497974732311
+        },
+        "match_3_7": {
+          "cases": 6,
+          "sum_of_median_s": {
+            "old_janowski": 0.07927109999582171,
+            "current_janowski": 0.07843990018591285,
+            "current_branch_net": 0.10048620030283928
+          },
+          "branch_over_current_janowski": 1.2810597676013586,
+          "branch_over_old_janowski": 1.2676271719218706
+        },
+        "all": {
+          "cases": 30,
+          "sum_of_median_s": {
+            "old_janowski": 0.3886056998744607,
+            "current_janowski": 0.39024949981831014,
+            "current_branch_net": 0.4752097006421536
+          },
+          "branch_over_current_janowski": 1.2177073919720556,
+          "branch_over_old_janowski": 1.2228582874509313
+        }
+      },
+      "trials": 72,
+      "horizon_half_moves": 5,
+      "replicates": 3,
+      "process_priority": "above normal",
+      "workers": 8,
+      "elapsed_units": "seconds"
+    },
+    "two_and_three_ply_presets": {
+      "scenario_order": [
+        "money_on",
+        "money_off",
+        "match_2_4",
+        "match_5_3",
+        "match_3_7"
+      ],
+      "positions_per_rule": 6,
+      "source_draw": "experiments/cube_vig/artifacts/cube_vig_population_bounded_refresh/test/draw.jsonl.gz",
+      "model": "stage11r",
+      "seed": 650083,
+      "parallel_threads": 8,
+      "logical_cpus": [
+        0,
+        2,
+        4,
+        6,
+        8,
+        10,
+        12,
+        14
+      ],
+      "trials_per_position": 360,
+      "workload": "public cube_action using exact named truncated2/truncated3 presets without overrides; checker play and cube decisions during the trials are cube-aware. Mean elapsed seconds across the six positions. The current- and previous-Janowski timings each have a separate paired branch_net control.",
+      "comparisons": {
+        "same_build": {
+          "source": "named_2t_3t_panel.json",
+          "source_sha256": "ab1ed541f6ab23ec3acf3c1f1075608a7dd077c3a2b9a1c8a88acf5b7777cbcf",
+          "repetitions_per_case": 2,
+          "levels": {
+            "truncated2": {
+              "settings": {
+                "money_on": {
+                  "mean_seconds": {
+                    "janowski": 0.11126774169194202,
+                    "branch_net": 0.3504191000053349
+                  },
+                  "branch_over_janowski": 3.149332364231062
+                },
+                "money_off": {
+                  "mean_seconds": {
+                    "janowski": 0.12821401663435003,
+                    "branch_net": 0.36199489996458095
+                  },
+                  "branch_over_janowski": 2.823364476576255
+                },
+                "match_2_4": {
+                  "mean_seconds": {
+                    "janowski": 0.09446613331480573,
+                    "branch_net": 0.29062280829142156
+                  },
+                  "branch_over_janowski": 3.07647617292569
+                },
+                "match_5_3": {
+                  "mean_seconds": {
+                    "janowski": 0.13016069998654226,
+                    "branch_net": 0.4492025333456695
+                  },
+                  "branch_over_janowski": 3.4511379655465437
+                },
+                "match_3_7": {
+                  "mean_seconds": {
+                    "janowski": 0.12324279168387875,
+                    "branch_net": 0.5463915250341719
+                  },
+                  "branch_over_janowski": 4.433456249803896
+                }
+              },
+              "all_five_mean_seconds": {
+                "janowski": 0.11747027666230375,
+                "branch_net": 0.39972617332823573
+              },
+              "all_five_ratio": 3.402785663622328
+            },
+            "truncated3": {
+              "settings": {
+                "money_on": {
+                  "mean_seconds": {
+                    "janowski": 0.5443110000342131,
+                    "branch_net": 1.0605159499682486
+                  },
+                  "branch_over_janowski": 1.9483639865841202
+                },
+                "money_off": {
+                  "mean_seconds": {
+                    "janowski": 0.47950205001203966,
+                    "branch_net": 1.061694491674037
+                  },
+                  "branch_over_janowski": 2.2141604851269756
+                },
+                "match_2_4": {
+                  "mean_seconds": {
+                    "janowski": 0.6193835583205024,
+                    "branch_net": 1.2868014000123367
+                  },
+                  "branch_over_janowski": 2.077551757269082
+                },
+                "match_5_3": {
+                  "mean_seconds": {
+                    "janowski": 0.5931438417367948,
+                    "branch_net": 1.9170143749991742
+                  },
+                  "branch_over_janowski": 3.2319552865725303
+                },
+                "match_3_7": {
+                  "mean_seconds": {
+                    "janowski": 0.7172766416915692,
+                    "branch_net": 2.1794890500217057
+                  },
+                  "branch_over_janowski": 3.03856130722697
+                }
+              },
+              "all_five_mean_seconds": {
+                "janowski": 0.5907234183590239,
+                "branch_net": 1.5011030533351004
+              },
+              "all_five_ratio": 2.5411267044482995
+            }
+          }
+        },
+        "previous_build": {
+          "source": "named_2t_3t_previous.json",
+          "source_sha256": "9836ca729ebb501824b238bc520d490546553b59012cbfa7ff8f4b2f8103fd15",
+          "repetitions_per_case": 1,
+          "levels": {
+            "truncated2": {
+              "settings": {
+                "money_on": {
+                  "mean_seconds": {
+                    "previous_janowski": 0.11515703335559617,
+                    "branch_net": 0.32095190005687374
+                  },
+                  "branch_over_janowski": 2.787080308553961
+                },
+                "money_off": {
+                  "mean_seconds": {
+                    "previous_janowski": 0.10935729994283368,
+                    "branch_net": 0.30897736665792763
+                  },
+                  "branch_over_janowski": 2.825393154544278
+                },
+                "match_2_4": {
+                  "mean_seconds": {
+                    "previous_janowski": 0.10766378328359376,
+                    "branch_net": 0.35706770000979304
+                  },
+                  "branch_over_janowski": 3.3165070845527724
+                },
+                "match_5_3": {
+                  "mean_seconds": {
+                    "previous_janowski": 0.13022188333949694,
+                    "branch_net": 0.4391066166572273
+                  },
+                  "branch_over_janowski": 3.371987913217686
+                },
+                "match_3_7": {
+                  "mean_seconds": {
+                    "previous_janowski": 0.10945983335841447,
+                    "branch_net": 0.4978958833962679
+                  },
+                  "branch_over_janowski": 4.5486629032766865
+                }
+              },
+              "all_five_mean_seconds": {
+                "previous_janowski": 0.114371966655987,
+                "branch_net": 0.38479989335561793
+              },
+              "all_five_ratio": 3.364459881266498
+            },
+            "truncated3": {
+              "settings": {
+                "money_on": {
+                  "mean_seconds": {
+                    "previous_janowski": 0.7412451000030463,
+                    "branch_net": 1.1556547333020717
+                  },
+                  "branch_over_janowski": 1.5590723409804965
+                },
+                "money_off": {
+                  "mean_seconds": {
+                    "previous_janowski": 0.5044448666740209,
+                    "branch_net": 0.9327544500508035
+                  },
+                  "branch_over_janowski": 1.8490711506309412
+                },
+                "match_2_4": {
+                  "mean_seconds": {
+                    "previous_janowski": 0.49128896665448946,
+                    "branch_net": 1.0563316833383094
+                  },
+                  "branch_over_janowski": 2.1501229521427447
+                },
+                "match_5_3": {
+                  "mean_seconds": {
+                    "previous_janowski": 0.5237493832828477,
+                    "branch_net": 1.7302852833333116
+                  },
+                  "branch_over_janowski": 3.3036512090724153
+                },
+                "match_3_7": {
+                  "mean_seconds": {
+                    "previous_janowski": 0.630238466624481,
+                    "branch_net": 1.8939908333510782
+                  },
+                  "branch_over_janowski": 3.0051971335472083
+                }
+              },
+              "all_five_mean_seconds": {
+                "previous_janowski": 0.578193356647777,
+                "branch_net": 1.3538033966751148
+              },
+              "all_five_ratio": 2.3414371353626997
+            }
+          }
+        }
+      },
+      "source_draw_sha256": "dd2e7cd2f2f8c164a53c98bc31ffd69a83ec5b867dcf67f6a124e5dbd1bd6408",
+      "indices": [
+        3097,
+        3090,
+        2149,
+        1134,
+        2043,
+        695
+      ],
+      "hashes": {
+        "baseline": {
+          "native": "9c9a25c01d6c378748227107a757da4fa7d21c8d6f8353da11e0b30a88d216b3",
+          "analyzer": "38d836501a5c2f3b93531af9d23948a4ff4fe73213289df08b27d1a1ab29fb76"
+        },
+        "final": {
+          "native": "dd3f59170842bcdcbbd027a8b25fcc28a17e264d991e5f58e528bf750c1e368b",
+          "analyzer": "b070658de0bcf701a88dccde2302dd2c0f58224993ea904d0d2eae0d48333979"
+        }
+      }
+    }
+  }
+}

@@ -1977,8 +1977,20 @@ struct CheckerTactics {
 // them. Always check the entire board: a collision just recomputes the inputs.
 CheckerTactics& checker_tactics(const Board& endpoint) {
     static thread_local std::array<CheckerTactics, 128> entries;
-    unsigned hash = 2166136261u;
-    for (int point : endpoint) hash = (hash ^ static_cast<unsigned>(point)) * 16777619u;
+    // Salt each point separately. Independent products vectorize, and
+    // moving two checkers the same pip distance still changes the hash.
+    static constexpr auto salts = [] {
+        std::array<uint32_t, 26> values{};
+        uint32_t state = 384729u;
+        for (auto& v : values) {
+            state = state * 1664525u + 1013904223u;
+            v = state;
+        }
+        return values;
+    }();
+    uint32_t hash = 0;
+    for (size_t i = 0; i < endpoint.size(); ++i)
+        hash += static_cast<uint32_t>(endpoint[i]) * salts[i];
     return entries[(hash ^ (hash >> 16)) % entries.size()];
 }
 }

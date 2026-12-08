@@ -56,6 +56,8 @@ def main():
     parser.add_argument("--seed", type=int, default=261207)
     parser.add_argument("--cpu", type=int, help="Pin this process to one logical CPU")
     parser.add_argument("--repetitions", type=int, default=2)
+    parser.add_argument("--disjoint-boards", action="store_true",
+                        help="Measure each physical board at one rule only; repeat in a fresh process.")
     parser.add_argument("--action", choices=("cube", "checker"), default="cube")
     parser.add_argument("--max-cube-value", type=int, default=0,
                         help="Time only draws with a current stake at or below this limit (0 = uncapped)")
@@ -66,6 +68,8 @@ def main():
         parser.error("Expected 1–4,000 positions and positive repetitions and threads")
     if (args.cpu is not None or args.paired_block) and args.threads != 1:
         parser.error("Pinning one CPU requires a single search thread")
+    if args.disjoint_boards and args.repetitions != 1:
+        parser.error("Use fresh processes to repeat the disjoint-board workload")
     if args.max_cube_value and (args.max_cube_value < 2 or args.max_cube_value & (args.max_cube_value - 1)):
         parser.error("The limit must be zero or a power of two of at least 2")
     pin_cpu(args.cpu)
@@ -102,6 +106,14 @@ def main():
     rng.shuffle(indices)
     if args.max_cube_value:
         indices = [i for i in indices if draw[i]["cube_value"] <= args.max_cube_value]
+    if args.disjoint_boards:
+        distinct = {}
+        for i in indices:
+            distinct.setdefault(tuple(draw[i]["board"]), i)
+        indices = list(distinct.values())
+        warmup = indices.pop()
+    else:
+        warmup = indices[0]
     indices = indices[:args.positions]
     order = {index: n for n, index in enumerate(indices)}
     dice_rng = random.Random(args.seed + 1)
@@ -110,7 +122,10 @@ def main():
     engines = {model: BgBotAnalyzer(weights=weights, eval_level=f"{args.ply}ply",
                                     cube_vig=model, parallel_threads=args.threads) for model in models}
     actions = {m: e.cube_action if args.action == "cube" else e.checker_play for m, e in engines.items()}
-    tasks = [(i, s) for i in indices for s in scenarios]
+    if args.disjoint_boards:
+        tasks = [(i, scenarios[n % len(scenarios)]) for n, i in enumerate(indices)]
+    else:
+        tasks = [(i, s) for i in indices for s in scenarios]
 
     def position(i, scenario):
         row = draw[i]
@@ -132,7 +147,7 @@ def main():
 
     for model, engine in engines.items():
         for scenario in scenarios:
-            actions[model](**position(indices[0], scenario))
+            actions[model](**position(warmup, scenario))
             clear(engine)
     values = {(s, m): [] for s in scenarios for m in models}
     by_position = []
@@ -176,6 +191,7 @@ def main():
                   draw_sha256=lock["draw_sha256"], positions=len(indices), seed=args.seed,
                   ply=args.ply, threads=args.threads, cpu_affinity=args.cpu, repetitions=args.repetitions,
                   action=args.action, max_cube_value=args.max_cube_value,
+                  disjoint_boards=args.disjoint_boards,
                   paired_block=args.paired_block,
                   platform=platform.platform(), processor=platform.processor(), python=sys.version,
                   wall_s=time.perf_counter() - wall, cpu_s=time.process_time() - cpu,

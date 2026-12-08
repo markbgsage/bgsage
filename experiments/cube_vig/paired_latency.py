@@ -38,6 +38,8 @@ def main():
     parser.add_argument("--after-analyzer", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--cpu", type=int, required=True)
+    parser.add_argument("--disjoint-boards", action="store_true",
+                        help="Time each distinct board at one rule only in each fresh process.")
     args = parser.parse_args()
     driver = Path(__file__).with_name("match_fast_latency.py")
     args.output.mkdir(parents=True, exist_ok=True)
@@ -48,7 +50,11 @@ def main():
         ("cube2-cap4", "cube", 2, 384, 4, 4, 16),
         ("3p", "cube", 3, 32, 2, 0, 2),
     ]
+    if args.disjoint_boards:
+        profiles = [(label, action, ply, min(count * 5, 4000), 1, cap, block)
+                    for label, action, ply, count, _, cap, block in profiles]
     report = dict(cpu=args.cpu, aggregate="Mean across draw occurrences of per-occurrence median elapsed microseconds",
+                  disjoint_boards=args.disjoint_boards,
                   workloads={})
     for label, action, ply, count, reps, cap, block in profiles:
         processes = []
@@ -62,6 +68,8 @@ def main():
                        "--output", str(args.output / f"{tag}_{label}.json")]
                 if source:
                     cmd += ["--analyzer-source", str(source)]
+                if args.disjoint_boards:
+                    cmd.append("--disjoint-boards")
                 proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
                                         creationflags=subprocess.ABOVE_NORMAL_PRIORITY_CLASS if os.name == "nt" else 0)
                 processes.append(proc)
@@ -89,7 +97,7 @@ def main():
             report["draw_sha256"] = before["draw_sha256"]
             report["models"] = {tag: {key: row[key] for key in ("native_sha256", "analyzer_sha256")}
                                 for tag, row in (("before", before), ("after", after))}
-            report["workloads"][label] = dict(positions=count, repetitions=reps, action=action, ply=ply,
+            report["workloads"][label] = dict(positions=before["positions"], repetitions=reps, action=action, ply=ply,
                                               max_cube_value=cap, paired_block=block, stats=summarize(before, after))
             print(label, flush=True)
         finally:

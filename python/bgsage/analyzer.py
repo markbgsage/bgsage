@@ -1376,6 +1376,10 @@ class BgBotAnalyzer:
             self._analyzer = _CubefulAnalyzer(inner)
         else:
             self._analyzer = inner
+        # The scalar cube path can use the existing bearoff-aware strategy
+        # directly. Older extensions keep using the unified analyzer below.
+        self._scalar_cube_strategy = (inner._strategy_1ply if isinstance(inner, _OnePlyAnalyzer)
+                                      and hasattr(bgbot_cpp, "cube_action_1ply_loaded") else None)
 
     @property
     def cube_vig(self) -> str:
@@ -1704,6 +1708,16 @@ class BgBotAnalyzer:
         if away1 > 0 or away2 > 0:
             jacoby = False
             beaver = False
+        if self._scalar_cube_strategy is not None:
+            if incl_2ply_details:
+                raise ValueError("incl_2ply_details requires at least 2-ply evaluation")
+            probs, cl, nd, dt, dp, double, take, optimal, is_beaver = bgbot_cpp.cube_action_1ply_loaded(
+                board, self._scalar_cube_strategy, cube_value, resolve_owner(cube_owner), away1, away2,
+                is_crawford, jacoby, beaver, max_cube_value)
+            return CubeActionResult(
+                probs=Probabilities(*probs), cubeless_equity=cl, equity_nd=nd, equity_dt=dt, equity_dp=dp,
+                should_double=double, should_take=take, optimal_equity=optimal,
+                optimal_action=_optimal_action(double, take, is_beaver), eval_level="1-ply", is_beaver=is_beaver)
         raw = self._analyzer.cube_action_analytics(
             board, cube_value, cube_owner,
             progress_callback=progress_callback,

@@ -155,6 +155,79 @@ inline const auto& branch_point_weights() {
     return weights;
 }
 
+// Training intersperses the 17 position features and 52 tactical features
+// with the cube and checker-count rows. Pack their frozen coefficients so the
+// standardized values can be projected as one continuous matrix.
+#if defined(__AVX2__) && (defined(__FMA__) || defined(_MSC_VER))
+struct PackedBoardRows {
+    static constexpr int size = 72;  // 69 live rows, padded to a multiple of eight
+    alignas(32) std::array<float, size> means{}, inverse_scales{};
+    alignas(32) std::array<BranchHidden, size> weights{};
+
+    PackedBoardRows() {
+        auto pack = [&](int dest, int src, int count) {
+            for (int i = 0; i < count; ++i) {
+                means[dest+i] = static_cast<float>(branch_weights::mean[src+i]);
+                inverse_scales[dest+i] = static_cast<float>(branch_inv_scale[src+i]);
+                std::copy_n(branch_weights::hidden_weights[src+i], 16, weights[dest+i].data());
+            }
+        };
+        pack(0, 0, 17);
+        pack(17, 26 + 96, 26);
+        pack(43, 26 + 218, 26);
+    }
+};
+
+inline __m256 sum_four(const __m256 (&v)[4]) {
+    return _mm256_add_ps(_mm256_add_ps(v[0], v[1]), _mm256_add_ps(v[2], v[3]));
+}
+#endif
+
+inline void add_board_features(BranchHidden& hidden, const std::array<double,17>& position,
+                               const CubeVigTactics& tactics, const Board& board) {
+    const auto& points = branch_point_weights();
+#if defined(__AVX2__) && (defined(__FMA__) || defined(_MSC_VER))
+    static const PackedBoardRows rows;
+    alignas(32) float values[rows.size];
+    for (int i = 0; i < 17; ++i) values[i] = static_cast<float>(position[i]);
+    std::copy(tactics.begin(), tactics.end(), values + 17);
+    std::fill_n(values + 69, 3, 0.f);
+    for (int i = 0; i < rows.size; i += 8) {
+        const auto centered = _mm256_sub_ps(_mm256_load_ps(values+i), _mm256_load_ps(rows.means.data()+i));
+        const auto z = _mm256_mul_ps(centered, _mm256_load_ps(rows.inverse_scales.data()+i));
+        _mm256_store_ps(values+i, _mm256_min_ps(_mm256_max_ps(z, _mm256_set1_ps(-6.f)), _mm256_set1_ps(6.f)));
+    }
+    // Four independent streams avoid a 69-FMA dependency chain.
+    __m256 low[4] = {_mm256_loadu_ps(hidden.data()), {}, {}, {}};
+    __m256 high[4] = {_mm256_loadu_ps(hidden.data()+8), {}, {}, {}};
+    for (int i = 0; i < rows.size; i += 4) {
+        for (int k = 0; k < 4; ++k) {
+            const auto z = _mm256_set1_ps(values[i+k]);
+            const auto& w = rows.weights[i+k];
+            low[k] = _mm256_fmadd_ps(z, _mm256_load_ps(w.data()), low[k]);
+            high[k] = _mm256_fmadd_ps(z, _mm256_load_ps(w.data()+8), high[k]);
+        }
+    }
+    for (int i = 0; i < 24; i += 4) {
+        for (int k = 0; k < 4; ++k) {
+            const auto& row = points[i+k][std::clamp(board[1+i+k], -15, 15)+15];
+            low[k] = _mm256_add_ps(low[k], _mm256_loadu_ps(row.data()));
+            high[k] = _mm256_add_ps(high[k], _mm256_loadu_ps(row.data()+8));
+        }
+    }
+    _mm256_storeu_ps(hidden.data(), sum_four(low));
+    _mm256_storeu_ps(hidden.data()+8, sum_four(high));
+#else
+    add_branch_inputs(hidden, position.data(), position.size(), 0);
+    for (int i = 0; i < 24; ++i) {
+        const auto& row = points[i][std::clamp(board[i+1], -15, 15)+15];
+        for (std::size_t h = 0; h < row.size(); ++h) hidden[h] += row[h];
+    }
+    add_branch_inputs(hidden, tactics.data(), 26, 26 + 96);
+    add_branch_inputs(hidden, tactics.data() + 26, 26, 26 + 218);
+#endif
+}
+
 inline float branch_correction(BranchHidden hidden, const std::array<double,9>& branch) {
     add_branch_inputs(hidden, branch.data(), branch.size(), 17);
     for (float& unit : hidden) unit = cube_vig_math::tanh(unit);
@@ -176,6 +249,15 @@ inline OutcomeLimits outcome_limits(const Board& board, bool race) {
     return {opp_off ? 1.f : (race && !opp_in_home ? 2.f : 3.f),
             off ? 1.f : (race && !player_in_home ? 2.f : 3.f), off, opp_off};
 }
+
+// Geometry belongs to the canonical roller. A checker evaluation uses the
+// same bounds with wins and losses interchanged when it returns to the mover.
+struct BoardFacts {
+    OutcomeLimits limits{};
+    bool race;
+    int roller_pips, other_pips;
+    float life;
+};
 
 struct EquityBounds {
     float low, high;
@@ -237,7 +319,7 @@ inline CubeDecision decision(float nd, float take, const CubeInfo& cube) {
 inline FittedCubeVig reference_cube_vig(const Board& board, const std::array<float, NUM_OUTPUTS>& raw,
                                         const CubeInfo& cube, CubeVigModel mode,
                                         CubeVigTactics* shared_inputs,
-                                        bool need_take = true)
+                                        bool need_take = true, ridge_detail::BoardFacts* facts = nullptr)
 {
     using namespace ridge_detail;
     const int terminal = static_cast<int>(check_game_over(board));
@@ -264,6 +346,7 @@ inline FittedCubeVig reference_cube_vig(const Board& board, const std::array<flo
     const float cl = cubeless_equity(raw);
     const auto [pp, op] = pip_counts(board);
     const float life = cube_efficiency(raw, race, pp, op);
+    if (facts) *facts = {limits, race, pp, op, life};
     const auto position_inputs = [&](float our_shots, float their_shots, float our_back, float their_back) {
         return std::array<double, 17>{
             p[0], p[0] * (1.0 - p[0]), p[1] + p[3], p[1] - p[3], p[2] + p[4],
@@ -296,14 +379,7 @@ inline FittedCubeVig reference_cube_vig(const Board& board, const std::array<flo
             static_assert(EXTENDED_CONTACT_INPUTS == 244, "branch network board inputs");
             const auto position = position_inputs(inputs[6], inputs[32], inputs[9], inputs[35]);
             std::copy_n(branch_weights::hidden_bias, shared_hidden.size(), shared_hidden.begin());
-            add_branch_inputs(shared_hidden, position.data(), position.size(), 0);
-            const auto& points = branch_point_weights();
-            for (int i = 0; i < 24; ++i) {
-                const auto& row = points[i][std::clamp(board[i + 1], -15, 15) + 15];
-                for (std::size_t h = 0; h < row.size(); ++h) shared_hidden[h] += row[h];
-            }
-            add_branch_inputs(shared_hidden, inputs.data(), 26, 26 + 96);
-            add_branch_inputs(shared_hidden, inputs.data() + 26, 26, 26 + 218);
+            add_board_features(shared_hidden, position, inputs, board);
             if (!need_take) previous = {true, board, raw, shared_hidden, inputs};
         }
     } else {
@@ -312,10 +388,12 @@ inline FittedCubeVig reference_cube_vig(const Board& board, const std::array<flo
             race ? 0.f : hitting_shots(other) / 36.f, max_point(board) / 24.f, max_point(other) / 24.f);
         shared_ridge = intercept + contribution(position, 0);
     }
+    float W, L;
+    compute_WL(p, W, L);
     auto estimate = [&](CubeOwner owner) {
         bool centered = owner == CubeOwner::CENTERED;
         double dead = centered ? 2.f * p[0] - 1.f : cubeless_equity(p);
-        double live = cl2cf_money(p, owner, 1.f, centered);
+        double live = money_live(W, L, p[0], owner, centered);
         double span = live - dead, base = dead + life * span;
         const std::array<double, 9> branch = {
             double(centered), double(owner == CubeOwner::PLAYER), double(centered),
@@ -363,5 +441,10 @@ float checker_vig_from_endpoint_probs(const Board& endpoint, std::array<float, N
                                       const CubeInfo& cube, const Strategy& strategy);
 float fitted_checker_equity(const Board& mover_board, const CubeInfo& mover_cube,
                             float mover_cubeless, const FittedCubeVig& next);
+// Pre-roll no-double value of a search leaf. The checker anchor can come
+// from the parent-selected network even when the vig uses the endpoint net.
+float fitted_leaf_continuation(const Board& board, const std::array<float, NUM_OUTPUTS>& canonical,
+                               const std::array<float, NUM_OUTPUTS>& reported, const CubeInfo& cube,
+                               const Strategy& strategy, int& exact_outcome);
 
 } // namespace bgbot

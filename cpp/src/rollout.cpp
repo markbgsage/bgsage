@@ -616,6 +616,21 @@ static int cubeless_best_move_index(const Strategy& strat,
 
 // ======================== VR Helper ========================
 
+// Rollout branches share one played board, chosen by the first live cube.
+// The static S11 selector ranks each cube independently. A deeper selector
+// can use the other cubes when filtering moves for that first branch.
+static int shared_board_move(const Strategy& strat, const std::vector<Board>& candidates,
+                             const Board& board, const CubeInfo* cubes, int count, float cube_x) {
+    if (count > 1 && fitted_cube_vig_supported(cubes[0], strat.cube_vig_model())) {
+        const Strategy& checker = typeid(strat) == typeid(BearoffStrategy)
+            ? static_cast<const BearoffStrategy&>(strat).base() : strat;
+        if (typeid(checker) == typeid(BackgameAwarePairStrategy)) count = 1;
+    }
+    std::array<int, 4> picks{};
+    strat.best_move_index_cubeful_multi(candidates, board, cubes, count, cube_x, picks.data());
+    return picks[0];
+}
+
 // Evaluate probs of the best move for a given roll, from the MOVER's perspective.
 // Returns evaluate_probs(chosen, board) for the best chosen move.
 // Uses the provided strategy for both move selection and evaluation.
@@ -662,11 +677,7 @@ std::array<float, NUM_OUTPUTS> RolloutStrategy::best_move_probs_for_candidates(
     // result without bound (it is what produced negative rolled-out
     // backgammon probabilities in decided races).
     if (sel_cubes && n_sel_cubes > 0 && candidates.size() > 1) {
-        std::array<int, 4> picks{0, 0, 0, 0};
-        strat.best_move_index_cubeful_multi(
-            candidates, board, sel_cubes,
-            std::min(n_sel_cubes, 4), sel_cube_x, picks.data());
-        int idx = picks[0];
+        int idx = shared_board_move(strat, candidates, board, sel_cubes, std::min(n_sel_cubes, 4), sel_cube_x);
         if (idx < 0 || idx >= static_cast<int>(candidates.size())) idx = 0;
         if (best_index) *best_index = idx;
         GameResult tr = check_game_over(candidates[idx]);
@@ -904,18 +915,15 @@ Board RolloutStrategy::choose_move0(
         // Multi-cube cubeful BMI: matches the trial loop's call exactly
         // so the cache value is byte-identical to per-trial recomputation.
         // Store the result for cubes[0] (the ND/shared-board pick).
-        std::array<int, 4> picks{0, 0, 0, 0};
         if (scored_strat) {
+            std::array<int, 4> picks{};
             scored_strat->best_move_index_cubeful_multi_scored(
                 candidates, start_board, select_cubes, n_select_cubes,
                 cube_x_stamp, picks.data(), &scores);
+            chosen_idx = picks[0];
         } else {
-            strat.best_move_index_cubeful_multi(
-                candidates, start_board,
-                select_cubes, n_select_cubes,
-                cube_x_stamp, picks.data());
+            chosen_idx = shared_board_move(strat, candidates, start_board, select_cubes, n_select_cubes, cube_x_stamp);
         }
-        chosen_idx = picks[0];
     } else if (&strat == base_.get()) {
         chosen_idx = base_->best_move_index(candidates, start_board);
     } else {
@@ -1129,10 +1137,7 @@ void RolloutStrategy::populate_move1_cache_entry(
                 if (cands.size() < 2) continue;
                 int pick = 0;
                 if (cube_aware) {
-                    std::array<int, 4> picks{0, 0, 0, 0};
-                    strat.best_move_index_cubeful_multi(cands, move1_board, m1_cubes.data(),
-                                                        n_cubes, entry.cube_x, picks.data());
-                    pick = picks[0];
+                    pick = shared_board_move(strat, cands, move1_board, m1_cubes.data(), n_cubes, entry.cube_x);
                 } else {
                     pick = cubeless_best_move_index(strat, cands, move1_board);
                 }
@@ -2029,12 +2034,8 @@ RolloutStrategy::TrialResult RolloutStrategy::run_trial_unified(
                             chosen = candidates[cubeless_best_move_index(
                                 current_strat, candidates, board)];
                         } else {
-                            std::array<int, 4> picks{0, 0, 0, 0};
-                            current_strat.best_move_index_cubeful_multi(
-                                candidates, board,
-                                active_cubes.data(), n_active, cube_x,
-                                picks.data());
-                            chosen = candidates[picks[0]];
+                            int pick = shared_board_move(current_strat, candidates, board, active_cubes.data(), n_active, cube_x);
+                            chosen = candidates[pick];
                         }
                         move0_cache->chosen[actual_idx] = chosen;
                         move0_cache->state[actual_idx].store(2, std::memory_order_release);
@@ -2061,23 +2062,22 @@ RolloutStrategy::TrialResult RolloutStrategy::run_trial_unified(
                     chosen = candidates[cubeless_best_move_index(
                         current_strat, candidates, board)];
                 } else {
-                    std::array<int, 3> picks{};
                     const MultiPlyStrategy* scored_strat = rec_on
                         ? dynamic_cast<const MultiPlyStrategy*>(&current_strat) : nullptr;
+                    int pick;
                     if (scored_strat) {
+                        std::array<int, 3> picks{};
                         scored_strat->best_move_index_cubeful_multi_scored(
                             candidates, board,
                             active_cubes.data(), n_active, cube_x,
                             picks.data(), &rec_scores);
+                        pick = picks[0];
                     } else {
-                        current_strat.best_move_index_cubeful_multi(
-                            candidates, board,
-                            active_cubes.data(), n_active, cube_x,
-                            picks.data());
+                        pick = shared_board_move(current_strat, candidates, board, active_cubes.data(), n_active, cube_x);
                     }
-                    chosen = candidates[picks[0]];
+                    chosen = candidates[pick];
                     rec_src = REC_BMI;
-                    rec_pick = picks[0];
+                    rec_pick = pick;
                 }
             }
         } else if (move1_entry) {
@@ -3273,12 +3273,9 @@ RolloutStrategy::CubefulRolloutResult RolloutStrategy::cubeful_cube_decision_bat
                 } else if (candidates.size() == 1) {
                     chosen = candidates[0];
                 } else if (select_cubes_ptr) {
-                    std::array<int, 4> picks{0, 0, 0, 0};
-                    m0_strat->best_move_index_cubeful_multi(
-                        candidates, pre_roll_board,
-                        select_cubes_ptr, n_select_cubes,
-                        cube_x_stamp, picks.data());
-                    chosen = candidates[picks[0]];
+                    int pick = shared_board_move(*m0_strat, candidates, pre_roll_board, select_cubes_ptr,
+                                                 n_select_cubes, cube_x_stamp);
+                    chosen = candidates[pick];
                 } else if (m0_strat == base_.get()) {
                     chosen = candidates[base_->best_move_index(candidates, pre_roll_board)];
                 } else {

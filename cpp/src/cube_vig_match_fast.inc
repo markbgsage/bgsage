@@ -46,16 +46,16 @@ struct BoardInputs {
 };
 
 BoardInputs board_inputs(const Board& board, const Probabilities& raw,
-                        const CubeVigTactics& inputs, bool race, const ridge_detail::OutcomeLimits& limits) {
-    const auto [roller_pips, other_pips] = pip_counts(board);
+                        const CubeVigTactics& inputs, const ridge_detail::BoardFacts& facts) {
+    const auto& limits = facts.limits;
     const auto p = ridge_detail::bounded_probs(raw, limits);
     BoardInputs shared;
     shared.probs = p;
     shared.next = invert_probs(p);
-    shared.life = cube_efficiency(raw, race, roller_pips, other_pips);
+    shared.life = facts.life;
     std::copy_n(b1, hidden1, shared.first.begin());
     float features[] = {
-        p[0], p[1], p[2], p[3], p[4], float(race), float(roller_pips), float(other_pips),
+        p[0], p[1], p[2], p[3], p[4], float(facts.race), float(facts.roller_pips), float(facts.other_pips),
         float(board[25]), float(board[0]), float(limits.player_off), float(limits.opponent_off),
         inputs[6], inputs[32], inputs[9], inputs[35]
     };
@@ -71,11 +71,10 @@ BoardInputs board_inputs(const Board& board, const Probabilities& raw,
 // A search leaf visits several owners and stakes for the same board. A
 // public evaluation uses caller storage so unrelated boards bypass the cache.
 const BoardInputs& get_board_inputs(const Board& board, const Probabilities& raw,
-                                    const CubeVigTactics& tactics, bool race,
-                                    const ridge_detail::OutcomeLimits& limits, bool reuse,
+                                    const CubeVigTactics& tactics, const ridge_detail::BoardFacts& facts, bool reuse,
                                     BoardInputs& local) {
     if (!reuse) {
-        local = board_inputs(board, raw, tactics, race, limits);
+        local = board_inputs(board, raw, tactics, facts);
         return local;
     }
     struct Entry {
@@ -86,7 +85,7 @@ const BoardInputs& get_board_inputs(const Board& board, const Probabilities& raw
     };
     static thread_local Entry last;
     if (!last.valid || last.board != board || last.raw != raw) {
-        last.inputs = board_inputs(board, raw, tactics, race, limits);
+        last.inputs = board_inputs(board, raw, tactics, facts);
         last.board = board;
         last.raw = raw;
         last.valid = true;
@@ -94,61 +93,40 @@ const BoardInputs& get_board_inputs(const Board& board, const Probabilities& raw
     return last.inputs;
 }
 
-// The same score and stake recur for every candidate in a search. The MET
-// is immutable, so their normalized gammon / backgammon / four-point awards
-// are constants. Full keys also cover uncommon long matches and large cubes.
-struct Awards {
-    int away1 = 0, away2 = 0, stake = 0;
-    bool crawford = false;
-    std::array<float, 4> won, lost;
-};
-
-const Awards& score_awards(const CubeInfo& cube) {
-    thread_local std::array<Awards, 16> cache{};
-    const auto& m = cube.match;
-    unsigned hash = unsigned(m.away1) * 17u + unsigned(m.away2) * 7u + unsigned(cube.cube_value);
-    auto& a = cache[hash % cache.size()];
-    if (a.away1 != m.away1 || a.away2 != m.away2 || a.stake != cube.cube_value ||
-        a.crawford != m.is_crawford) {
-        a.away1 = m.away1;
-        a.away2 = m.away2;
-        a.stake = cube.cube_value;
-        a.crawford = m.is_crawford;
-        for (int i = 0; i < 4; ++i) {
-            a.won[i] = award_equity(i+1, cube);
-            a.lost[i] = award_equity(-(i+1), cube);
-        }
-    }
-    return a;
-}
-
 float branch(const BoardInputs& board, const ridge_detail::OutcomeLimits& limits,
              const CubeInfo& cube, float anchor, const ridge_detail::EquityBounds& bounds) {
-    const auto& a = score_awards(cube);
     const auto& p = board.probs;
-    const float cl = std::clamp(cube_vig_cubeless(p, cube),
-                                a.lost[static_cast<int>(limits.max_loss)-1],
-                                a.won[static_cast<int>(limits.max_win)-1]);
+    const auto& score = match_features::get(cube);
+    const bool prepared = score.use_prepared_values();
+    const float cl = std::clamp(prepared ? score.equity(score.cubeless_mwc(p)) : cube_vig_cubeless(p, cube),
+                                score.normalized_loss[static_cast<int>(limits.max_loss)-1],
+                                score.normalized_win[static_cast<int>(limits.max_win)-1]);
     CubeInfo money = cube;
     money.match = {};
     money.jacoby = true;
     // Auxiliary next-roller Janowski features use ordinary take decisions.
     money.beaver = false;
     const float static_money = cl2cf(p, money, board.life);
-    const float static_match = cl2cf(p, cube, board.life);
+    const float static_match = prepared ? score.equity(score.cubeful_mwc(p, cube, board.life))
+                                        : cl2cf(p, cube, board.life);
+    // Later score lookups can replace this direct-mapped cache entry.
+    const auto wins = score.normalized_win;
+    const auto losses = score.normalized_loss;
     const auto next_money = cube_decision_1ply(board.next, flip_cube_perspective(money), board.life);
-    const auto next_match = cube_decision_1ply(board.next, flip_cube_perspective(cube), board.life);
+    float next_optimal, next_dt;
+    const auto flipped = flip_cube_perspective(cube);
+    match_features::next_decision(board.next, flipped, board.life, next_optimal, next_dt);
     const float pass_money = -next_money.optimal_equity;
-    const float pass_match = -next_match.optimal_equity;
+    const float pass_match = -next_optimal;
     const float static_value = bounds.apply(anchor + static_match - static_money);
     const float pass_value = bounds.apply(anchor + pass_match - pass_money);
     const float stake = static_cast<float>(cube.cube_value);
     float features[] = {
         float(cube.owner == CubeOwner::CENTERED), float(cube.owner == CubeOwner::PLAYER),
         std::min(32.f, cube.match.away1/stake), std::min(32.f, cube.match.away2/stake),
-        a.won[1], a.lost[1], a.won[2], a.lost[2], a.won[3], a.lost[3],
+        wins[1], losses[1], wins[2], losses[2], wins[3], losses[3],
         cl, anchor, static_money, static_match, static_value,
-        pass_money, pass_match, pass_value, next_money.equity_dt, next_match.equity_dt
+        pass_money, pass_match, pass_value, next_money.equity_dt, next_dt
     };
     for (int i = 0; i < 20; ++i) features[i] = standardized(features[i], i+16);
     Hidden first = board.first;
