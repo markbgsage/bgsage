@@ -71,7 +71,8 @@ public:
     // Evaluate a sibling using the dense base board's saved state. Both boards
     // must route to this network, using either Tesauro or extended contact inputs.
     std::array<float, NN_OUTPUTS> forward_board_from_base(
-        const Board& board, const Board& base, const float* saved_hidden, const float* saved_inputs) const;
+        const Board& board, const Board& base, const float* saved_hidden, const float* saved_inputs,
+        bool save_checker_tactics = false) const;
 
     // Ensure transposed hidden weights are up-to-date for forward().
     // Rebuilt lazily after td_update() invalidates them.

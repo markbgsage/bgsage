@@ -3,6 +3,10 @@
 #include "bgbot/cube.h"
 #include "bgbot/cube_vig_ridge.h"
 #include "bgbot/cube_vig_match_fast.h"
+#include "bgbot/cube_vig_math.h"
+#if defined(__AVX2__) && (defined(__FMA__) || defined(_MSC_VER))
+#include <immintrin.h>
+#endif
 #include "bgbot/board.h"
 #include "bgbot/moves.h"
 #include "bgbot/neural_net.h"
@@ -964,7 +968,7 @@ float finite_branch(const Probabilities& p, const CubeInfo& ci, float unlimited,
 }
 
 FittedCubeVig fitted_finite_cube(const Board& board, const Probabilities& raw,
-                                 const CubeInfo& cube, const Strategy& strategy) {
+                                 const CubeInfo& cube, const Strategy& strategy, bool need_take) {
     // No actions remain at the cap, including when there are hypothetical
     // gammon or beaver premiums in the unconstrained reference game.
     if (cube_is_dead(cube)) {
@@ -980,7 +984,7 @@ FittedCubeVig fitted_finite_cube(const Board& board, const Probabilities& raw,
 
     CubeInfo open = cube;
     open.max_cube_value = 0;
-    FittedCubeVig fit = fitted_cube_vig(board, raw, open, strategy);
+    FittedCubeVig fit = fitted_cube_vig(board, raw, open, strategy, need_take);
     // At or above both away scores, another turn of the cube has no value.
     if (!cube.is_money() && cube.max_cube_value >= std::max(cube.match.away1, cube.match.away2))
         return fit;
@@ -997,8 +1001,8 @@ FittedCubeVig fitted_finite_cube(const Board& board, const Probabilities& raw,
         auto [pp, op] = pip_counts(board);
         const float life = cube_efficiency(raw, race, pp, op);
         nd = finite_branch(raw, cube, nd, limits, life);
-        fit.take = finite_branch(raw, taken, ordinary, limits, life);
-        if (can_beaver(cube)) {
+        if (need_take) fit.take = finite_branch(raw, taken, ordinary, limits, life);
+        if (need_take && can_beaver(cube)) {
             // The receiver retains ownership after a beaver. Before limiting
             // future recubes the unlimited per-unit price equals ordinary take.
             beaver = 4.f * finite_branch(raw, accepted_cube(taken), ordinary, limits, life);
@@ -1010,17 +1014,28 @@ FittedCubeVig fitted_finite_cube(const Board& board, const Probabilities& raw,
 } // namespace
 
 FittedCubeVig fitted_cube_vig(const Board& board, const Probabilities& raw,
-                              const CubeInfo& cube, const Strategy& strategy) {
-    if (cube.max_cube_value > 1) return fitted_finite_cube(board, raw, cube, strategy);
+                              const CubeInfo& cube, const Strategy& strategy, bool need_take) {
+    if (cube.max_cube_value > 1) return fitted_finite_cube(board, raw, cube, strategy, need_take);
     CubeInfo reference = cube;
     reference.match = {};
     reference.jacoby = reference.beaver = true;
-    std::array<float, EXTENDED_CONTACT_INPUTS> match_inputs;
-    auto fit = reference_cube_vig(board, raw, reference, strategy.cube_vig_model(),
-                                  cube.is_money() ? nullptr : &match_inputs);
-    if (ridge_cube_vig_supported(cube)) return fit;
-
+    CubeVigTactics match_inputs;
     const CubeInfo taken = accepted_cube(cube);
+    FittedCubeVig fit{};
+    // Each score-dead branch has singleton bounds below. Its learned
+    // reference value drops out, but a forced award still supersedes the NN
+    // probabilities, even for a private no-double-only search leaf.
+    if (!cube.is_money() && is_dead_cube(cube) && (!need_take || is_dead_cube(taken))) {
+        fit.exact_outcome = static_cast<int>(check_game_over(board));
+        if (!fit.exact_outcome)
+            fit.exact_outcome = ridge_detail::certain_next_award(board, player_borne_off(board));
+        fit.decision.equity_dp = 1.f;
+        fit.decision.should_take = true;
+    } else {
+        fit = reference_cube_vig(board, raw, reference, strategy.cube_vig_model(),
+                                 cube.is_money() ? nullptr : &match_inputs, need_take);
+        if (ridge_cube_vig_supported(cube)) return fit;
+    }
     if (fit.exact_outcome) {
         const int award = fit.exact_outcome;
         fit.cubeless = award_equity(award, cube);
@@ -1038,7 +1053,8 @@ FittedCubeVig fitted_cube_vig(const Board& board, const Probabilities& raw,
     const bool race = is_race(board);
     const auto limits = ridge_detail::outcome_limits(board, race);
     const auto nd_range = rule_bounds(limits, cube, fit.cubeless);
-    const auto take_range = rule_bounds(limits, taken, cube_vig_cubeless(raw, taken));
+    const auto take_range = need_take ? rule_bounds(limits, taken, cube_vig_cubeless(raw, taken))
+                                      : ridge_detail::EquityBounds{0.f, 0.f};
     float nd = fit.decision.equity_nd;
     if (cube.is_money()) {
         // Once accepted, Jacoby drops out. The static ordinary-take
@@ -1046,13 +1062,16 @@ FittedCubeVig fitted_cube_vig(const Board& board, const Probabilities& raw,
         const auto static_nd = [&](const CubeInfo& ci) {
             return cube_decision_1ply(raw, ci, board, race).equity_nd;
         };
-        nd += static_nd(cube) - static_nd(reference);
-    } else {
+        if (cube.jacoby_active() != reference.jacoby_active())
+            nd += static_nd(cube) - static_nd(reference);
+    } else if (nd_range.low < nd_range.high || (need_take && take_range.low < take_range.high)) {
+        match_fast::BoardInputs local;
+        const auto& inputs = match_fast::get_board_inputs(board, raw, match_inputs, race, limits,
+                                                         !need_take, local);
         if (nd_range.low < nd_range.high)
-            nd = distilled_match_branch(board, raw, match_inputs.data(), cube, nd, nd_range.low, nd_range.high);
-        if (take_range.low < take_range.high)
-            fit.take = distilled_match_branch(board, raw, match_inputs.data(), taken, fit.take,
-                                              take_range.low, take_range.high);
+            nd = match_fast::branch(inputs, limits, cube, nd, nd_range);
+        if (need_take && take_range.low < take_range.high)
+            fit.take = match_fast::branch(inputs, limits, taken, fit.take, take_range);
     }
     fit.take = take_range.apply(fit.take);
     fit.decision = transferred_decision(nd_range.apply(nd), fit.take, cube);
@@ -1081,17 +1100,27 @@ CubeDecision evaluate_cube_vig_1ply(
     return fit.decision;
 }
 
-float evaluate_checker_vig_1ply(
-    const Board& endpoint, std::array<float, NUM_OUTPUTS>& mover_probs,
-    const CubeInfo& cube, const Strategy& strategy, float cube_x)
-{
-    if (!fitted_cube_vig_supported(cube, strategy.cube_vig_model()))
-        return post_move_cubeful_equity_1ply(endpoint, mover_probs, cube, cube_x);
-    const auto canonical = invert_probs(strategy.evaluate_probs(endpoint, is_race(endpoint)));
-    const auto fit = fitted_cube_vig(flip(endpoint), canonical, flip_cube_perspective(cube), strategy);
+static float apply_checker_vig(const Board& endpoint, Probabilities& mover_probs,
+                               const Probabilities& canonical, const CubeInfo& cube, const Strategy& strategy) {
+    const auto next = flip_cube_perspective(cube);
+    auto fit = fitted_cube_vig(flip(endpoint), canonical, next, strategy, can_double(next));
+    if (!can_double(next)) fit.decision.optimal_equity = fit.decision.equity_nd;
     if (fit.exact_outcome)
         mover_probs = terminal_probs(static_cast<GameResult>(-fit.exact_outcome));
     return fitted_checker_equity(endpoint, cube, cube_vig_cubeless(mover_probs, cube), fit);
+}
+
+float checker_vig_from_endpoint_probs(const Board& endpoint, Probabilities& mover_probs,
+                                      const CubeInfo& cube, const Strategy& strategy) {
+    return apply_checker_vig(endpoint, mover_probs, invert_probs(mover_probs), cube, strategy);
+}
+
+float evaluate_checker_vig_1ply(const Board& endpoint, Probabilities& mover_probs,
+                                const CubeInfo& cube, const Strategy& strategy, float cube_x) {
+    if (!fitted_cube_vig_supported(cube, strategy.cube_vig_model()))
+        return post_move_cubeful_equity_1ply(endpoint, mover_probs, cube, cube_x);
+    const auto canonical = invert_probs(strategy.evaluate_probs(endpoint, is_race(endpoint)));
+    return apply_checker_vig(endpoint, mover_probs, canonical, cube, strategy);
 }
 
 float post_move_cubeful_equity_1ply(

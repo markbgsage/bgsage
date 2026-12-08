@@ -854,13 +854,14 @@ std::array<float, NN_OUTPUTS> NeuralNetwork::forward_from_base(
 }
 
 std::array<float, NN_OUTPUTS> NeuralNetwork::forward_board_from_base(
-    const Board& board, const Board& base, const float* saved_hidden, const float* saved_inputs) const {
+    const Board& board, const Board& base, const float* saved_hidden, const float* saved_inputs,
+    bool save_checker_tactics) const {
     const bool tesauro = n_inputs_ == TESAURO_INPUTS;
     if (!tesauro && n_inputs_ != EXTENDED_CONTACT_INPUTS)
         throw std::invalid_argument("Board inference requires Tesauro or extended contact inputs");
     int indices[INPUT_DELTA_LIMIT];
     float values[INPUT_DELTA_LIMIT];
-    const int count = board_input_deltas(board, base, saved_inputs, tesauro, indices, values);
+    const int count = board_input_deltas(board, base, saved_inputs, tesauro, indices, values, save_checker_tactics);
     if (count == INPUT_DELTA_LIMIT) {
         if (tesauro) return forward(compute_tesauro_inputs(board));
         return forward(compute_extended_contact_inputs(board).data());
@@ -2839,6 +2840,8 @@ std::array<float, NN_OUTPUTS> BackgameAwarePairStrategy::probs_with_nn(
         probs = nn.forward(inputs);
     } else {
         auto inputs = compute_extended_contact_inputs(board);
+        if (cube_vig_ == CubeVigModel::BranchNet)
+            remember_checker_contact_inputs(board, inputs.data()+96, inputs.data()+218);
         probs = nn.forward(inputs.data());
     }
     bound_nn_probs(probs, board);

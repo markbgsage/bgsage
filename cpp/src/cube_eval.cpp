@@ -302,6 +302,15 @@ struct DiceNetworkBase {
     uint64_t node = 0;
 };
 
+// Different rolls at one node often admit the same checker play. All those
+// rolls have the same primary cube, routing policy and incremental NN base.
+struct ScoredEndpoint {
+    uint64_t node = 0;
+    Board board;
+    std::array<float, NUM_OUTPUTS> probs;
+    float equity;
+};
+
 template <class S>
 void eval_groups_pair(const S& s, const std::vector<Board>& cands,
                       const int* idxs, int n, const DiceNode& node,
@@ -310,6 +319,7 @@ void eval_groups_pair(const S& s, const std::vector<Board>& cands,
     thread_local std::vector<int> nn_idx_of;
     thread_local std::vector<char> done;
     thread_local std::vector<std::vector<DiceNetworkBase>> by_depth;
+    const bool save_tactics = s.cube_vig_model() == CubeVigModel::BranchNet;
     if (static_cast<int>(by_depth.size()) <= node.depth)
         by_depth.resize(node.depth + 1);
 
@@ -358,7 +368,7 @@ void eval_groups_pair(const S& s, const std::vector<Board>& cands,
             if (done[k] || nn_idx_of[k] != nidx) continue;
             if (standard_width) {
                 out[idxs[k]] = nn.forward_board_from_base(
-                    cands[idxs[k]], base, saved_base.data(), saved_inputs.data());
+                    cands[idxs[k]], base, saved_base.data(), saved_inputs.data(), save_tactics);
             } else {
                 const auto from_prefix = [&](const auto& inputs) {
                     return nn.forward_from_base(inputs.data(), saved_base.data(), saved_inputs.data());
@@ -527,7 +537,7 @@ void leaf_from_post_probs(
     const CubeInfo aci_in[], int cci, bool fTop, const Strategy& strategy,
     const std::array<float, NUM_OUTPUTS>& post_probs,
     float arCubeful[],
-    std::array<float, NUM_OUTPUTS>* arProbsOut)
+    std::array<float, NUM_OUTPUTS>* arProbsOut, bool endpoint_routed)
 {
     bool race = is_race(board);
     auto pre_roll_probs = invert_probs(post_probs);
@@ -545,7 +555,8 @@ void leaf_from_post_probs(
     // All expanded states share the canonical board evaluation. Only the
     // reference unlimited rules let us reuse a price across stakes by owner.
     std::array<float, NUM_OUTPUTS> canonical{};
-    bool have_canonical = false;
+    bool have_canonical = endpoint_routed;
+    if (endpoint_routed) canonical = invert_probs(post_probs);
     int exact_outcome = 0;
     bool checked_fixed_award = false;
     std::array<bool, 3> priced{};
@@ -577,7 +588,7 @@ void leaf_from_post_probs(
                     canonical = invert_probs(strategy.evaluate_probs(endpoint, race));
                     have_canonical = true;
                 }
-                auto fit = fitted_cube_vig(board, canonical, ci, strategy);
+                auto fit = fitted_cube_vig(board, canonical, ci, strategy, /*need_take=*/false);
                 exact_outcome = fit.exact_outcome;
                 // Each expanded state supplies a continuation. get_ecf3_local
                 // resolves the immediate offer once, after both branches exist.
@@ -770,7 +781,7 @@ void cubeful_eval_recursive(
         auto post_probs = pinned_post_probs(*ctx.strategy, flipped, race, ctx.pinned_nn);
         std::array<float, NUM_OUTPUTS> pre_out{};
         leaf_from_post_probs(board, aciCubePos, cci, fTop, *ctx.strategy, post_probs,
-                             arCubeful, &pre_out);
+                             arCubeful, &pre_out, ctx.pinned_nn < 0 || race);
         if (arProbsOut) *arProbsOut = pre_out;
         if (can_cache) {
             g_cubeful_eval_cache.put(key, fp, board, plies, cci, fTop, arCubeful, pre_out);
@@ -928,7 +939,7 @@ void cubeful_eval_recursive(
                 bool lrace = is_race(opp_board);
                 auto post = pinned_post_probs(*ctx.strategy, flip(opp_board), lrace, ctx.pinned_nn);
                 leaf_from_post_probs(opp_board, aci, expanded_cci, false, *ctx.strategy, post,
-                                     arCfLocal, &probsTmp);
+                                     arCfLocal, &probsTmp, ctx.pinned_nn < 0 || lrace);
             } else {
                 cubeful_eval_recursive(opp_board, aci, expanded_cci, ctx, plies - 1,
                                false, arCfLocal, &probsTmp, child_parallel,
@@ -980,11 +991,37 @@ void cubeful_eval_recursive(
             // Batched per-candidate probs (terminals get terminal_probs;
             // others per-candidate NN classification — pick convention).
             cand_probs.resize(n_eval);
+            thread_local std::vector<float> cf_vals;
+            cf_vals.resize(n_eval);
+            const bool fitted = fitted_cube_vig_supported(aciCubePos[0], ctx.strategy->cube_vig_model());
+            thread_local std::vector<std::array<ScoredEndpoint, 256>> scored_by_depth;
+            thread_local std::vector<int> misses;
+            thread_local std::vector<unsigned> slots;
+            ScoredEndpoint* scored = nullptr;
+            if (fitted) {
+                if (scored_by_depth.size() <= static_cast<size_t>(plies)) scored_by_depth.resize(plies + 1);
+                scored = scored_by_depth[plies].data();
+                slots.resize(n_eval);
+                misses.clear();
+            }
             {
                 live_idx.clear();
                 live_idx.reserve(n_eval);
                 for (int c = 0; c < n_eval; ++c) {
-                    GameResult gr = check_game_over((*eval_candidates)[c]);
+                    const Board& endpoint = (*eval_candidates)[c];
+                    if (scored) {
+                        const auto hash = hash_board64(endpoint);
+                        const unsigned slot = static_cast<unsigned>(hash ^ (hash >> 32)) & 255;
+                        slots[c] = slot;
+                        const auto& cached = scored[slot];
+                        if (cached.node == dice_node.id && cached.board == endpoint) {
+                            cand_probs[c] = cached.probs;
+                            cf_vals[c] = cached.equity;
+                            continue;
+                        }
+                        misses.push_back(c);
+                    }
+                    GameResult gr = check_game_over(endpoint);
                     if (gr != GameResult::NOT_OVER) {
                         cand_probs[c] = terminal_probs(gr);
                     } else {
@@ -1003,11 +1040,29 @@ void cubeful_eval_recursive(
             // and a backgammon lose the match alike, EVERY move can score
             // identically, and an arbitrary pick here leaves checkers in the
             // opponent's home board and invents backgammon losses at the leaf.
-            thread_local std::vector<float> cf_vals;
-            cf_vals.resize(n_eval);
-            for (int c = 0; c < n_eval; ++c) {
+            const bool reuse_endpoint = ctx.pinned_nn < 0 && fitted;
+            const int remaining = scored ? static_cast<int>(misses.size()) : n_eval;
+            for (int j = 0; j < remaining; ++j) {
+                const int c = scored ? misses[j] : j;
                 const Board& cand = (*eval_candidates)[c];
-                cf_vals[c] = evaluate_checker_vig_1ply(cand, cand_probs[c], aciCubePos[0], *ctx.strategy);
+                cf_vals[c] = reuse_endpoint
+                    ? checker_vig_from_endpoint_probs(cand, cand_probs[c], aciCubePos[0], *ctx.strategy)
+                    : evaluate_checker_vig_1ply(cand, cand_probs[c], aciCubePos[0], *ctx.strategy);
+                if (scored) scored[slots[c]] = {dice_node.id, cand, cand_probs[c], cf_vals[c]};
+            }
+            // Dense and incremental evaluations use the same network but
+            // accumulate in a different order. In a near-tie, reproduce the
+            // dense canonical evaluation before the usual checker tiebreak.
+            if (reuse_endpoint) {
+                const float best = *std::max_element(cf_vals.begin(), cf_vals.end());
+                const float cutoff = best - 8 * MOVE_TIE_EPSILON;
+                if (std::count_if(cf_vals.begin(), cf_vals.end(), [&](float v) { return v >= cutoff; }) > 1) {
+                    for (int c = 0; c < n_eval; ++c) {
+                        if (cf_vals[c] >= cutoff)
+                            cf_vals[c] = evaluate_checker_vig_1ply((*eval_candidates)[c], cand_probs[c],
+                                                                 aciCubePos[0], *ctx.strategy);
+                    }
+                }
             }
             const int local_best =
                 pick_best_with_tiebreak(cf_vals.data(), cand_probs.data(), n_eval);
@@ -1035,7 +1090,7 @@ void cubeful_eval_recursive(
                     pinned_post_probs(*ctx.strategy, chosen, lrace, ctx.pinned_nn);
             }
             leaf_from_post_probs(opp_pre_roll, aci, expanded_cci, false, *ctx.strategy,
-                                 chosen_post_probs, arCfLocal, &probsTmp);
+                                 chosen_post_probs, arCfLocal, &probsTmp, ctx.pinned_nn < 0);
         } else {
             cubeful_eval_recursive(opp_pre_roll, aci, expanded_cci, ctx, plies - 1,
                            false, arCfLocal, &probsTmp, child_parallel,

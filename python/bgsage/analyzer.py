@@ -337,11 +337,11 @@ class _OnePlyAnalyzer(_CubelessBase):
         if incl_2ply_details:
             raise ValueError("incl_2ply_details requires at least 2-ply evaluation")
         owner = resolve_owner(cube_owner)
+        # The evaluator already owns the checker weights. The native binding
+        # only reads paths and widths when constructing a new strategy.
         r = bgbot_cpp.evaluate_cube_decision_unified(
             board, cube_value, owner,
-            self._weights.strategy_type,
-            self._weights.weight_paths_list,
-            self._weights.hidden_sizes_list,
+            self._weights.strategy_type, (), (),
             away1=away1, away2=away2, is_crawford=is_crawford,
             jacoby=jacoby, beaver=beaver, **_cube_limit_kwargs(max_cube_value),
             bearoff_db=self._bearoff_db, loaded_strategy=self._strategy_1ply,
@@ -855,6 +855,13 @@ class _CubefulAnalyzer:
         owner = resolve_owner(cube_owner)
         inner = self._inner
         is_rollout = isinstance(inner, _RolloutAnalyzer)
+
+        if isinstance(inner, _OnePlyAnalyzer) and inner._cube_vig_kwargs.get("cube_vig") == "branch_net":
+            position = dict(board=board, die1=die1, die2=die2, cube_value=cube_value,
+                            cube_owner=owner, away1=away1, away2=away2, is_crawford=is_crawford)
+            return bgbot_cpp.batch_checker_play(
+                [position], inner._strategy_1ply, n_threads=1, jacoby=jacoby, beaver=beaver,
+                max_cube_value=max_cube_value)[0]["moves"]
 
         use_cube_aware_probs = (
             isinstance(inner, _MultiPlyAnalyzer) and self._cubeful_ply > 1 and owner is not None

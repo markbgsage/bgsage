@@ -77,6 +77,29 @@ def branch():
                          cube_vig="branch_net")
 
 
+@pytest.mark.parametrize("home", [
+    [2, 0, 0],      # Both checkers on the ace bear off on every roll.
+    [-1, -1, 1],    # A lone checker on 3 can hit either blot on its way off.
+    [0, -2, 1],     # A made 2-point blocks double ones.
+    [1, 1, -1],     # A legal 2/1 1/off leaves one checker behind.
+    [0, 0, 0, 1],   # A lone checker on 4 cannot finish on 2-1.
+])
+def test_branch_certain_bearoff_matches_every_legal_move(branch, home):
+    from bgsage import check_game_over, possible_moves
+
+    board = [0] * 26
+    board[1:1 + len(home)] = home
+    board[20] = -15 - sum(min(0, n) for n in home)
+    outcomes = {check_game_over(end) for d1 in range(1, 7) for d2 in range(1, d1 + 1)
+                for end in possible_moves(board, d1, d2)}
+    award = max(outcomes)
+    result = branch.cube_action(board, cube_value=2, cube_owner="opponent")
+    if 0 in outcomes:
+        assert result.cubeless_equity < award
+    else:
+        assert (result.cubeless_equity, result.optimal_equity) == (award, award)
+
+
 def test_branch_golden_inputs_and_model_isolation(engines, branch):
     # Evaluated independently with the refreshed five-epoch Python winner
     # d6f350e6bfc2ffa08820c533cc27a9b7c910c515b047b442395b43032ed70c29.
@@ -119,6 +142,20 @@ def test_branch_post_move_and_checker_use_their_own_cubeless_anchors(branch):
         m = next(play for play in plays.moves if play.board == board)
         assert (m.cubeless_equity, m.equity) == pytest.approx((.48030368, .32457748), abs=2e-6)
         assert m.equity - m.cubeless_equity == pytest.approx(-.15572620, abs=2e-6)
+
+
+def test_branch_scalar_checker_preserves_forced_dance(branch):
+    board = [0] * 26
+    board[25], board[8] = 1, 14
+    board[19:25] = [-2, -2, -2, -2, -2, -5]
+    rules = dict(cube_value=2, cube_owner="opponent", away1=5, away2=3, max_cube_value=4)
+    play = branch.checker_play(board, 2, 5, force_boards=[board, NEXT_ROLLER], **rules)
+    after = branch.post_move_analytics(board, **rules)
+    assert [m.board for m in play.moves] == [board]
+    move = play.moves[0]
+    assert move.equity_diff == 0
+    assert move.probs == after.probs
+    assert (move.cubeless_equity, move.equity) == (after.cubeless_equity, after.cubeful_equity)
 
 
 def test_branch_bearoff_uses_database_for_scalar_and_batch(branch):

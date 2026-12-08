@@ -14,7 +14,7 @@ constexpr int INPUT_DELTA_LIMIT = 64;
 // Compare two boards in the same network's encoding. Writes differences in
 // ascending feature order. A result of INPUT_DELTA_LIMIT requests dense inference.
 int board_input_deltas(const Board& board, const Board& base, const float* saved_inputs,
-                       bool tesauro, int* indices, float* values);
+                       bool tesauro, int* indices, float* values, bool save_checker_tactics = false);
 
 // Compute the 196 Tesauro inputs from a board position.
 // The board is always from player 1's perspective (player on roll).
@@ -65,6 +65,18 @@ std::array<float, TESAURO_INPUTS> compute_tesauro_inputs(const Board& board);
 //   [121]:     I_BACKRESCAPES: back rescue escapes / 36
 //   [122-243]: Player 2 (same layout, offset by 122)
 std::array<float, EXTENDED_CONTACT_INPUTS> compute_extended_contact_inputs(const Board& board);
+
+// The checker network and cube-vig network encode opposite views of the
+// same endpoint. Each side's 26 tactical inputs simply exchange places.
+void remember_checker_contact_inputs(const Board& endpoint, const float* player_aux,
+                                    const float* opponent_aux);
+// The trained cube networks consume the tactical blocks at [96,122) and
+// [218,244) of the full checker encoding. Pack the two sides consecutively.
+using CubeVigTactics = std::array<float, 52>;
+constexpr int cube_tactical_index(int full_index) {
+    return full_index < 122 ? full_index - 96 : full_index - 192;
+}
+CubeVigTactics compute_cube_vig_tactics(const Board& board);
 
 // --- Helper functions for extended encoding ---
 // These are exposed for testing/validation.

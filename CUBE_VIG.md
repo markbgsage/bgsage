@@ -42,6 +42,24 @@ On the same 4,000 held-out boards, this model scored 0.02147 vig RMSE with both 
 
 The native S11 option reproduced all 4,000 held-out double, take and beaver decisions from the frozen research model. The largest difference in optimal pre-roll equity was 0.00000016. The same replay checked flipped post-move positions and compared scalar and batch scores for 69,520 legal checker moves. [Public API parity](experiments/cube_vig/artifacts/cube_vig_population_bounded_refresh/native_branch/public_parity.json) · [Replay script](experiments/cube_vig/verify_native_branch.py)
 
+#### Evaluation speed
+
+The December 2026 implementation uses the same trained parameters as revision `515a794`. It tabulates the first-layer contribution of each checker count on each point, reuses tactical board inputs across perspectives and cube branches, and evaluates the small neural layers with vector arithmetic. Search prices the continuations it needs and reuses checker evaluations when two rolls reach the same board. When moves have nearly equal equity, search rechecks their canonical values before breaking the tie.
+
+The following desktop measurements compare complete S11R2 calls on the same turns. The first away count belongs to the roller. A ratio of 1.00× means the optimized branch network and Janowski took equal time.
+
+| Rules | 1P cube action, optimized / Janowski | 2P cube action, previous → optimized | 2P speedup | 2P optimized / Janowski |
+| --- | ---: | ---: | ---: | ---: |
+| Unlimited, Jacoby and beavers on | 1.05× | 1.53 → 0.70 ms | 2.18× | 1.34× |
+| Unlimited, both off | 1.06× | 1.63 → 0.74 ms | 2.22× | 1.40× |
+| 2-away / 4-away | 1.11× | 2.07 → 0.96 ms | 2.16× | 1.74× |
+| 5-away / 3-away | 1.17× | 2.98 → 1.28 ms | 2.32× | 2.24× |
+| 3-away / 7-away | 1.19× | 2.66 → 1.29 ms | 2.07× | 2.24× |
+
+The benchmark interleaved the previous and optimized Release builds on one pinned Windows CPU core, each with its matching Python analyzer. Each setting used 4,000 held-out turns for 1P cube actions and 384 for 2P, with four repetitions and cold search caches. The table averages each position’s median time. Other jobs were running on the workstation, so the paired ratios are more portable than the absolute times. The same comparison found 2.01–2.10× faster 1P checker analysis and 2.26–2.49× faster 3P cube actions (32 turns per setting for 3P). A maximum cube of 4 gave 1.96–2.22× faster 2P cube actions. [Timing and accuracy results](experiments/cube_vig/artifacts_match_fast/runtime_optimization.json)
+
+On the five uncapped rollout benchmarks, the largest change in vig RMSE was under 0.000000002. All 20,000 held-out cube decisions matched the frozen forecasts. A separate comparison against the previous engine found identical actions on 57,505 capped 1P cases and 3,815 capped or uncapped 2P cases. At 2P all five reported checker probabilities matched on every case, and the largest absolute change in no-double or effective double/take equity was below 0.0000015.
+
 #### Maximum cube
 
 Pass `max_cube_value` on the analysis call. Zero selects uncapped play. Positive limits are powers of two starting at 2, and must be at least the current cube. The standalone C API accepts the cap through `bgsage_mobile_analyze_with_cube_limit`.

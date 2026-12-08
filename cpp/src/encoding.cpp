@@ -1938,7 +1938,7 @@ static void contact_aux(const Board& board, float* p_aux, float* o_aux,
 
 std::array<float, EXTENDED_CONTACT_INPUTS> compute_extended_contact_inputs(const Board& board) {
     static_assert(EXTENDED_CONTACT_INPUTS == 244, "Expected 244 inputs");
-    std::array<float, EXTENDED_CONTACT_INPUTS> inputs;  // all entries assigned below
+    std::array<float, EXTENDED_CONTACT_INPUTS> inputs;
 
     constexpr int P2_OFFSET = 122;  // Player 2 block starts at index 122
 
@@ -1966,9 +1966,46 @@ std::array<float, EXTENDED_CONTACT_INPUTS> compute_extended_contact_inputs(const
     return inputs;
 }
 
+namespace {
+struct CheckerTactics {
+    Board board{};
+    std::array<float, 26> player{}, opponent{};
+    bool valid = false;
+};
+
+// A batch encodes several sibling endpoints before the cube evaluator sees
+// them. Always check the entire board: a collision just recomputes the inputs.
+CheckerTactics& checker_tactics(const Board& endpoint) {
+    static thread_local std::array<CheckerTactics, 128> entries;
+    unsigned hash = 2166136261u;
+    for (int point : endpoint) hash = (hash ^ static_cast<unsigned>(point)) * 16777619u;
+    return entries[(hash ^ (hash >> 16)) % entries.size()];
+}
+}
+
+void remember_checker_contact_inputs(const Board& endpoint, const float* player_aux, const float* opponent_aux) {
+    auto& entry = checker_tactics(endpoint);
+    entry.board = endpoint;
+    std::copy_n(player_aux, 26, entry.player.begin());
+    std::copy_n(opponent_aux, 26, entry.opponent.begin());
+    entry.valid = true;
+}
+
+CubeVigTactics compute_cube_vig_tactics(const Board& board) {
+    const Board endpoint = flip(board);
+    const auto& entry = checker_tactics(endpoint);
+    CubeVigTactics inputs;
+    if (!entry.valid || entry.board != endpoint) {
+        contact_aux(board, inputs.data(), inputs.data() + 26);
+        return inputs;
+    }
+    std::copy(entry.opponent.begin(), entry.opponent.end(), inputs.begin());
+    std::copy(entry.player.begin(), entry.player.end(), inputs.begin() + 26);
+    return inputs;
+}
 
 int board_input_deltas(const Board& board, const Board& base, const float* saved_inputs,
-                       bool tesauro, int* indices, float* values) {
+                       bool tesauro, int* indices, float* values, bool save_checker_tactics) {
     unsigned changed = 0;
     for (int i = 0; i < 24; ++i)
         changed |= static_cast<unsigned>(board[i + 1] != base[i + 1]) << i;
@@ -1998,6 +2035,7 @@ int board_input_deltas(const Board& board, const Board& base, const float* saved
         constexpr int opponent_aux_offset = EXTENDED_CONTACT_INPUTS / 2 + 24 * 4;
         contact_aux(board, p_aux, o_aux, same_opponent ? saved_inputs + opponent_aux_offset : nullptr,
                     previous_front);
+        if (save_checker_tactics) remember_checker_contact_inputs(board, p_aux, o_aux);
     }
     int count = 0;
     auto append = [&](int index, float current) {

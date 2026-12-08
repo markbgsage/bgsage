@@ -5,11 +5,14 @@
 #include "board.h"
 #include "cube.h"
 #include "cube_vig_branch_weights.h"
+#include "cube_vig_math.h"
 #include "encoding.h"
-#include "moves.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
+#if defined(__AVX2__) && (defined(__FMA__) || defined(_MSC_VER))
+#include <immintrin.h>
+#endif
 
 namespace bgbot {
 
@@ -94,22 +97,70 @@ inline float contribution(const std::array<double, N>& features, std::size_t off
 // board inputs and 17 position inputs, so accumulate those just once.
 using BranchHidden = std::array<float, 16>;
 
-template<typename T, std::size_t N>
-inline void add_branch_inputs(BranchHidden& hidden, const std::array<T,N>& inputs, std::size_t offset) {
-    for (std::size_t i = 0; i < N; ++i) {
+inline constexpr auto branch_inv_scale = [] {
+    std::array<double, 270> inverse{};
+    for (std::size_t i = 0; i < inverse.size(); ++i)
+        inverse[i] = 1.0 / branch_weights::scale[i];
+    return inverse;
+}();
+
+inline float branch_standardized(double value, std::size_t j) {
+    return static_cast<float>(std::clamp(
+        (value - branch_weights::mean[j]) * branch_inv_scale[j], -6., 6.));
+}
+
+template<typename T>
+inline void add_branch_inputs(BranchHidden& hidden, const T* inputs, std::size_t count, std::size_t offset) {
+#if defined(__AVX2__) && (defined(__FMA__) || defined(_MSC_VER))
+    // Keep both halves of the layer in registers across all input rows.
+    auto low = _mm256_loadu_ps(hidden.data());
+    auto high = _mm256_loadu_ps(hidden.data() + 8);
+    for (std::size_t i = 0; i < count; ++i) {
         const std::size_t j = offset + i;
-        const float z = static_cast<float>(std::clamp(
-            (inputs[i] - branch_weights::mean[j]) / branch_weights::scale[j], -6., 6.));
+        const auto z = _mm256_set1_ps(branch_standardized(inputs[i], j));
+        low = _mm256_fmadd_ps(z, _mm256_loadu_ps(branch_weights::hidden_weights[j]), low);
+        high = _mm256_fmadd_ps(z, _mm256_loadu_ps(branch_weights::hidden_weights[j] + 8), high);
+    }
+    _mm256_storeu_ps(hidden.data(), low);
+    _mm256_storeu_ps(hidden.data() + 8, high);
+#else
+    for (std::size_t i = 0; i < count; ++i) {
+        const std::size_t j = offset + i;
+        const float z = branch_standardized(inputs[i], j);
         for (std::size_t h = 0; h < hidden.size(); ++h)
             hidden[h] += z * branch_weights::hidden_weights[j][h];
     }
+#endif
+}
+
+// A signed checker count determines eight Tesauro point features, including
+// the four always-zero inputs of the unoccupied colour. Tabulate their full
+// clipped, standardized first-layer contribution for every legal count.
+inline const auto& branch_point_weights() {
+    static const auto weights = [] {
+        std::array<std::array<BranchHidden, 31>, 24> table{};
+        for (int point = 0; point < 24; ++point) {
+            for (int count = -15; count <= 15; ++count) {
+                auto& row = table[point][count + 15];
+                for (int side = 0; side < 2; ++side) {
+                    const int n = side ? -count : count;
+                    const std::array<float, 4> features = {
+                        float(n >= 1), float(n >= 2), float(n >= 3), std::max(0, n - 3) * 0.5f};
+                    add_branch_inputs(row, features.data(), features.size(), 26 + 122 * side + 4 * point);
+                }
+            }
+        }
+        return table;
+    }();
+    return weights;
 }
 
 inline float branch_correction(BranchHidden hidden, const std::array<double,9>& branch) {
-    add_branch_inputs(hidden, branch, 17);
+    add_branch_inputs(hidden, branch.data(), branch.size(), 17);
+    for (float& unit : hidden) unit = cube_vig_math::tanh(unit);
     float residual = branch_weights::output_bias[0];
     for (std::size_t h = 0; h < hidden.size(); ++h)
-        residual += std::tanh(hidden[h]) * branch_weights::output_weights[h];
+        residual += hidden[h] * branch_weights::output_weights[h];
     return residual;
 }
 
@@ -150,25 +201,19 @@ inline std::array<float, NUM_OUTPUTS> bounded_probs(
     return p;
 }
 
-// Every legal move on every roll must immediately end the game at the same
-// award. A non-double can bear off at most two checkers; try only candidates
-// that can meet the proof, and return at the first counterexample.
+// A 2-1 can remove at most two checkers and three pips. Of those positions,
+// one on each of points 1 and 2 can legally play 2/1 1/off and leave a man.
+// A lone checker on 2 or 3 must also have a clear path home with double ones.
 inline int certain_next_award(const Board& board, int off) {
-    if (off < 13 || board[25] != 0 || max_point(board) > 6) return 0;
-    int payout = 0;
-    std::vector<Board> moves;
-    for (int d1 = 1; d1 <= 6; ++d1) {
-        for (int d2 = 1; d2 <= d1; ++d2) {
-            possible_boards(board, d1, d2, moves);
-            if (moves.empty()) return 0;
-            for (const Board& moved : moves) {
-                int award = static_cast<int>(check_game_over(moved));
-                if (award <= 0 || (payout && award != payout)) return 0;
-                payout = award;
-            }
-        }
-    }
-    return payout;
+    if (off < 13 || board[25]) return 0;
+    if (off == 13 && board[1] != 2) return 0;
+    if (off == 14 && board[1] != 1
+        && !(board[2] == 1 && board[1] >= -1)
+        && !(board[3] == 1 && board[2] >= -1 && board[1] >= -1)) return 0;
+    if (off != 13 && off != 14) return 0;
+    if (opponent_borne_off(board) > 0) return 1;
+    const bool in_home = std::any_of(board.begin() + 1, board.begin() + 7, [](int n){return n < 0;});
+    return board[0] || in_home ? 3 : 2;
 }
 
 inline CubeDecision decision(float nd, float take, const CubeInfo& cube) {
@@ -191,7 +236,8 @@ inline CubeDecision decision(float nd, float take, const CubeInfo& cube) {
 // transfer can reuse the board encoding for its own two continuations.
 inline FittedCubeVig reference_cube_vig(const Board& board, const std::array<float, NUM_OUTPUTS>& raw,
                                         const CubeInfo& cube, CubeVigModel mode,
-                                        std::array<float, EXTENDED_CONTACT_INPUTS>* shared_inputs)
+                                        CubeVigTactics* shared_inputs,
+                                        bool need_take = true)
 {
     using namespace ridge_detail;
     const int terminal = static_cast<int>(check_game_over(board));
@@ -218,37 +264,57 @@ inline FittedCubeVig reference_cube_vig(const Board& board, const std::array<flo
     const float cl = cubeless_equity(raw);
     const auto [pp, op] = pip_counts(board);
     const float life = cube_efficiency(raw, race, pp, op);
-    std::array<double, 17> position = {
-        p[0], p[0] * (1.0 - p[0]), p[1] + p[3], p[1] - p[3], p[2] + p[4],
-        double(race), double(pp), double(op), double(op - pp),
-        double(board[25]), double(board[0]), double(limits.player_off), double(limits.opponent_off),
+    const auto position_inputs = [&](float our_shots, float their_shots, float our_back, float their_back) {
+        return std::array<double, 17>{
+            p[0], p[0] * (1.0 - p[0]), p[1] + p[3], p[1] - p[3], p[2] + p[4],
+            double(race), double(pp), double(op), double(op - pp),
+            double(board[25]), double(board[0]), double(limits.player_off), double(limits.opponent_off),
+            our_shots, their_shots, our_back, their_back};
     };
     float shared_ridge = 0;
     BranchHidden shared_hidden;
     if (mode == CubeVigModel::BranchNet) {
         // The vig network was trained on the roller's canonical extended
         // contact encoding, even when the checker evaluator routes to a race NN.
-        const auto inputs = compute_extended_contact_inputs(board);
-        if (shared_inputs) *shared_inputs = inputs;
-        static_assert(EXTENDED_CONTACT_INPUTS == 244, "branch network board inputs");
-        position[13] = inputs[102];
-        position[14] = inputs[224];
-        position[15] = inputs[105];
-        position[16] = inputs[227];
-        std::copy_n(branch_weights::hidden_bias, shared_hidden.size(), shared_hidden.begin());
-        add_branch_inputs(shared_hidden, position, 0);
-        add_branch_inputs(shared_hidden, inputs, 26);
+        // A search leaf prices several states consecutively. Exactly the same
+        // board and probabilities give the same shared first-layer activations
+        // regardless of stake, owner, match score or checker network.
+        struct SharedBranchInputs {
+            bool valid = false;
+            Board board;
+            std::array<float, NUM_OUTPUTS> raw;
+            BranchHidden hidden;
+            CubeVigTactics tactics;
+        };
+        static thread_local SharedBranchInputs previous;
+        if (!need_take && previous.valid && previous.board == board && previous.raw == raw) {
+            shared_hidden = previous.hidden;
+            if (shared_inputs) *shared_inputs = previous.tactics;
+        } else {
+            const auto inputs = compute_cube_vig_tactics(board);
+            if (shared_inputs) *shared_inputs = inputs;
+            static_assert(EXTENDED_CONTACT_INPUTS == 244, "branch network board inputs");
+            const auto position = position_inputs(inputs[6], inputs[32], inputs[9], inputs[35]);
+            std::copy_n(branch_weights::hidden_bias, shared_hidden.size(), shared_hidden.begin());
+            add_branch_inputs(shared_hidden, position.data(), position.size(), 0);
+            const auto& points = branch_point_weights();
+            for (int i = 0; i < 24; ++i) {
+                const auto& row = points[i][std::clamp(board[i + 1], -15, 15) + 15];
+                for (std::size_t h = 0; h < row.size(); ++h) shared_hidden[h] += row[h];
+            }
+            add_branch_inputs(shared_hidden, inputs.data(), 26, 26 + 96);
+            add_branch_inputs(shared_hidden, inputs.data() + 26, 26, 26 + 218);
+            if (!need_take) previous = {true, board, raw, shared_hidden, inputs};
+        }
     } else {
         const Board other = flip(board);
-        position[13] = race ? 0.f : hitting_shots(board) / 36.f;
-        position[14] = race ? 0.f : hitting_shots(other) / 36.f;
-        position[15] = max_point(board) / 24.f;
-        position[16] = max_point(other) / 24.f;
+        const auto position = position_inputs(race ? 0.f : hitting_shots(board) / 36.f,
+            race ? 0.f : hitting_shots(other) / 36.f, max_point(board) / 24.f, max_point(other) / 24.f);
         shared_ridge = intercept + contribution(position, 0);
     }
     auto estimate = [&](CubeOwner owner) {
         bool centered = owner == CubeOwner::CENTERED;
-        double dead = cl2cf_money(p, owner, 0.f, centered);
+        double dead = centered ? 2.f * p[0] - 1.f : cubeless_equity(p);
         double live = cl2cf_money(p, owner, 1.f, centered);
         double span = live - dead, base = dead + life * span;
         const std::array<double, 9> branch = {
@@ -258,10 +324,10 @@ inline FittedCubeVig reference_cube_vig(const Board& board, const std::array<flo
         auto bound = bounds(limits, owner, cl);
         float residual = mode == CubeVigModel::BranchNet
             ? branch_correction(shared_hidden, branch)
-            : shared_ridge + contribution(branch, position.size());
+            : shared_ridge + contribution(branch, 17);
         return bound.apply(bound.apply(static_cast<float>(base)) + residual);
     };
-    const float take = estimate(CubeOwner::OPPONENT);
+    const float take = (need_take || cube.owner == CubeOwner::OPPONENT) ? estimate(CubeOwner::OPPONENT) : 0.f;
     const float nd = cube.owner == CubeOwner::OPPONENT ? take : estimate(cube.owner);
     return {decision(nd, take, cube), cl, 0, take};
 }
@@ -291,7 +357,10 @@ inline float ridge_checker_equity(const Board& mover_board, const CubeInfo& move
 // The caller supplies the canonical pre-roll probabilities and the underlying
 // 1P evaluator. Prices ND and ordinary take separately under the target rules.
 FittedCubeVig fitted_cube_vig(const Board& board, const std::array<float, NUM_OUTPUTS>& raw,
-                              const CubeInfo& cube, const Strategy& strategy);
+                              const CubeInfo& cube, const Strategy& strategy, bool need_take = true);
+// Caller already evaluated the endpoint with its own checker network.
+float checker_vig_from_endpoint_probs(const Board& endpoint, std::array<float, NUM_OUTPUTS>& mover_probs,
+                                      const CubeInfo& cube, const Strategy& strategy);
 float fitted_checker_equity(const Board& mover_board, const CubeInfo& mover_cube,
                             float mover_cubeless, const FittedCubeVig& next);
 

@@ -4720,12 +4720,38 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 };
                 std::vector<Scored> scored(candidates.size());
                 CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver, inp.max_cube_value};
+                const auto mode = strategy_1ply.cube_vig_model();
+                const auto* bearoff = dynamic_cast<const BearoffStrategy*>(&strategy_1ply);
+                const auto* s11 = mode == CubeVigModel::BranchNet
+                    ? dynamic_cast<const BackgameAwarePairStrategy*>(bearoff ? &bearoff->base() : &strategy_1ply)
+                    : nullptr;
+                const int parent_net = s11 ? s11->nn_index_for(inp.board) : -1;
                 for (size_t j = 0; j < candidates.size(); ++j) {
-                    auto post_probs = strategy_1ply.evaluate_probs(
-                        candidates[j], inp.board);
-                    float cf_eq = evaluate_checker_vig_1ply(candidates[j], post_probs, ci, strategy_1ply);
-                    float cl_eq = cube_vig_cubeless(post_probs, ci, strategy_1ply.cube_vig_model());
-                    scored[j] = {candidates[j], post_probs, cl_eq, cf_eq};
+                    const Board& endpoint = candidates[j];
+                    std::array<float, NUM_OUTPUTS> post_probs;
+                    bool same_evaluation = false;
+                    if (s11) {
+                        // The mover uses the parent's network. The next roller needs
+                        // the endpoint's network, except when both select the same
+                        // one or the bearoff database or a terminal award supplies both.
+                        const auto result = check_game_over(endpoint);
+                        if (bearoff && bearoff->db().is_bearoff(endpoint)) {
+                            post_probs = bearoff->db().lookup_probs(endpoint, /*post_move=*/true);
+                            same_evaluation = true;
+                        } else if (result != GameResult::NOT_OVER) {
+                            post_probs = terminal_probs(result);
+                            same_evaluation = true;
+                        } else {
+                            post_probs = s11->probs_with_nn(endpoint, parent_net);
+                            same_evaluation = s11->nn_index_for(endpoint) == parent_net;
+                        }
+                    } else {
+                        post_probs = strategy_1ply.evaluate_probs(endpoint, inp.board);
+                    }
+                    const float cf_eq = same_evaluation && fitted_cube_vig_supported(ci, mode)
+                        ? checker_vig_from_endpoint_probs(endpoint, post_probs, ci, strategy_1ply)
+                        : evaluate_checker_vig_1ply(endpoint, post_probs, ci, strategy_1ply);
+                    scored[j] = {endpoint, post_probs, cube_vig_cubeless(post_probs, ci, mode), cf_eq};
                 }
 
                 std::stable_sort(scored.begin(), scored.end(),
@@ -4787,7 +4813,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 d["equity"] = m.cubeful_equity;
                 d["cubeless_equity"] = m.cubeless_equity;
                 d["probs"] = m.probs;
-                d["equity_diff"] = m.cubeful_equity - best_eq;
+                d["equity_diff"] = strategy_1ply.cube_vig_model() == CubeVigModel::BranchNet
+                    ? static_cast<double>(m.cubeful_equity) - best_eq : m.cubeful_equity - best_eq;
                 d["eval_level"] = "1-ply";
                 moves_list.append(d);
             }

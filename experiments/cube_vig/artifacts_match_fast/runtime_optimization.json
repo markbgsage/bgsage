@@ -1,0 +1,365 @@
+{
+  "before_engine": "515a794",
+  "model": "stage11r",
+  "platform": "Windows 11, Intel Core i9-14900F, native Release AVX2, CPython 3.14",
+  "protocol": "Same held-out draw IDs and cube states. Parent search cache cleared before each timed public N-ply call. Revisions interleaved in short blocks on logical CPU 6, order reversed each block. Janowski and branch_net order alternated within blocks. Mean over occurrences of within-occurrence median elapsed microseconds. Desktop had other active workloads.",
+  "driver": "../paired_latency.py",
+  "scenarios": [
+    "money_on",
+    "money_off",
+    "match_2_4",
+    "match_5_3",
+    "match_3_7"
+  ],
+  "public": {
+    "1p": {
+      "positions": 4000,
+      "repetitions": 4,
+      "cpu_affinity": 6,
+      "seed": 261207,
+      "action": "cube",
+      "ply": 1,
+      "max_cube_value": 0,
+      "paired_block": 200,
+      "scenarios": {
+        "money_on": {
+          "before_janowski_us": 30.173,
+          "before_branch_net_us": 32.732,
+          "after_janowski_us": 26.619,
+          "after_branch_net_us": 28.005
+        },
+        "money_off": {
+          "before_janowski_us": 30.209,
+          "before_branch_net_us": 33.113,
+          "after_janowski_us": 26.58,
+          "after_branch_net_us": 28.246
+        },
+        "match_2_4": {
+          "before_janowski_us": 30.506,
+          "before_branch_net_us": 36.638,
+          "after_janowski_us": 26.799,
+          "after_branch_net_us": 29.696
+        },
+        "match_5_3": {
+          "before_janowski_us": 30.658,
+          "before_branch_net_us": 38.549,
+          "after_janowski_us": 26.994,
+          "after_branch_net_us": 31.45
+        },
+        "match_3_7": {
+          "before_janowski_us": 30.603,
+          "before_branch_net_us": 40.256,
+          "after_janowski_us": 27.016,
+          "after_branch_net_us": 32.025
+        }
+      }
+    },
+    "2p": {
+      "positions": 384,
+      "repetitions": 4,
+      "cpu_affinity": 6,
+      "seed": 261207,
+      "action": "cube",
+      "ply": 2,
+      "max_cube_value": 0,
+      "paired_block": 16,
+      "scenarios": {
+        "money_on": {
+          "before_janowski_us": 535.143,
+          "before_branch_net_us": 1527.265,
+          "after_janowski_us": 520.555,
+          "after_branch_net_us": 699.184
+        },
+        "money_off": {
+          "before_janowski_us": 537.168,
+          "before_branch_net_us": 1634.66,
+          "after_janowski_us": 526.466,
+          "after_branch_net_us": 737.627
+        },
+        "match_2_4": {
+          "before_janowski_us": 563.893,
+          "before_branch_net_us": 2069.861,
+          "after_janowski_us": 549.636,
+          "after_branch_net_us": 958.105
+        },
+        "match_5_3": {
+          "before_janowski_us": 586.212,
+          "before_branch_net_us": 2976.951,
+          "after_janowski_us": 571.645,
+          "after_branch_net_us": 1282.425
+        },
+        "match_3_7": {
+          "before_janowski_us": 589.416,
+          "before_branch_net_us": 2662.047,
+          "after_janowski_us": 575.142,
+          "after_branch_net_us": 1285.816
+        }
+      }
+    },
+    "3p": {
+      "positions": 32,
+      "repetitions": 2,
+      "cpu_affinity": 6,
+      "seed": 261207,
+      "action": "cube",
+      "ply": 3,
+      "max_cube_value": 0,
+      "paired_block": 2,
+      "scenarios": {
+        "money_on": {
+          "before_janowski_us": 6804.292,
+          "before_branch_net_us": 22778.984,
+          "after_janowski_us": 6912.5,
+          "after_branch_net_us": 9803.72
+        },
+        "money_off": {
+          "before_janowski_us": 6966.411,
+          "before_branch_net_us": 26227.106,
+          "after_janowski_us": 6962.805,
+          "after_branch_net_us": 10625.764
+        },
+        "match_2_4": {
+          "before_janowski_us": 7327.186,
+          "before_branch_net_us": 34889.267,
+          "after_janowski_us": 7176.156,
+          "after_branch_net_us": 14833.816
+        },
+        "match_5_3": {
+          "before_janowski_us": 7362.927,
+          "before_branch_net_us": 42139.331,
+          "after_janowski_us": 7342.405,
+          "after_branch_net_us": 18651.434
+        },
+        "match_3_7": {
+          "before_janowski_us": 7636.6,
+          "before_branch_net_us": 46980.452,
+          "after_janowski_us": 7600.802,
+          "after_branch_net_us": 18849.358
+        }
+      }
+    },
+    "checker1-cap0": {
+      "positions": 384,
+      "repetitions": 4,
+      "cpu_affinity": 6,
+      "seed": 261207,
+      "action": "checker",
+      "ply": 1,
+      "max_cube_value": 0,
+      "paired_block": 32,
+      "scenarios": {
+        "money_on": {
+          "before_janowski_us": 257.709,
+          "before_branch_net_us": 387.049,
+          "after_janowski_us": 262.009,
+          "after_branch_net_us": 188.13
+        },
+        "money_off": {
+          "before_janowski_us": 258.399,
+          "before_branch_net_us": 390.503,
+          "after_janowski_us": 261.254,
+          "after_branch_net_us": 189.476
+        },
+        "match_2_4": {
+          "before_janowski_us": 260.447,
+          "before_branch_net_us": 433.127,
+          "after_janowski_us": 264.918,
+          "after_branch_net_us": 208.196
+        },
+        "match_5_3": {
+          "before_janowski_us": 264.486,
+          "before_branch_net_us": 504.275,
+          "after_janowski_us": 267.819,
+          "after_branch_net_us": 240.686
+        },
+        "match_3_7": {
+          "before_janowski_us": 263.52,
+          "before_branch_net_us": 473.77,
+          "after_janowski_us": 266.706,
+          "after_branch_net_us": 235.193
+        }
+      }
+    },
+    "cube2-cap4": {
+      "positions": 384,
+      "repetitions": 4,
+      "cpu_affinity": 6,
+      "seed": 261207,
+      "action": "cube",
+      "ply": 2,
+      "max_cube_value": 4,
+      "paired_block": 16,
+      "scenarios": {
+        "money_on": {
+          "before_janowski_us": 545.709,
+          "before_branch_net_us": 1591.071,
+          "after_janowski_us": 538.531,
+          "after_branch_net_us": 741.034
+        },
+        "money_off": {
+          "before_janowski_us": 548.114,
+          "before_branch_net_us": 1629.438,
+          "after_janowski_us": 536.762,
+          "after_branch_net_us": 759.686
+        },
+        "match_2_4": {
+          "before_janowski_us": 573.004,
+          "before_branch_net_us": 2092.957,
+          "after_janowski_us": 562.963,
+          "after_branch_net_us": 984.33
+        },
+        "match_5_3": {
+          "before_janowski_us": 595.825,
+          "before_branch_net_us": 3151.786,
+          "after_janowski_us": 582.731,
+          "after_branch_net_us": 1421.279
+        },
+        "match_3_7": {
+          "before_janowski_us": 596.017,
+          "before_branch_net_us": 2736.797,
+          "after_janowski_us": 587.476,
+          "after_branch_net_us": 1396.995
+        }
+      }
+    }
+  },
+  "models": {
+    "before": {
+      "native_sha256": "b274d5738310b23be750eb525a0f5b388435dc427d1eb5535a925946095711a4",
+      "analyzer_sha256": "33cb71d302480abc73ae1b14e45d807e1e5e219befe13708db2438347abd7052"
+    },
+    "after": {
+      "native_sha256": "9c9a25c01d6c378748227107a757da4fa7d21c8d6f8353da11e0b30a88d216b3",
+      "analyzer_sha256": "ceadb252248436dc745cbc566694deacac6411c5ef1859ab24a39c94fdfd0e33"
+    }
+  },
+  "draw_sha256": "dd2e7cd2f2f8c164a53c98bc31ffd69a83ec5b867dcf67f6a124e5dbd1bd6408",
+  "native_pre_roll": {
+    "protocol": "Native evaluate_cube_vig_1ply after checker probabilities. 4000 shuffled held-out boards at each unrestricted rule setting. Finite cap 4 uses the subset whose current stake fits. Logical CPU 10; median elapsed nanoseconds per position over 12 sweeps, then median of four runs per revision ordered ABBAABBA.",
+    "scenarios": {
+      "money_on": {
+        "before_branch_net_ns": 2504.688,
+        "after_branch_net_ns": 2050.125,
+        "before_janowski_ns": 42.506,
+        "after_janowski_ns": 42.544
+      },
+      "money_off": {
+        "before_branch_net_ns": 2752.512,
+        "after_branch_net_ns": 2207.856,
+        "before_janowski_ns": 36.956,
+        "after_janowski_ns": 36.844
+      },
+      "match_2_4": {
+        "before_branch_net_ns": 6155.988,
+        "after_branch_net_ns": 2935.981,
+        "before_janowski_ns": 161.188,
+        "after_janowski_ns": 157.281
+      },
+      "match_5_3": {
+        "before_branch_net_ns": 7822.206,
+        "after_branch_net_ns": 4654.325,
+        "before_janowski_ns": 230.419,
+        "after_janowski_ns": 225.075
+      },
+      "match_3_7": {
+        "before_branch_net_ns": 10261.119,
+        "after_branch_net_ns": 5902.419,
+        "before_janowski_ns": 276.225,
+        "after_janowski_ns": 269.156
+      },
+      "money_on_cap4": {
+        "before_branch_net_ns": 2452.314,
+        "after_branch_net_ns": 2037.449,
+        "before_janowski_ns": 35.06,
+        "after_janowski_ns": 34.648
+      },
+      "match_5_3_cap4": {
+        "before_branch_net_ns": 8730.749,
+        "after_branch_net_ns": 5195.195,
+        "before_janowski_ns": 222.661,
+        "after_janowski_ns": 213.818
+      }
+    }
+  },
+  "heldout_rollout_vig_rmse": {
+    "positions_per_scenario": 4000,
+    "pure_races_per_scenario": 698,
+    "scenarios": {
+      "money_on": {
+        "before": 0.021468351937701174,
+        "before_pure_race": 0.010989715952431322,
+        "after": 0.021468351770068887,
+        "after_pure_race": 0.010989715332767155
+      },
+      "money_off": {
+        "before": 0.02261427572947855,
+        "before_pure_race": 0.010989715952431322,
+        "after": 0.022614275524286118,
+        "after_pure_race": 0.010989715332767155
+      },
+      "match_2_4": {
+        "before": 0.038255366353386215,
+        "before_pure_race": 0.01161867390112184,
+        "after": 0.03825536790064799,
+        "after_pure_race": 0.01161867503942638
+      },
+      "match_5_3": {
+        "before": 0.029293437936035262,
+        "before_pure_race": 0.011157226098806096,
+        "after": 0.029293436541988606,
+        "after_pure_race": 0.011157224907379318
+      },
+      "match_3_7": {
+        "before": 0.032457489594877785,
+        "before_pure_race": 0.016804201493385445,
+        "after": 0.03245749015604481,
+        "after_pure_race": 0.016804201817661343
+      }
+    }
+  },
+  "additional_prediction_parity": {
+    "1p": {
+      "caps": [
+        2,
+        4,
+        8
+      ],
+      "cases": 57505,
+      "action_changes": 0,
+      "max_abs_equity_delta": {
+        "optimal": 4.76837158203125e-07,
+        "no_double": 4.76837158203125e-07,
+        "effective_take": 9.5367431640625e-07,
+        "checker_probability": 0.0
+      }
+    },
+    "2p": {
+      "caps": [
+        0,
+        4
+      ],
+      "cases": 3815,
+      "action_changes": 0,
+      "max_abs_equity_delta": {
+        "optimal": 1.385807991027832e-06,
+        "no_double": 1.385807991027832e-06,
+        "effective_take": 1.4007091522216797e-06,
+        "checker_probability": 0.0
+      }
+    },
+    "3p": {
+      "caps": [
+        0,
+        4
+      ],
+      "cases": 320,
+      "action_changes": 0,
+      "max_abs_equity_delta": {
+        "optimal": 9.08970832824707e-07,
+        "no_double": 9.08970832824707e-07,
+        "effective_take": 1.1920928955078125e-06,
+        "checker_probability": 0.0
+      }
+    }
+  }
+}
