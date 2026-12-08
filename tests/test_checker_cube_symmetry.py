@@ -148,7 +148,8 @@ def test_post_move_terminal_settles_before_next_cube(loser_on_bar, score):
 
 
 def test_take_and_beaver_at_the_cube_limit():
-    engine = BgBotAnalyzer(eval_level="1ply", cubeful=True)
+    # The identities below are Janowski's; S11's default estimator prices the cap differently.
+    engine = BgBotAnalyzer(eval_level="1ply", cubeful=True, cube_vig="janowski")
     ordinary = engine.cube_action(FAN, beaver=False)
     at_two = engine.cube_action(FAN, max_cube_value=2, beaver=True)
     at_four = engine.cube_action(FAN, max_cube_value=4, beaver=True)

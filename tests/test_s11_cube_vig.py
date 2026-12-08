@@ -29,7 +29,7 @@ BEAVER_BOARD = [0,0,-1,0,0,2,5,2,0,0,0,0,-3,3,0,0,0,-2,0,-2,-2,-3,-2,1,2,0]
 @pytest.fixture(scope="module")
 def engines():
     weights = WeightConfig.from_model("stage11r")
-    return (BgBotAnalyzer(weights=weights, eval_level="1ply", cubeful=True),
+    return (BgBotAnalyzer(weights=weights, eval_level="1ply", cubeful=True, cube_vig="janowski"),
             BgBotAnalyzer(weights=weights, eval_level="1ply", cubeful=True, cube_vig="ridge"))
 
 
@@ -567,6 +567,19 @@ def test_mixed_batch_applies_each_rows_rules(branch):
 def test_unknown_cube_vig_is_rejected():
     with pytest.raises(ValueError, match="cube_vig"):
         BgBotAnalyzer(eval_level="1ply", cube_vig="unknown")
+
+
+def test_default_is_branch_net_for_s11_and_janowski_otherwise():
+    s11 = WeightConfig.from_model("stage11r")
+    default = BgBotAnalyzer(weights=s11, eval_level="1ply")
+    assert default.cube_vig == "branch_net"
+    explicit = BgBotAnalyzer(weights=s11, eval_level="1ply", cube_vig="branch_net")
+    a = default.cube_action(CONTACT, cube_value=1, cube_owner="centered")
+    b = explicit.cube_action(CONTACT, cube_value=1, cube_owner="centered")
+    assert (a.equity_nd, a.equity_dt) == (b.equity_nd, b.equity_dt)
+    batch = batch_cube_action([dict(board=CONTACT)], weights=s11)[0]
+    assert (batch.equity_nd, batch.equity_dt) == pytest.approx((b.equity_nd, b.equity_dt), abs=2e-6)
+    assert BgBotAnalyzer(weights=WeightConfig.from_model("stage10"), eval_level="1ply").cube_vig == "janowski"
 
 
 @pytest.mark.parametrize("option", ["ridge", "branch_net"])

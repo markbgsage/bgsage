@@ -43,20 +43,22 @@ _ANALYZERS: dict = {}
 _RECORDS: dict = {}
 
 
-def analyzer(ply, cube_ply=None, n_trials=144, threads=8, db=True):
-    key = (ply, cube_ply or ply, n_trials, threads, db)
+def analyzer(ply, cube_ply=None, n_trials=144, threads=8, db=True, cube_vig=None):
+    key = (ply, cube_ply or ply, n_trials, threads, db, cube_vig)
     if key not in _ANALYZERS:
         _ANALYZERS[key] = BgBotAnalyzer(
             eval_level="rollout", n_trials=n_trials, truncation_depth=0, decision_ply=1,
             checker=TrialEvalConfig(ply=ply), cube=TrialEvalConfig(ply=cube_ply or ply),
-            ultra_late_threshold=9999, seed=SEED, parallel_threads=threads, bearoff_db=db)
+            ultra_late_threshold=9999, seed=SEED, parallel_threads=threads, bearoff_db=db,
+            cube_vig=cube_vig)
     return _ANALYZERS[key]
 
 
-def record(name, board, ply, cube_ply=None, n_trials=144, threads=8, db=True, **kw):
-    key = (name, ply, cube_ply, n_trials, threads, db, tuple(sorted(kw.items())))
+def record(name, board, ply, cube_ply=None, n_trials=144, threads=8, db=True,
+           cube_vig=None, **kw):
+    key = (name, ply, cube_ply, n_trials, threads, db, cube_vig, tuple(sorted(kw.items())))
     if key not in _RECORDS:
-        a = analyzer(ply, cube_ply, n_trials, threads, db)
+        a = analyzer(ply, cube_ply, n_trials, threads, db, cube_vig)
         a.set_seed(SEED)
         _RECORDS[key] = a.record_paths(board, **kw)
     return _RECORDS[key]
@@ -183,10 +185,11 @@ def test_cube_fields_are_consistent(rec):
 def test_recorded_opening_scores_include_the_next_cube_decision():
     # In this contact position 1-1 frequently leaves an immediate cash.
     # The fixed ND branch belongs to the recorded opening player. After
-    # their checker play, the next player is free to double.
+    # their checker play, the next player is free to double. The reference,
+    # cube_decision_1ply, is Janowski only, so the rollout is pinned to it.
     board = [0, 0, 0, 2, -2, 3, 3, 2, 2, 2, -1, 0, 0,
              0, 0, 0, -1, 0, -2, -2, -2, -2, -1, -2, 1, 0]
-    d = record("next_player_cash", board, 1, n_trials=36)
+    d = record("next_player_cash", board, 1, n_trials=36, cube_vig="janowski")
     offers = 0
     for step in d["step_offset"]:
         p, gw, bw, gl, bl = map(float, d["probs_after"][step])
@@ -201,7 +204,9 @@ def test_roll_luck_sums_to_zero_over_each_fan():
     # ordered second roll exactly once. Step 1 of the trials sharing a first
     # roll is one position, so its 36 roll lucks are a full fan and sum to zero;
     # the step-0 lucks of all trials sum to zero too (the stratified first roll).
-    d = record("opening_1296", OPENING, 1, n_trials=1296)
+    # Roll luck is Janowski VR luck; under a fitted estimator value_after is
+    # that estimator's, so the fan-mean identity below holds only under Janowski.
+    d = record("opening_1296", OPENING, 1, n_trials=1296, cube_vig="janowski")
     first = d["step_offset"]
     assert abs(d["luck"][first].sum()) < 1e-9
     assert np.abs(d["luck_cl"][first].sum(axis=0)).max() < 1e-9
