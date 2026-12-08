@@ -725,7 +725,7 @@ private:
                                     int first_roll_idx,
                                     Move1Cache::Entry& entry,
                                     const CubeInfo* select_cubes = nullptr,
-                                    int n_select_cubes = 0) const;
+                                    int n_select_cubes = 0, bool is_match = false) const;
 
     // Precompute all move-1 cache entries. This is especially important for
     // cubeful rollouts, where move 1 is the first expensive opponent turn.

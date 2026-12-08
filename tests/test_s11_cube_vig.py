@@ -33,12 +33,49 @@ def engines():
             BgBotAnalyzer(weights=weights, eval_level="1ply", cubeful=True, cube_vig="ridge"))
 
 
-def test_selects_frozen_branches_and_changes_an_offer(engines):
+def test_calibrated_cube_life_and_frozen_residual_basis():
+    import bgbot_cpp as native
+
+    for pp, op, expected in ((0, 0, 0), (0, 15, .211626021), (12, 18, .423252042),
+                             (20, 30, .502236633), (30, 40, .581221225), (40, 55, .633781149),
+                             (58, 62, .686341074), (60, 90, .713363714), (80, 100, .740386354),
+                             (100, 240, .740386354)):
+        mean = (pp + op) / 2
+        for a, b in ((pp, op), (op, pp)):
+            assert native.cube_efficiency([], False, a, b) == pytest.approx(.758706102, abs=1e-7)
+            assert native.cube_efficiency([], True, a, b) == pytest.approx(expected, abs=1e-7)
+            for race in (False, True):
+                original = min(.70, max(.60, .55 + .00125 * mean)) if race else .68
+                assert native.fitted_reference_cube_life(race, a, b) == pytest.approx(original, abs=1e-7)
+                assert native.cube_efficiency([], race, a, b, is_match=True) == pytest.approx(original, abs=1e-7)
+
+
+@pytest.mark.parametrize("board", [CONTACT, RACE])
+@pytest.mark.parametrize("rules", [dict(), dict(jacoby=False, beaver=False), dict(max_cube_value=2),
+                                   dict(away1=2, away2=4), dict(away1=5, away2=3, max_cube_value=4),
+                                   dict(away1=1, away2=3, is_crawford=True)])
+def test_automatic_janowski_matches_calibrated_index_for_board_and_rules(engines, board, rules):
+    import bgbot_cpp as native
+
+    weights = WeightConfig.from_model("stage11r")
+    base = engines[0]._analyzer._inner._strategy_1ply
+    args = (board, 1, native.CubeOwner.CENTERED, weights.strategy_type, weights.weight_paths_list,
+            weights.hidden_sizes_list)
+    x = native.cube_efficiency([], native.is_race(board), *native.pip_counts(board), is_match=bool(rules.get('away1')))
+    implicit = native.evaluate_cube_decision_unified(*args, loaded_strategy=base, **rules)
+    assert implicit == native.evaluate_cube_decision_unified(*args, loaded_strategy=base, cube_x_override=x, **rules)
+    # The probabilities-only API has no board. Its implicit x is the regular contact index.
+    if board == CONTACT and 'max_cube_value' not in rules and 'beaver' not in rules:
+        raw = native.cube_decision_1ply(implicit['probs'], **rules)
+        assert (raw.equity_nd, raw.equity_dt) == (implicit['equity_nd'], implicit['equity_dt'])
+
+
+def test_selects_frozen_ridge_branches(engines):
     original, ridge = engines
     default = original.cube_action(CONTACT)
     candidate = ridge.cube_action(CONTACT)
-    assert default.optimal_action == "Double/Take"
-    assert (default.equity_nd, default.equity_dt) == pytest.approx((.55487323, .56241727), abs=2e-5)
+    assert default.optimal_action == "No Double"
+    assert (default.equity_nd, default.equity_dt) == pytest.approx((.57611203, .53767896), abs=2e-5)
     assert candidate.optimal_action == "No Double"
     assert (candidate.equity_nd, candidate.equity_dt) == pytest.approx((.59484136, .57187000), abs=2e-5)
     assert candidate.probs == default.probs
@@ -105,11 +142,11 @@ def test_branch_golden_inputs_and_model_isolation(engines, branch):
     # d6f350e6bfc2ffa08820c533cc27a9b7c910c515b047b442395b43032ed70c29.
     janowski, ridge = engines
     expected = [
-        (janowski, (.55487323, .56241727), "Double/Take"),
+        (janowski, (.57611203, .53767896), "No Double"),
         (branch, (.60966670, .60169580), "No Double"),
         (ridge, (.59484136, .57187000), "No Double"),
         (branch, (.60966670, .60169580), "No Double"),
-        (janowski, (.55487323, .56241727), "Double/Take"),
+        (janowski, (.57611203, .53767896), "No Double"),
     ]
     for engine, pair, action in expected:
         result = engine.cube_action(CONTACT)
@@ -178,8 +215,27 @@ def test_branch_bearoff_uses_database_for_scalar_and_batch(branch):
 @pytest.mark.parametrize("settings", [dict(away1=4, away2=3), dict(max_cube_value=2),
                                       dict(jacoby=False), dict(beaver=False)])
 def test_ridge_retains_original_rule_fallback(engines, settings):
+    import bgbot_cpp as native
+
     original, ridge = engines
-    assert ridge.cube_action(CONTACT, **settings) == original.cube_action(CONTACT, **settings)
+    weights = WeightConfig.from_model("stage11r")
+    base = original._analyzer._inner._strategy_1ply
+    args = (CONTACT, 1, native.CubeOwner.CENTERED, weights.strategy_type, weights.weight_paths_list,
+            weights.hidden_sizes_list)
+    fixed = native.evaluate_cube_decision_unified(*args, cube_x_override=.68, loaded_strategy=base, **settings)
+    result = ridge.cube_action(CONTACT, **settings)
+    for field in ("equity_nd", "equity_dt", "equity_dp", "optimal_equity", "should_double", "should_take", "is_beaver"):
+        assert getattr(result, field) == fixed[field]
+
+
+def test_ridge_two_ply_post_move_keeps_its_frozen_interpolation():
+    import bgbot_cpp as native
+
+    weights = WeightConfig.from_model("stage11r")
+    rules = dict(away1=2, away2=4, jacoby=False, beaver=False)
+    result = BgBotAnalyzer(weights=weights, eval_level="2ply", cube_vig="ridge").post_move_analytics(CONTACT, **rules)
+    expected = native.post_move_cubeful_equity_1ply(CONTACT, result.probs.to_list(), cube_x_override=.68, **rules)
+    assert result.cubeful_equity == expected
 
 
 @pytest.mark.parametrize("rules", [dict(), dict(jacoby=False, beaver=False), dict(away1=3, away2=7)])
@@ -470,6 +526,18 @@ def test_explicit_cube_life_overrides_branch_net_at_a_match_score():
     assert with_override("branch_net") == with_override("janowski")
 
 
+def test_explicit_cube_life_reaches_rollout_cube_decisions():
+    import bgbot_cpp as native
+
+    options = dict(weights=WeightConfig.from_model("stage11r"), eval_level="rollout", parallel_threads=1,
+                   n_trials=36, truncation_depth=4, truncation_ply=1, decision_ply=1, seed=650083)
+    def evaluate(mode):
+        engine = BgBotAnalyzer(cube_vig=mode, **options)
+        rollout = engine._analyzer._inner._rollout_strategy
+        return rollout.cube_decision(CONTACT, 1, native.CubeOwner.CENTERED, cube_x_override=.15)
+    assert evaluate("janowski") == evaluate("ridge")
+
+
 @pytest.mark.parametrize("away,jacoby,beaver,cl,nd,ordinary_take", [
     ((0, 0), True,  True,  -.05163743, -.07913403, -.49696455),
     ((0, 0), True,  False, -.05163743, -.07913403, -.49696455),
@@ -589,7 +657,7 @@ def test_fitted_models_require_s11(option):
 
 
 @pytest.mark.parametrize("option,branches", [
-    ("janowski", (0.54692906, 0.55084115)),
+    ("janowski", (0.56804341, 0.52583265)),
     ("ridge", (0.59444785, 0.56732136)),
     ("branch_net", (0.61481136, 0.58843952)),
 ])
@@ -620,9 +688,9 @@ def test_match_search_and_truncated_rollout_use_transferred_leaves():
 
 
 @pytest.mark.parametrize("level,janowski_branches", [
-    ("truncated1", (0.55505961, 0.48999393)),
-    ("truncated2", (0.53286940, 0.44665033)),
-    ("truncated3", (0.57455450, 0.48691353)),
+    ("truncated1", (0.55662084, 0.46691114)),
+    ("truncated2", (0.53482032, 0.42631704)),
+    ("truncated3", (0.56887084, 0.47006845)),
 ])
 def test_named_rollout_uses_its_starting_checker_and_cube_depths(level, janowski_branches):
     options = dict(weights=WeightConfig.from_model("stage11r"), eval_level=level,

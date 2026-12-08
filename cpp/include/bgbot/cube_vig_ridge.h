@@ -42,6 +42,14 @@ inline bool fitted_cube_vig_supported(const CubeInfo& cube, CubeVigModel mode) {
 
 namespace ridge_detail {
 
+// The fitted residuals, match features and finite-cube corrections were
+// trained against this Janowski interpolation.
+inline float reference_cube_life(bool race, int player_pips, int opponent_pips) {
+    if (!race) return 0.68f;
+    const float average_pips = 0.5f * static_cast<float>(player_pips + opponent_pips);
+    return std::clamp(0.55f + 0.00125f * average_pips, 0.60f, 0.70f);
+}
+
 struct FeatureParameter {
     double mean;
     double scale;
@@ -345,7 +353,7 @@ inline FittedCubeVig reference_cube_vig(const Board& board, const std::array<flo
     const auto p = bounded_probs(raw, limits);
     const float cl = cubeless_equity(raw);
     const auto [pp, op] = pip_counts(board);
-    const float life = cube_efficiency(raw, race, pp, op);
+    const float life = reference_cube_life(race, pp, op);
     if (facts) *facts = {limits, race, pp, op, life};
     const auto position_inputs = [&](float our_shots, float their_shots, float our_back, float their_back) {
         return std::array<double, 17>{

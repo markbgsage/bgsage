@@ -1,0 +1,1216 @@
+{
+  "model": "stage11r3",
+  "parameters": {
+    "legacy": {
+      "name": "legacy",
+      "contact": 0.68,
+      "knots": [
+        40.0,
+        120.0
+      ],
+      "values": [
+        0.6,
+        0.7
+      ]
+    },
+    "both_unlimited": {
+      "name": "five_knots_zero",
+      "contact": 0.7587061023490678,
+      "knots": [
+        0.0,
+        15.0,
+        35.0,
+        60.0,
+        90.0
+      ],
+      "values": [
+        0.0,
+        0.42325204185950216,
+        0.58122122466815,
+        0.6863410739234841,
+        0.7403863536606966
+      ],
+      "train": {
+        "all": 0.0268039103373194,
+        "race": 0.0138978806962587,
+        "contact": 0.028664419756455662
+      },
+      "validation": {
+        "all": 0.025224946857681608,
+        "race": 0.013272615880791523,
+        "contact": 0.027099999363567454
+      }
+    },
+    "jacoby_beaver_on_only": {
+      "name": "five_knots",
+      "contact": 0.7750517190893655,
+      "knots": [
+        0.0,
+        15.0,
+        35.0,
+        60.0,
+        90.0
+      ],
+      "values": [
+        0.03147561184688282,
+        0.5052345523509686,
+        0.602619573309901,
+        0.6923905466893874,
+        0.7536723799504764
+      ],
+      "train": {
+        "all": 0.027644246833029292,
+        "race": 0.014576421914469208,
+        "contact": 0.029542425005042908
+      },
+      "validation": {
+        "all": 0.025535445097194572,
+        "race": 0.016029611643304128,
+        "contact": 0.02701052892802839
+      }
+    }
+  },
+  "frozen_joint_sha256": "929866efde01bd363cc14006ebaabfb1ce8e990a5d5d7550bb4ec406a6c7373f",
+  "test_references_sha256": "850162d73cb8b8be3ff25e923d8aed8ccd853c4c8b42008c400416ca9c6c22d4",
+  "metric": "Vig RMSE. Paired game-cluster percentile intervals with 4,000 resamples. Equal weight per unlimited ruleset.",
+  "splits": {
+    "validation": {
+      "draw": {
+        "occurrences": 2000,
+        "games": 676,
+        "inverse_probability_weight": 17.2465,
+        "labels_sha256": "69410eaaf53934fb0ca1d96a6f1c6e7cc3ad049f86bcbce5a1ee263aaae8ab6c"
+      },
+      "source_game_frame": 800,
+      "counts": {
+        "money_on": {
+          "all": {
+            "turns": 2000,
+            "games": 676
+          },
+          "contact": {
+            "turns": 1672,
+            "games": 640
+          },
+          "race": {
+            "turns": 328,
+            "games": 241
+          },
+          "race_below_15": {
+            "turns": 44,
+            "games": 40
+          },
+          "race_15_to_60": {
+            "turns": 225,
+            "games": 184
+          },
+          "race_60_plus": {
+            "turns": 59,
+            "games": 49
+          }
+        },
+        "money_off": {
+          "all": {
+            "turns": 800,
+            "games": 475
+          },
+          "contact": {
+            "turns": 650,
+            "games": 421
+          },
+          "race": {
+            "turns": 150,
+            "games": 129
+          },
+          "race_below_15": {
+            "turns": 20,
+            "games": 19
+          },
+          "race_15_to_60": {
+            "turns": 102,
+            "games": 90
+          },
+          "race_60_plus": {
+            "turns": 28,
+            "games": 26
+          }
+        }
+      },
+      "vig": {
+        "money_on": {
+          "all": {
+            "legacy": {
+              "rmse": 0.028479759412536266,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.02545720695133116,
+              "delta_vs_legacy": -0.0030225524612051066,
+              "delta_vs_legacy_95": [
+                -0.004037155987824608,
+                -0.002074709941755956
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.025535445396873382,
+              "delta_vs_legacy": -0.002944314015662884,
+              "delta_vs_legacy_95": [
+                -0.0040084108938890865,
+                -0.0019322729304396377
+              ]
+            }
+          },
+          "contact": {
+            "legacy": {
+              "rmse": 0.029353375968231257,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.02691157846612878,
+              "delta_vs_legacy": -0.0024417975021024767,
+              "delta_vs_legacy_95": [
+                -0.003294606767718982,
+                -0.0016136140975937137
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.027010529169752225,
+              "delta_vs_legacy": -0.002342846798479032,
+              "delta_vs_legacy_95": [
+                -0.0033603838948426394,
+                -0.001366718964646254
+              ]
+            }
+          },
+          "race": {
+            "legacy": {
+              "rmse": 0.023527592403196483,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.01611894645921546,
+              "delta_vs_legacy": -0.007408645943981024,
+              "delta_vs_legacy_95": [
+                -0.012963277762393106,
+                -0.0021693412925380116
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.01602961247793075,
+              "delta_vs_legacy": -0.007497979925265734,
+              "delta_vs_legacy_95": [
+                -0.012398677920485825,
+                -0.0028904804612923983
+              ]
+            }
+          },
+          "race_below_15": {
+            "legacy": {
+              "rmse": 0.04740907628255956,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.013266830926188786,
+              "delta_vs_legacy": -0.034142245356370775,
+              "delta_vs_legacy_95": [
+                -0.048354898748297764,
+                -0.016850634873528267
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.01709295387640347,
+              "delta_vs_legacy": -0.03031612240615609,
+              "delta_vs_legacy_95": [
+                -0.04314664428544194,
+                -0.015242002387229805
+              ]
+            }
+          },
+          "race_15_to_60": {
+            "legacy": {
+              "rmse": 0.01714411304501651,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.017078488408223645,
+              "delta_vs_legacy": -6.56246367928652e-05,
+              "delta_vs_legacy_95": [
+                -0.002324995536977327,
+                0.0026162505053156796
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.016328362109016878,
+              "delta_vs_legacy": -0.0008157509359996325,
+              "delta_vs_legacy_95": [
+                -0.0021575742113006087,
+                0.0007751946075363856
+              ]
+            }
+          },
+          "race_60_plus": {
+            "legacy": {
+              "rmse": 0.016741389828692315,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.014172002072172962,
+              "delta_vs_legacy": -0.0025693877565193535,
+              "delta_vs_legacy_95": [
+                -0.00540875275891159,
+                0.001641836135119099
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.013921811902185964,
+              "delta_vs_legacy": -0.002819577926506351,
+              "delta_vs_legacy_95": [
+                -0.006306286790275658,
+                0.002051262500082165
+              ]
+            }
+          }
+        },
+        "money_off": {
+          "all": {
+            "legacy": {
+              "rmse": 0.02705952193126345,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.024990528040908195,
+              "delta_vs_legacy": -0.0020689938903552564,
+              "delta_vs_legacy_95": [
+                -0.004104495592001942,
+                -0.00028181046985162176
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.025409050458738567,
+              "delta_vs_legacy": -0.0016504714725248844,
+              "delta_vs_legacy_95": [
+                -0.003731490363674714,
+                0.00022243868741766748
+              ]
+            }
+          },
+          "contact": {
+            "legacy": {
+              "rmse": 0.028125468115188294,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.027292512155799212,
+              "delta_vs_legacy": -0.0008329559593890819,
+              "delta_vs_legacy_95": [
+                -0.002053439030253488,
+                0.0004087095151623941
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.02765826823753837,
+              "delta_vs_legacy": -0.00046719987764992296,
+              "delta_vs_legacy_95": [
+                -0.0019052115329812752,
+                0.0009982592289961953
+              ]
+            }
+          },
+          "race": {
+            "legacy": {
+              "rmse": 0.021847488011945426,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.010148366225602924,
+              "delta_vs_legacy": -0.011699121786342501,
+              "delta_vs_legacy_95": [
+                -0.021163571109114297,
+                -0.0012264871663233933
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.011331079659362414,
+              "delta_vs_legacy": -0.010516408352583011,
+              "delta_vs_legacy_95": [
+                -0.019408309755562368,
+                -0.0007916915387680806
+              ]
+            }
+          },
+          "race_below_15": {
+            "legacy": {
+              "rmse": 0.054397867060964285,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.012668555080555957,
+              "delta_vs_legacy": -0.04172931198040833,
+              "delta_vs_legacy_95": [
+                -0.06492194955293498,
+                -0.0104989394300119
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.015987002989219914,
+              "delta_vs_legacy": -0.03841086407174437,
+              "delta_vs_legacy_95": [
+                -0.05903481965568051,
+                -0.010665170207598655
+              ]
+            }
+          },
+          "race_15_to_60": {
+            "legacy": {
+              "rmse": 0.009734683034140192,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.009144009290530284,
+              "delta_vs_legacy": -0.0005906737436099079,
+              "delta_vs_legacy_95": [
+                -0.0029784973383308526,
+                0.0017230763148955628
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.009945932283919807,
+              "delta_vs_legacy": 0.00021124924977961555,
+              "delta_vs_legacy_95": [
+                -0.00015236189271810715,
+                0.0008158700770833223
+              ]
+            }
+          },
+          "race_60_plus": {
+            "legacy": {
+              "rmse": 0.009907460327774585,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.011510924001668242,
+              "delta_vs_legacy": 0.0016034636738936573,
+              "delta_vs_legacy_95": [
+                -0.00510078292154737,
+                0.005564284400116933
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.012037619021591539,
+              "delta_vs_legacy": 0.0021301586938169536,
+              "delta_vs_legacy_95": [
+                -0.005072283288422399,
+                0.006383926955935406
+              ]
+            }
+          }
+        },
+        "equal_unlimited_rules": {
+          "all": {
+            "legacy": {
+              "rmse": 0.027778718683053722,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.02522494675441677,
+              "delta_vs_legacy": -0.002553771928636952,
+              "delta_vs_legacy_95": [
+                -0.00399899246685889,
+                -0.001285104821835684
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.02547232632516536,
+              "delta_vs_legacy": -0.002306392357888362,
+              "delta_vs_legacy_95": [
+                -0.0038120289972610596,
+                -0.0009312476763954409
+              ]
+            }
+          },
+          "contact": {
+            "legacy": {
+              "rmse": 0.028745979174754247,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.02710271458095161,
+              "delta_vs_legacy": -0.0016432645938026375,
+              "delta_vs_legacy_95": [
+                -0.00255139211624536,
+                -0.0006837894845071751
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.02733631730802139,
+              "delta_vs_legacy": -0.0014096618667328586,
+              "delta_vs_legacy_95": [
+                -0.0024908890788645534,
+                -0.00027427613551308535
+              ]
+            }
+          },
+          "race": {
+            "legacy": {
+              "rmse": 0.02270308719891469,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.013468663111163126,
+              "delta_vs_legacy": -0.009234424087751564,
+              "delta_vs_legacy_95": [
+                -0.01661687545124705,
+                -0.002113480704063691
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.013880595132044048,
+              "delta_vs_legacy": -0.008822492066870642,
+              "delta_vs_legacy_95": [
+                -0.015698513673875907,
+                -0.002282502657615648
+              ]
+            }
+          },
+          "race_below_15": {
+            "legacy": {
+              "rmse": 0.051023271429554054,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.012971142791850673,
+              "delta_vs_legacy": -0.03805212863770338,
+              "delta_vs_legacy_95": [
+                -0.05677590298571437,
+                -0.014721951920168232
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.016549219570695516,
+              "delta_vs_legacy": -0.03447405185885854,
+              "delta_vs_legacy_95": [
+                -0.05143007363770785,
+                -0.013833597917209558
+              ]
+            }
+          },
+          "race_15_to_60": {
+            "legacy": {
+              "rmse": 0.013940671896925954,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.01369831508279638,
+              "delta_vs_legacy": -0.00024235681412957365,
+              "delta_vs_legacy_95": [
+                -0.002102884632578192,
+                0.001878814979329942
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.013519189660617537,
+              "delta_vs_legacy": -0.00042148223630841634,
+              "delta_vs_legacy_95": [
+                -0.0012514455016988796,
+                0.00060628718520303
+              ]
+            }
+          },
+          "race_60_plus": {
+            "legacy": {
+              "rmse": 0.013755578932612573,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.01291020941166054,
+              "delta_vs_legacy": -0.0008453695209520336,
+              "delta_vs_legacy_95": [
+                -0.0047060276465132585,
+                0.0032572289906563413
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.013013860271818452,
+              "delta_vs_legacy": -0.0007417186607941214,
+              "delta_vs_legacy_95": [
+                -0.005133562475228649,
+                0.0038607528427544867
+              ]
+            }
+          }
+        }
+      },
+      "branch_rmse": {
+        "money_on": {
+          "legacy": {
+            "nd": 0.048798135778269865,
+            "dt": 0.1071594630239535
+          },
+          "both_unlimited": {
+            "nd": 0.046784841578194486,
+            "dt": 0.100140990733659
+          },
+          "jacoby_beaver_on_only": {
+            "nd": 0.046811727481642196,
+            "dt": 0.09920463342621373
+          }
+        },
+        "money_off": {
+          "legacy": {
+            "nd": 0.04744842213049115,
+            "dt": 0.10797954607137784
+          },
+          "both_unlimited": {
+            "nd": 0.0470814413195257,
+            "dt": 0.0991227564203007
+          },
+          "jacoby_beaver_on_only": {
+            "nd": 0.04742279635117932,
+            "dt": 0.09794385034115904
+          }
+        }
+      }
+    },
+    "test": {
+      "draw": {
+        "occurrences": 4000,
+        "games": 1359,
+        "inverse_probability_weight": 17.01975,
+        "labels_sha256": "85a4787d1373849e1e754824da10d92c01c57824f4d14e0aeb5487532ca65d2d"
+      },
+      "source_game_frame": 1600,
+      "counts": {
+        "money_on": {
+          "all": {
+            "turns": 4000,
+            "games": 1359
+          },
+          "contact": {
+            "turns": 3302,
+            "games": 1288
+          },
+          "race": {
+            "turns": 698,
+            "games": 495
+          },
+          "race_below_15": {
+            "turns": 64,
+            "games": 59
+          },
+          "race_15_to_60": {
+            "turns": 486,
+            "games": 377
+          },
+          "race_60_plus": {
+            "turns": 148,
+            "games": 131
+          }
+        },
+        "money_off": {
+          "all": {
+            "turns": 4000,
+            "games": 1359
+          },
+          "contact": {
+            "turns": 3302,
+            "games": 1288
+          },
+          "race": {
+            "turns": 698,
+            "games": 495
+          },
+          "race_below_15": {
+            "turns": 64,
+            "games": 59
+          },
+          "race_15_to_60": {
+            "turns": 486,
+            "games": 377
+          },
+          "race_60_plus": {
+            "turns": 148,
+            "games": 131
+          }
+        }
+      },
+      "vig": {
+        "money_on": {
+          "all": {
+            "legacy": {
+              "rmse": 0.02950972313491122,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.026480245705510448,
+              "delta_vs_legacy": -0.003029477429400771,
+              "delta_vs_legacy_95": [
+                -0.003661243465754728,
+                -0.002388936810853135
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.026398401905876792,
+              "delta_vs_legacy": -0.003111321229034427,
+              "delta_vs_legacy_95": [
+                -0.003845981439263508,
+                -0.0023854834058747113
+              ]
+            }
+          },
+          "contact": {
+            "legacy": {
+              "rmse": 0.03174164188132268,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.028548838686419206,
+              "delta_vs_legacy": -0.0031928031949034763,
+              "delta_vs_legacy_95": [
+                -0.0038580853605290656,
+                -0.0025327222246692106
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.028455511267386584,
+              "delta_vs_legacy": -0.003286130613936098,
+              "delta_vs_legacy_95": [
+                -0.004087226976134141,
+                -0.0024861483788203888
+              ]
+            }
+          },
+          "race": {
+            "legacy": {
+              "rmse": 0.014970120076097462,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.012755365744555972,
+              "delta_vs_legacy": -0.0022147543315414898,
+              "delta_vs_legacy_95": [
+                -0.0048009009270780405,
+                0.00044689544950941477
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.012769718141258652,
+              "delta_vs_legacy": -0.00220040193483881,
+              "delta_vs_legacy_95": [
+                -0.003897750824897312,
+                -0.0003718430620620276
+              ]
+            }
+          },
+          "race_below_15": {
+            "legacy": {
+              "rmse": 0.03215326462776611,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.021756474121937677,
+              "delta_vs_legacy": -0.010396790505828434,
+              "delta_vs_legacy_95": [
+                -0.022955993191081676,
+                0.0026080562611023434
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.022100129068855112,
+              "delta_vs_legacy": -0.010053135558910999,
+              "delta_vs_legacy_95": [
+                -0.018350554168609166,
+                -0.00039609203475354576
+              ]
+            }
+          },
+          "race_15_to_60": {
+            "legacy": {
+              "rmse": 0.012440468609633472,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.012058752943000448,
+              "delta_vs_legacy": -0.0003817156666330243,
+              "delta_vs_legacy_95": [
+                -0.002741263819779883,
+                0.001730640019532117
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.011916097102683028,
+              "delta_vs_legacy": -0.0005243715069504443,
+              "delta_vs_legacy_95": [
+                -0.0016914699216202637,
+                0.0005951327387591056
+              ]
+            }
+          },
+          "race_60_plus": {
+            "legacy": {
+              "rmse": 0.010082010441408698,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.009226559558729657,
+              "delta_vs_legacy": -0.0008554508826790416,
+              "delta_vs_legacy_95": [
+                -0.0027696916456597556,
+                0.0014099377661742345
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.009569262649563847,
+              "delta_vs_legacy": -0.000512747791844851,
+              "delta_vs_legacy_95": [
+                -0.002639081900979303,
+                0.001963716873752943
+              ]
+            }
+          }
+        },
+        "money_off": {
+          "all": {
+            "legacy": {
+              "rmse": 0.026981492924643816,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.025401532320052458,
+              "delta_vs_legacy": -0.001579960604591358,
+              "delta_vs_legacy_95": [
+                -0.0021916958248212495,
+                -0.000960129160630571
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.025606994650454747,
+              "delta_vs_legacy": -0.001374498274189069,
+              "delta_vs_legacy_95": [
+                -0.0020637997216027635,
+                -0.0006828746945605328
+              ]
+            }
+          },
+          "contact": {
+            "legacy": {
+              "rmse": 0.028888027654921992,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.027335695092296435,
+              "delta_vs_legacy": -0.0015523325626255573,
+              "delta_vs_legacy_95": [
+                -0.002184066805257358,
+                -0.0009161443593153992
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.0275655314164041,
+              "delta_vs_legacy": -0.0013224962385178923,
+              "delta_vs_legacy_95": [
+                -0.0020755591721933605,
+                -0.0005734096676766356
+              ]
+            }
+          },
+          "race": {
+            "legacy": {
+              "rmse": 0.014970120076097462,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.012755365744555972,
+              "delta_vs_legacy": -0.0022147543315414898,
+              "delta_vs_legacy_95": [
+                -0.0048009009270780405,
+                0.00044689544950941477
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.012769718141258652,
+              "delta_vs_legacy": -0.00220040193483881,
+              "delta_vs_legacy_95": [
+                -0.003897750824897312,
+                -0.0003718430620620276
+              ]
+            }
+          },
+          "race_below_15": {
+            "legacy": {
+              "rmse": 0.03215326462776611,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.021756474121937677,
+              "delta_vs_legacy": -0.010396790505828434,
+              "delta_vs_legacy_95": [
+                -0.022955993191081676,
+                0.0026080562611023434
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.022100129068855112,
+              "delta_vs_legacy": -0.010053135558910999,
+              "delta_vs_legacy_95": [
+                -0.018350554168609166,
+                -0.00039609203475354576
+              ]
+            }
+          },
+          "race_15_to_60": {
+            "legacy": {
+              "rmse": 0.012440468609633472,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.012058752943000448,
+              "delta_vs_legacy": -0.0003817156666330243,
+              "delta_vs_legacy_95": [
+                -0.002741263819779883,
+                0.001730640019532117
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.011916097102683028,
+              "delta_vs_legacy": -0.0005243715069504443,
+              "delta_vs_legacy_95": [
+                -0.0016914699216202637,
+                0.0005951327387591056
+              ]
+            }
+          },
+          "race_60_plus": {
+            "legacy": {
+              "rmse": 0.010082010441408698,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.009226559558729657,
+              "delta_vs_legacy": -0.0008554508826790416,
+              "delta_vs_legacy_95": [
+                -0.0027696916456597556,
+                0.0014099377661742345
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.009569262649563847,
+              "delta_vs_legacy": -0.000512747791844851,
+              "delta_vs_legacy_95": [
+                -0.002639081900979303,
+                0.001963716873752943
+              ]
+            }
+          }
+        },
+        "equal_unlimited_rules": {
+          "all": {
+            "legacy": {
+              "rmse": 0.028273881232877444,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.02594649549390894,
+              "delta_vs_legacy": -0.0023273857389685022,
+              "delta_vs_legacy_95": [
+                -0.002942045754506013,
+                -0.001702259648568974
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.026005708971422195,
+              "delta_vs_legacy": -0.0022681722614552487,
+              "delta_vs_legacy_95": [
+                -0.0029585946996644546,
+                -0.0015660949075494955
+              ]
+            }
+          },
+          "contact": {
+            "legacy": {
+              "rmse": 0.030348393459239946,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.02794884985578284,
+              "delta_vs_legacy": -0.0023995436034571042,
+              "delta_vs_legacy_95": [
+                -0.0030458222093907384,
+                -0.001769714082482715
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.028014055791308817,
+              "delta_vs_legacy": -0.0023343376679311294,
+              "delta_vs_legacy_95": [
+                -0.0031033334536367902,
+                -0.0015754820398551149
+              ]
+            }
+          },
+          "race": {
+            "legacy": {
+              "rmse": 0.014970120076097462,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.012755365744555972,
+              "delta_vs_legacy": -0.0022147543315414898,
+              "delta_vs_legacy_95": [
+                -0.0048009009270780405,
+                0.00044689544950941477
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.012769718141258652,
+              "delta_vs_legacy": -0.00220040193483881,
+              "delta_vs_legacy_95": [
+                -0.003897750824897312,
+                -0.0003718430620620276
+              ]
+            }
+          },
+          "race_below_15": {
+            "legacy": {
+              "rmse": 0.03215326462776611,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.021756474121937677,
+              "delta_vs_legacy": -0.010396790505828434,
+              "delta_vs_legacy_95": [
+                -0.022955993191081676,
+                0.0026080562611023434
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.022100129068855112,
+              "delta_vs_legacy": -0.010053135558910999,
+              "delta_vs_legacy_95": [
+                -0.018350554168609166,
+                -0.00039609203475354576
+              ]
+            }
+          },
+          "race_15_to_60": {
+            "legacy": {
+              "rmse": 0.012440468609633472,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.012058752943000448,
+              "delta_vs_legacy": -0.0003817156666330243,
+              "delta_vs_legacy_95": [
+                -0.002741263819779883,
+                0.001730640019532117
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.011916097102683028,
+              "delta_vs_legacy": -0.0005243715069504443,
+              "delta_vs_legacy_95": [
+                -0.0016914699216202637,
+                0.0005951327387591056
+              ]
+            }
+          },
+          "race_60_plus": {
+            "legacy": {
+              "rmse": 0.010082010441408698,
+              "delta_vs_legacy": 0.0,
+              "delta_vs_legacy_95": [
+                0.0,
+                0.0
+              ]
+            },
+            "both_unlimited": {
+              "rmse": 0.009226559558729657,
+              "delta_vs_legacy": -0.0008554508826790416,
+              "delta_vs_legacy_95": [
+                -0.0027696916456597556,
+                0.0014099377661742345
+              ]
+            },
+            "jacoby_beaver_on_only": {
+              "rmse": 0.009569262649563847,
+              "delta_vs_legacy": -0.000512747791844851,
+              "delta_vs_legacy_95": [
+                -0.002639081900979303,
+                0.001963716873752943
+              ]
+            }
+          }
+        }
+      },
+      "branch_rmse": {
+        "money_on": {
+          "legacy": {
+            "nd": 0.050920538479881455,
+            "dt": 0.10586210323927606
+          },
+          "both_unlimited": {
+            "nd": 0.048360280189670576,
+            "dt": 0.09699913680741616
+          },
+          "jacoby_beaver_on_only": {
+            "nd": 0.04821790541367855,
+            "dt": 0.09586566155978853
+          }
+        },
+        "money_off": {
+          "legacy": {
+            "nd": 0.04861480888331168,
+            "dt": 0.10589032885626505
+          },
+          "both_unlimited": {
+            "nd": 0.04746720430634373,
+            "dt": 0.09696451561905024
+          },
+          "jacoby_beaver_on_only": {
+            "nd": 0.04753791695675832,
+            "dt": 0.09581687716665718
+          }
+        }
+      }
+    }
+  }
+}

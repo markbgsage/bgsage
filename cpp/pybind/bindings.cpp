@@ -146,7 +146,7 @@ static OnePlyCubeAnalysis analyze_one_ply_cube(const Board& board, const CubeInf
         x = ci.cube_x_override;
     } else {
         const auto [pp, op] = pip_counts(board);
-        x = cube_efficiency(probs, race, pp, op);
+        x = cube_efficiency(probs, race, pp, op, strategy.cube_vig_model(), !ci.is_money());
     }
     const auto decision = evaluate_cube_vig_1ply(board, probs, ci, strategy, x);
     return {probs, decision, cube_vig_cubeless(probs, ci, strategy.cube_vig_model()), x, race};
@@ -2973,16 +2973,18 @@ PYBIND11_MODULE(bgbot_cpp, m) {
     m.def("post_move_cubeful_equity_1ply", [](const std::vector<int>& board,
             const std::array<float, NUM_OUTPUTS>& probs, int cube_value, CubeOwner owner,
             int away1, int away2, bool is_crawford, bool jacoby, bool beaver,
-            int max_cube_value, float cube_x_override) {
+            int max_cube_value, float cube_x_override, const std::shared_ptr<Strategy>& loaded_strategy) {
         const CubeInfo cube{cube_value, owner, {away1, away2, is_crawford},
                             cube_x_override, jacoby, beaver, max_cube_value};
-        return post_move_cubeful_equity_1ply(list_to_board(board), probs, cube);
+        const auto mode = loaded_strategy ? loaded_strategy->cube_vig_model() : CubeVigModel::Janowski;
+        return post_move_cubeful_equity_1ply(list_to_board(board), probs, cube, -1.f, mode);
     }, "Mover equity after a checker play, including the next player's cube option. "
        "Board, probabilities, owner and scores are mover-relative.",
        py::arg("board"), py::arg("probs"), py::arg("cube_value") = 1,
        py::arg("owner") = CubeOwner::CENTERED, py::arg("away1") = 0, py::arg("away2") = 0,
        py::arg("is_crawford") = false, py::arg("jacoby") = true, py::arg("beaver") = true,
-       py::arg("max_cube_value") = 0, py::arg("cube_x_override") = -1.0f);
+       py::arg("max_cube_value") = 0, py::arg("cube_x_override") = -1.0f,
+       py::arg("loaded_strategy") = nullptr);
 
     m.def("post_move_evaluate_1ply", [](const std::vector<int>& board,
             std::array<float, NUM_OUTPUTS> probs, int cube_value, CubeOwner owner,
@@ -3197,7 +3199,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             x = cube_x_override;
         } else {
             auto [pp, op] = pip_counts(board);
-            x = cube_efficiency(pre_roll_probs, race, pp, op);
+            x = cube_efficiency(pre_roll_probs, race, pp, op, CubeVigModel::Janowski, away1 != 0 || away2 != 0);
         }
         CubeInfo ci{cube_value, owner, {away1, away2, is_crawford}, cube_x_override, jacoby, beaver, max_cube_value};
         auto cd = cube_decision_1ply(pre_roll_probs, ci, x);
@@ -3306,18 +3308,21 @@ PYBIND11_MODULE(bgbot_cpp, m) {
 
     m.def("cube_efficiency",
           [](const std::vector<float>& probs_vec, bool is_race_pos,
-             int player_pips, int opponent_pips) {
+             int player_pips, int opponent_pips, bool is_match) {
               std::array<float, NUM_OUTPUTS> probs{};
               for (size_t i = 0; i < std::min(probs_vec.size(), probs.size()); ++i) {
                   probs[i] = probs_vec[i];
               }
-              return cube_efficiency(probs, is_race_pos, player_pips, opponent_pips);
+              return cube_efficiency(probs, is_race_pos, player_pips, opponent_pips, CubeVigModel::Janowski, is_match);
           },
-          "Cube life index (Janowski x). Current impl: 0.68 for contact, "
-          "clamp(0.55 + 0.00125*avg_pips, 0.6, 0.7) for race; probs reserved "
-          "for a future ML-based formula.",
+          "Regular Janowski cube life for a contact or pure-race position. "
+          "The race index depends on the average of both pip counts.",
           py::arg("probs"), py::arg("is_race"),
-          py::arg("player_pips"), py::arg("opponent_pips"));
+          py::arg("player_pips"), py::arg("opponent_pips"), py::arg("is_match") = false);
+
+    m.def("fitted_reference_cube_life", &ridge_detail::reference_cube_life,
+          "Janowski interpolation used to train the ridge and branch_net residuals.",
+          py::arg("is_race"), py::arg("player_pips"), py::arg("opponent_pips"));
 
     m.def("pip_counts",
           [](const std::vector<int>& board) {
@@ -3332,11 +3337,12 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                                     int away1, int away2, bool is_crawford,
                                     bool jacoby) {
         CubeInfo ci{cube_value, owner, {away1, away2, is_crawford}, -1.0f, jacoby};
+        if (cube_x < 0.f) cube_x = cube_efficiency(probs, false, 0, 0, CubeVigModel::Janowski, !ci.is_money());
         return cube_decision_1ply(probs, ci, cube_x);
     }, "Compute 1-ply cube decision from cubeless pre-roll probs (Janowski).\n"
        "Returns CubeDecision with equity_nd, equity_dt, equity_dp, should_double, should_take, optimal_equity.",
        py::arg("probs"), py::arg("cube_value") = 1,
-       py::arg("owner") = CubeOwner::CENTERED, py::arg("cube_x") = 0.68f,
+       py::arg("owner") = CubeOwner::CENTERED, py::arg("cube_x") = -1.f,
        py::arg("away1") = 0, py::arg("away2") = 0, py::arg("is_crawford") = false,
        py::arg("jacoby") = true);
 
@@ -3378,7 +3384,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             x = cube_x_override;
         } else {
             auto [pp, op] = pip_counts(board);
-            x = cube_efficiency(pre_roll_probs, race, pp, op);
+            x = cube_efficiency(pre_roll_probs, race, pp, op, CubeVigModel::Janowski, away1 != 0 || away2 != 0);
         }
 
         // Cube decision
@@ -3818,7 +3824,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 out.cubeless_equity = cubeless_equity(out.probs);
 
                 auto [_pp, _op] = pip_counts(inp.board);
-                const float x = cube_efficiency(out.probs, race, _pp, _op);
+                const float x = cube_efficiency(out.probs, race, _pp, _op, strategy->cube_vig_model(), !inp.match.is_money());
                 out.cubeful_equity = cl2cf(out.probs, ci, x);
 
                 // Cube decision
@@ -3951,7 +3957,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 out.probs = invert_probs(post_probs);
 
                 auto [_pp, _op] = pip_counts(inp.board);
-                float x = cube_efficiency(out.probs, race, _pp, _op);
+                float x = cube_efficiency(out.probs, race, _pp, _op, strategy.cube_vig_model(), !inp.match.is_money());
                 CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver, inp.max_cube_value};
                 out.cube_decision = evaluate_cube_vig_1ply(inp.board, out.probs, ci, strategy, x);
                 out.cubeless_equity = cube_vig_cubeless(out.probs, ci, strategy.cube_vig_model());
@@ -4080,7 +4086,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 out.probs = invert_probs(post_probs);
 
                 auto [_pp, _op] = pip_counts(inp.board);
-                float x = cube_efficiency(out.probs, race, _pp, _op);
+                float x = cube_efficiency(out.probs, race, _pp, _op, strategy.cube_vig_model(), !inp.match.is_money());
                 CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver, inp.max_cube_value};
                 out.cube_decision = evaluate_cube_vig_1ply(inp.board, out.probs, ci, strategy, x);
                 out.cubeless_equity = cube_vig_cubeless(out.probs, ci, strategy.cube_vig_model());
@@ -4428,7 +4434,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                     strategy->n_plies(), MoveFilters::TINY, 1));
                 out.cubeless_equity = cubeless_equity(out.probs);
 
-                out.cubeful_equity = post_move_cubeful_equity_1ply(inp.board, out.probs, ci);
+                out.cubeful_equity = post_move_cubeful_equity_1ply(inp.board, out.probs, ci, -1.f, strategy->cube_vig_model());
             };
 
             if (n_threads <= 1) {

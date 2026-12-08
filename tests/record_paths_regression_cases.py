@@ -8,6 +8,7 @@ recording hooks to the trial loop. These cases pin production behavior with
 recording off. The current fixtures include the next roller's cube option
 when scoring checker plays and valuing the paired roll-luck controls. They also
 cover S11's board-bounded checker probabilities and final cubeless estimates.
+Unlimited fixtures use the rollout-calibrated Janowski contact and race indices.
 
 Capture after verifying an intended change in play or evaluation:
 

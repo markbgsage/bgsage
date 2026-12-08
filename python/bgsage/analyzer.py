@@ -1659,6 +1659,7 @@ class BgBotAnalyzer:
             cf_eq = bgbot_cpp.post_move_cubeful_equity_1ply(
                 board, probs_list, cube_value, owner, away1, away2,
                 is_crawford, jacoby, beaver, max_cube_value,
+                **({"loaded_strategy": inner._strategy_1ply} if inner._cube_vig_kwargs else {}),
             )
 
         return PostMoveAnalysis(

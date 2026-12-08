@@ -145,7 +145,7 @@ extern "C" char* bgsage_mobile_analyze_with_cube_limit(BgsageMobileEngine* e, in
             if(r.ply==1) {
                 p=invert_probs(e->strategy->evaluate_probs(flip(board),is_race(board)));
                 auto [pp,op]=pip_counts(board);
-                cd=evaluate_cube_vig_1ply(board,p,ci,*e->strategy,cube_efficiency(p,is_race(board),pp,op));
+                cd=evaluate_cube_vig_1ply(board,p,ci,*e->strategy,cube_efficiency(p,is_race(board),pp,op,e->strategy->cube_vig_model(),!ci.is_money()));
             } else {
                 PubEval prefilter;
                 cd=cube_decision_nply(board,ci,*e->strategy,r.ply,filter,1,&prefilter,&p);

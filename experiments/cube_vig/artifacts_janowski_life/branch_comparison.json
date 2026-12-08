@@ -1,0 +1,284 @@
+{
+  "model": "stage11r3",
+  "method": "Public scalar 1P. S11R3 checker probabilities, score-normalized fixed-stake anchor, original occurrence weights. Paired 95% game-cluster intervals for branch_net RMSE minus Janowski RMSE, 10000 draws.",
+  "benchmark": {
+    "money_on": {
+      "vig_rmse": {
+        "all": {
+          "n": 4000,
+          "janowski": 0.02648024569056647,
+          "branch_net": 0.021433372709917683,
+          "difference95": [
+            -0.0057726905698809484,
+            -0.004324757550426342
+          ]
+        },
+        "contact": {
+          "n": 3302,
+          "janowski": 0.028548838686419217,
+          "branch_net": 0.023035440136120654,
+          "difference95": [
+            -0.006282099991935245,
+            -0.004746980487504179
+          ]
+        },
+        "race": {
+          "n": 698,
+          "janowski": 0.01275536556676888,
+          "branch_net": 0.011061992701891173,
+          "difference95": [
+            -0.004314042038019841,
+            0.0010479487222868115
+          ]
+        }
+      },
+      "legal_offers": 2583,
+      "max_probability_delta": 0.0,
+      "differing_probability_rows": 0,
+      "wrong_offers": {
+        "janowski": 24,
+        "branch_net": 25
+      },
+      "mean_offer_regret_per_legal_turn": {
+        "janowski": 0.00030645508603259567,
+        "branch_net": 0.0003567381516427805
+      }
+    },
+    "money_off": {
+      "vig_rmse": {
+        "all": {
+          "n": 4000,
+          "janowski": 0.025401532304473833,
+          "branch_net": 0.02256490684011173,
+          "difference95": [
+            -0.0036627862789019006,
+            -0.0019985045439178868
+          ]
+        },
+        "contact": {
+          "n": 3302,
+          "janowski": 0.027335695092296428,
+          "branch_net": 0.024309279673736268,
+          "difference95": [
+            -0.003919839027437099,
+            -0.002113719003877841
+          ]
+        },
+        "race": {
+          "n": 698,
+          "janowski": 0.01275536556676888,
+          "branch_net": 0.011061992701891173,
+          "difference95": [
+            -0.004314042038019841,
+            0.0010479487222868115
+          ]
+        }
+      },
+      "legal_offers": 2583,
+      "max_probability_delta": 0.0,
+      "differing_probability_rows": 0,
+      "wrong_offers": {
+        "janowski": 28,
+        "branch_net": 28
+      },
+      "mean_offer_regret_per_legal_turn": {
+        "janowski": 0.0003769013466781486,
+        "branch_net": 0.0004227536099851478
+      }
+    },
+    "match_2_4": {
+      "vig_rmse": {
+        "all": {
+          "n": 4000,
+          "janowski": 0.08253221019938094,
+          "branch_net": 0.03837768906735616,
+          "difference95": [
+            -0.04720949300096244,
+            -0.04110386937523017
+          ]
+        },
+        "contact": {
+          "n": 3302,
+          "janowski": 0.08723077794595421,
+          "branch_net": 0.04180293254690666,
+          "difference95": [
+            -0.048715152226419194,
+            -0.04220253260174029
+          ]
+        },
+        "race": {
+          "n": 698,
+          "janowski": 0.05511977079981757,
+          "branch_net": 0.01317678141822994,
+          "difference95": [
+            -0.05044924076862267,
+            -0.033146974299151546
+          ]
+        }
+      },
+      "legal_offers": 1108,
+      "max_probability_delta": 0.0,
+      "differing_probability_rows": 0,
+      "wrong_offers": {
+        "janowski": 6,
+        "branch_net": 1
+      },
+      "mean_offer_regret_per_legal_turn": {
+        "janowski": 0.0014649956026501173,
+        "branch_net": 3.657301733209768e-05
+      }
+    },
+    "match_5_3": {
+      "vig_rmse": {
+        "all": {
+          "n": 4000,
+          "janowski": 0.03108682947313668,
+          "branch_net": 0.02928602767844174,
+          "difference95": [
+            -0.0027836931909190153,
+            -0.0008349379138947811
+          ]
+        },
+        "contact": {
+          "n": 3302,
+          "janowski": 0.033493687698768676,
+          "branch_net": 0.031840831549619204,
+          "difference95": [
+            -0.0027497285502328895,
+            -0.0005778415995150218
+          ]
+        },
+        "race": {
+          "n": 698,
+          "janowski": 0.015201169219161698,
+          "branch_net": 0.010904033333924135,
+          "difference95": [
+            -0.005712370485114393,
+            -0.002774291838427234
+          ]
+        }
+      },
+      "legal_offers": 2555,
+      "max_probability_delta": 0.0,
+      "differing_probability_rows": 0,
+      "wrong_offers": {
+        "janowski": 238,
+        "branch_net": 210
+      },
+      "mean_offer_regret_per_legal_turn": {
+        "janowski": 0.0010574212962230249,
+        "branch_net": 0.0008630071169789699
+      }
+    },
+    "match_3_7": {
+      "vig_rmse": {
+        "all": {
+          "n": 4000,
+          "janowski": 0.046841849573431064,
+          "branch_net": 0.03248580108621421,
+          "difference95": [
+            -0.01661903613923834,
+            -0.012080295741393408
+          ]
+        },
+        "contact": {
+          "n": 3302,
+          "janowski": 0.04906798863220858,
+          "branch_net": 0.034894745803684804,
+          "difference95": [
+            -0.016592392429344984,
+            -0.011777491639154545
+          ]
+        },
+        "race": {
+          "n": 698,
+          "janowski": 0.034411078317685334,
+          "branch_net": 0.016954809426650137,
+          "difference95": [
+            -0.024153272685031958,
+            -0.010424558304136257
+          ]
+        }
+      },
+      "legal_offers": 2351,
+      "max_probability_delta": 0.0,
+      "differing_probability_rows": 0,
+      "wrong_offers": {
+        "janowski": 8,
+        "branch_net": 7
+      },
+      "mean_offer_regret_per_legal_turn": {
+        "janowski": 4.436142238745127e-05,
+        "branch_net": 3.227093330295681e-05
+      }
+    }
+  },
+  "fresh_races": {
+    "money_on": {
+      "vig_rmse": {
+        "all": {
+          "n": 1600,
+          "janowski": 0.013025350455535625,
+          "branch_net": 0.012129848881013407,
+          "difference95": [
+            -0.003385578321417715,
+            0.0017937019949035111
+          ]
+        },
+        "race": {
+          "n": 1600,
+          "janowski": 0.013025350455535625,
+          "branch_net": 0.012129848881013407,
+          "difference95": [
+            -0.003385578321417715,
+            0.0017937019949035111
+          ]
+        }
+      },
+      "legal_offers": 767,
+      "max_probability_delta": 0.024177908897399902,
+      "differing_probability_rows": 11,
+      "wrong_offers": {
+        "janowski": 4,
+        "branch_net": 5
+      },
+      "mean_offer_regret_per_legal_turn": {
+        "janowski": 0.0004922012170725726,
+        "branch_net": 0.0005105801480379068
+      }
+    },
+    "money_off": {
+      "vig_rmse": {
+        "all": {
+          "n": 1600,
+          "janowski": 0.013025622442814189,
+          "branch_net": 0.012129918892238929,
+          "difference95": [
+            -0.0033857140799142347,
+            0.0017936961860549334
+          ]
+        },
+        "race": {
+          "n": 1600,
+          "janowski": 0.013025622442814189,
+          "branch_net": 0.012129918892238929,
+          "difference95": [
+            -0.0033857140799142347,
+            0.0017936961860549334
+          ]
+        }
+      },
+      "legal_offers": 767,
+      "max_probability_delta": 0.024177908897399902,
+      "differing_probability_rows": 11,
+      "wrong_offers": {
+        "janowski": 4,
+        "branch_net": 5
+      },
+      "mean_offer_regret_per_legal_turn": {
+        "janowski": 0.0004922012170725726,
+        "branch_net": 0.0005105801480379068
+      }
+    }
+  }
+}

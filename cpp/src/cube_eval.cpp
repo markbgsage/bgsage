@@ -68,11 +68,11 @@ public:
 
 float resolve_cube_x_local(
     const std::array<float, NUM_OUTPUTS>& probs,
-    const CubeInfo& cube, const Board& board, bool race)
+    const CubeInfo& cube, const Board& board, bool race, CubeVigModel mode)
 {
     if (cube.cube_x_override >= 0.0f) return cube.cube_x_override;
     auto [pp, op] = pip_counts(board);
-    return cube_efficiency(probs, race, pp, op);
+    return cube_efficiency(probs, race, pp, op, mode, !cube.is_money());
 }
 
 int make_cube_pos_local(
@@ -544,7 +544,7 @@ void leaf_from_post_probs(
     bool race = is_race(board);
     auto pre_roll_probs = invert_probs(post_probs);
     clamp_probs_to_board(pre_roll_probs, board);
-    float default_x = (cci > 0 && aci_in[0].cube_value > 0) ? aci_in[0].cube_x_override : -1.f;
+    std::array<float, 2> automatic_life{-1.f, -1.f};
 
     CubeScratch<CubeInfo, EVAL_MAX_CCI * 2> cube_scratch;
     auto* aci = cube_scratch.storage(3 * cci);
@@ -597,7 +597,9 @@ void leaf_from_post_probs(
                 }
             }
         } else {
-            if (default_x < 0.f) default_x = resolve_cube_x_local(pre_roll_probs, CubeInfo{}, board, race);
+            float& default_x = automatic_life[!aci[i].is_money()];
+            if (aci[i].cube_x_override < 0.f && default_x < 0.f)
+                default_x = resolve_cube_x_local(pre_roll_probs, aci[i], board, race, strategy.cube_vig_model());
             const float x = aci[i].cube_x_override >= 0.f ? aci[i].cube_x_override : default_x;
             arCf[i] = aci[i].is_money() ? cl2cf_money(pre_roll_probs, aci[i].owner, x, aci[i].jacoby_active())
                                         : cl2cf_match(pre_roll_probs, aci[i], x);
@@ -1249,7 +1251,7 @@ void eval_pre_roll_1ply_multi(
             const auto cd = evaluate_cube_vig_1ply(board, reported_probs, cube, strategy, -1.f);
             out[i] = fixed_root ? cd.equity_nd : cd.optimal_equity;
         } else {
-            const float x = resolve_cube_x_local(pre_roll_probs, cube, board, race);
+            const float x = resolve_cube_x_local(pre_roll_probs, cube, board, race, strategy.cube_vig_model());
             out[i] = fixed_root ? cl2cf(pre_roll_probs, cube, x)
                                 : cube_decision_1ply(pre_roll_probs, cube, x).optimal_equity;
         }
@@ -1428,7 +1430,7 @@ static void cube_decision_nply_multi_impl(
                 reported_probs = raw_probs;
                 out[i] = evaluate_cube_vig_1ply(board, reported_probs, cubes[i], strategy, -1.f);
             } else {
-                const float x = resolve_cube_x_local(pre_roll_probs, cubes[i], board, race);
+                const float x = resolve_cube_x_local(pre_roll_probs, cubes[i], board, race, strategy.cube_vig_model());
                 out[i] = cube_decision_1ply(pre_roll_probs, cubes[i], x);
             }
         }

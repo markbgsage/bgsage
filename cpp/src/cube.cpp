@@ -654,20 +654,26 @@ float cube_efficiency(
     const std::array<float, NUM_OUTPUTS>& /*probs*/,
     bool is_race_pos,
     int player_pips,
-    int opponent_pips)
+    int opponent_pips,
+    CubeVigModel mode,
+    bool is_match)
 {
-    // Current implementation ignores probs; reserved for a future ML formula
-    // trained on (probs, is_race, pips) -> implied Janowski cube life index.
-    if (!is_race_pos) {
-        return 0.68f;  // Contact/crashed
+    if (mode != CubeVigModel::Janowski || is_match)
+        return ridge_detail::reference_cube_life(is_race_pos, player_pips, opponent_pips);
+    // Calibrated on unlimited rollouts with both Jacoby/beaver settings.
+    // See experiments/cube_vig/artifacts_janowski_life/joint_fit.json.
+    if (!is_race_pos) return 0.758706102f;
+    constexpr std::array<float, 5> pips{0.f, 15.f, 35.f, 60.f, 90.f};
+    constexpr std::array<float, 5> life{0.f, .423252042f, .581221225f, .686341074f, .740386354f};
+    const float average = 0.5f * (static_cast<float>(player_pips) + static_cast<float>(opponent_pips));
+    if (average <= 0.f) return life.front();
+    for (size_t i = 1; i < pips.size(); ++i) {
+        if (average < pips[i]) {
+            const float proportion = (average - pips[i-1]) / (pips[i] - pips[i-1]);
+            return life[i-1] + proportion * (life[i] - life[i-1]);
+        }
     }
-    // Race: linear in average pip count (both players), clamped to [0.6, 0.7].
-    // Using the average instead of just the roller's pips makes the Janowski
-    // cubeful conversion perspective-independent, eliminating a systematic
-    // bias at odd ply levels in N-ply match play evaluation.
-    float avg_pips = static_cast<float>(player_pips + opponent_pips) * 0.5f;
-    float x = 0.55f + 0.00125f * avg_pips;
-    return std::clamp(x, 0.6f, 0.7f);
+    return life.back();
 }
 
 // Money game cube decision (1-ply / raw NN).
@@ -851,7 +857,7 @@ CubeDecision cube_decision_1ply(
         x = cube.cube_x_override;
     } else {
         auto [pp, op] = pip_counts(board);
-        x = cube_efficiency(probs, is_race_pos, pp, op);
+        x = cube_efficiency(probs, is_race_pos, pp, op, CubeVigModel::Janowski, !cube.is_money());
     }
     return cube_decision_1ply(probs, cube, x);
 }
@@ -1155,7 +1161,7 @@ CubeDecision evaluate_cube_vig_1ply(
     const CubeInfo& cube, const Strategy& strategy, float cube_x)
 {
     if (!fitted_cube_vig_supported(cube, strategy.cube_vig_model()))
-        return cube_decision_1ply(roller_probs, cube, cube_x);
+        return cube_decision_1ply(roller_probs, cube, cube.cube_x_override >= 0.f ? cube.cube_x_override : cube_x);
     const auto fit = fitted_cube_vig(board, roller_probs, cube, strategy);
     if (fit.exact_outcome)
         roller_probs = terminal_probs(static_cast<GameResult>(fit.exact_outcome));
@@ -1183,7 +1189,7 @@ float checker_vig_from_endpoint_probs(const Board& endpoint, Probabilities& move
 float evaluate_checker_vig_1ply(const Board& endpoint, Probabilities& mover_probs,
                                 const CubeInfo& cube, const Strategy& strategy, float cube_x) {
     if (!fitted_cube_vig_supported(cube, strategy.cube_vig_model()))
-        return post_move_cubeful_equity_1ply(endpoint, mover_probs, cube, cube_x);
+        return post_move_cubeful_equity_1ply(endpoint, mover_probs, cube, cube_x, strategy.cube_vig_model());
     if (is_dead_cube(cube)) return fixed_checker_value(endpoint, mover_probs, cube);
     const auto canonical = invert_probs(strategy.evaluate_probs(endpoint, is_race(endpoint)));
     return apply_checker_vig(endpoint, mover_probs, canonical, cube, strategy);
@@ -1191,13 +1197,13 @@ float evaluate_checker_vig_1ply(const Board& endpoint, Probabilities& mover_prob
 
 float post_move_cubeful_equity_1ply(
     const Board& board, const std::array<float, NUM_OUTPUTS>& probs,
-    const CubeInfo& cube, float cube_x)
+    const CubeInfo& cube, float cube_x, CubeVigModel mode)
 {
     const GameResult result = check_game_over(board);
     if (result == GameResult::NOT_OVER && cube_x < 0.0f && cube.cube_x_override < 0.0f
             && !cube_is_dead(cube)) {
         const auto [mover_pips, next_pips] = pip_counts(board);
-        cube_x = cube_efficiency(invert_probs(probs), is_race(board), next_pips, mover_pips);
+        cube_x = cube_efficiency(invert_probs(probs), is_race(board), next_pips, mover_pips, mode, !cube.is_money());
     }
     return post_move_cubeful_equity_1ply(probs, cube, cube_x, result);
 }

@@ -14,10 +14,10 @@ from pathlib import Path
 
 import numpy as np
 
-from features import OWNERS, REPO, native
+from features import OWNERS, REFERENCE_MODEL, REPO, native, reference_cube_life
 from network_routes import OnePlyRouter
 from perspective_timing import FLIP, roller_action
-from bgsage import BgBotAnalyzer
+from bgsage import BgBotAnalyzer, WeightConfig
 
 OUT = REPO / "logs" / "cube_vig_population"
 TOL = 1e-6
@@ -49,7 +49,8 @@ def run(population):
     for path, expected in provenance["inputs"].items():
         assert sha(REPO / path) == expected
 
-    analyzer = BgBotAnalyzer(eval_level="1ply", cubeful=True)
+    analyzer = BgBotAnalyzer(weights=WeightConfig.from_model(REFERENCE_MODEL), eval_level="1ply", cubeful=True,
+                             cube_vig="janowski")
     strategy = analyzer._analyzer._inner._strategy_1ply
     router = OnePlyRouter()
 
@@ -84,12 +85,12 @@ def run(population):
             inv = native.invert_probs_py(probs)
             race = native.is_race(b)
             pp, op = native.pip_counts(b)
-            x = native.cube_efficiency(inv, race, op, pp)
+            x = reference_cube_life(race, op, pp)
             nd, opt, action, _, _ = roller_action(inv, next_owner, row, x)
             nxt = next_cube(tuple(b), cube, next_owner)
             scores.append([check, -opt, -nxt.equity_nd, -nxt.optimal_equity])
             if b == board:
-                own_x = native.cube_efficiency(probs, race, pp, op)
+                own_x = reference_cube_life(race, pp, op)
                 own_nd = native.cl2cf(probs, cube, OWNERS[owner], own_x, jacoby=True)
                 endpoint_probs = strategy.evaluate_board(b,b)["probs"]
                 public_inv = native.invert_probs_py(endpoint_probs)

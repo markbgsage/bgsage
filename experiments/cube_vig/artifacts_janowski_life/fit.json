@@ -1,0 +1,371 @@
+{
+  "model": "stage11r3",
+  "reference_policy": "stage11r bounded fixed-stake and cubeful rollouts",
+  "fit_target": "optimal cubeful minus standalone fixed-stake cubeless equity, equal occurrence weights",
+  "fitting_rules": [
+    "money_on"
+  ],
+  "splits": {
+    "train": {
+      "occurrences": 10000,
+      "games": 3391,
+      "inverse_probability_weight": 17.328,
+      "labels_sha256": "5eeb6f9bc07f6d830bd567b5e10a1893e83853edb6ca6ddb55997cecd1ccf70f"
+    },
+    "validation": {
+      "occurrences": 2000,
+      "games": 676,
+      "inverse_probability_weight": 17.2465,
+      "labels_sha256": "69410eaaf53934fb0ca1d96a6f1c6e7cc3ad049f86bcbce5a1ee263aaae8ab6c"
+    }
+  },
+  "weight_sha256": {
+    "sl_s11r3_purerace.weights.best": "38e545af94545cabd89e88ab56388573aad4d2d90d69dcbf9c5e8d9e03c55a77",
+    "sl_s9_race_race.weights.best": "e1bd7faa62adc6a87012357f3773fae89eec15f387200062e717af07506354f9",
+    "sl_s9_race_att.weights.best": "aa13ecc8dcfb7c2a46e00bff83947bfbacbc6832b625515dcea6a0582300e1e7",
+    "sl_s9_race_prim.weights.best": "ea4252b68134a5eea8fbdc5149a9b2e197a7d9f4025fea0432b7a296dc4e3754",
+    "sl_s9_race_anch.weights.best": "137d9da64e17898ba954a677d58bfed62d144d5de99431c5462ea0a55d7e90e0",
+    "sl_s11r3_att_race.weights.best": "e15630798f91e928ef3700547ecd9dd1956c52b9cf73f0702036d9970e0e6b42",
+    "sl_s9_att_att.weights.best": "239447eb28eb48ce0800c395a0f066568cf863eb15241552264a751f2150b243",
+    "sl_s9_att_prim.weights.best": "fb112487b9ff4f4cc810f8f88f3ffab357c9f7ce8a900dd0aa45374189c2ae05",
+    "sl_s9_att_anch.weights.best": "58bdecf6930f4c1897a47c85a4f9863e533641b0029a5593bc0b6ac498dfd801",
+    "sl_s9_prim_race.weights.best": "6a466f82c474175a5a3f04e11568426c0b86538a08c99e2990c49af49c6d7ae4",
+    "sl_s9_prim_att.weights.best": "002d3486dc279ca0da611de325400deed58c9162ff147e710b6ddbe4b26d53f6",
+    "sl_s9_prim_anch.weights.best": "453fa330381d33480b6720e14ed189f08a156394d6e4ad965b283e8fd45b7b04",
+    "sl_s9_anch_race.weights.best": "522e1de2d65d7d8c0b2f571b9cfab8b5f3113c68d194b0ad3414025a86d065bf",
+    "sl_s9_anch_att.weights.best": "94345949736aed37fad339d56f7c3c5a386da3303e4c975bc20fe31de4b3c3b1",
+    "sl_s11r_bg_deep.weights.best": "6d0d7d62bbaf64fffdc4beb30cc2491285b3f290725426b0fc9e59eb63d0c05e",
+    "sl_s11r_bg_middle.weights.best": "821397c84bb96c9532304bbddb92948b62a3056d36090d5a11ab8f9023e9d551",
+    "sl_s11r_bg_double.weights.best": "b854f23bd39f95d0ca1b93240b018d56ee092f2d971ba8678cc8ce9690f3a50b",
+    "sl_s11r_bg_p3.weights.best": "09f9b98096af8f1fa8ae7b69bd54b33856cf651198662cdf73824970c61497d4",
+    "sl_s11r_bg_containment.weights.best": "4b7acf206e74986c1995424360f2bb937833c5bb5dec62e11f20223c2702a0e5",
+    "sl_s11r_bg_snake.weights.best": "2a2c0c60c3c5230bba5e3d5a21b1c43795b0e6183e261924dcefe3f0b798dd95",
+    "sl_s11r_bg_massive.weights.best": "1dc49300b8f1ed421b40e2645791fddf6aaff9a957f9dfe49fe61f1fc581c60d"
+  },
+  "native_validation_max_difference": 1.0493612601081281e-07,
+  "selected": {
+    "name": "five_knots",
+    "contact": 0.7750517190893655,
+    "knots": [
+      0.0,
+      15.0,
+      35.0,
+      60.0,
+      90.0
+    ],
+    "values": [
+      0.03147561184688282,
+      0.5052345523509686,
+      0.602619573309901,
+      0.6923905466893874,
+      0.7536723799504764
+    ],
+    "train": {
+      "all": 0.027644246833029292,
+      "race": 0.014576421914469208,
+      "contact": 0.029542425005042908
+    },
+    "validation": {
+      "all": 0.025535445097194572,
+      "race": 0.016029611643304128,
+      "contact": 0.02701052892802839
+    }
+  },
+  "candidates": [
+    {
+      "name": "legacy",
+      "contact": 0.68,
+      "knots": [
+        40.0,
+        120.0
+      ],
+      "values": [
+        0.6,
+        0.7
+      ],
+      "train": {
+        "all": 0.03085318380972941,
+        "race": 0.017250864162452584,
+        "contact": 0.032873307558406104
+      },
+      "validation": {
+        "all": 0.028479759087799025,
+        "race": 0.023527593505271525,
+        "contact": 0.029353375418062506
+      }
+    },
+    {
+      "name": "fitted_contact_legacy_race",
+      "contact": 0.7750517190893655,
+      "knots": [
+        40.0,
+        120.0
+      ],
+      "values": [
+        0.6,
+        0.7
+      ],
+      "train": {
+        "all": 0.027896203149866,
+        "race": 0.017250864162452584,
+        "contact": 0.029542425005042908
+      },
+      "validation": {
+        "all": 0.0264707617233233,
+        "race": 0.023527593505271525,
+        "contact": 0.02701052892802839
+      }
+    },
+    {
+      "name": "constant",
+      "contact": 0.7750517190893655,
+      "knots": [
+        40.0
+      ],
+      "values": [
+        0.6304101665208512
+      ],
+      "train": {
+        "all": 0.027963817600347652,
+        "race": 0.017904369018908645,
+        "contact": 0.029542425005042908
+      },
+      "validation": {
+        "all": 0.02654080297953325,
+        "race": 0.024003913831524743,
+        "contact": 0.02701052892802839
+      }
+    },
+    {
+      "name": "line",
+      "contact": 0.7750517190893655,
+      "knots": [
+        0.0,
+        114.0
+      ],
+      "values": [
+        0.4154077707243997,
+        0.8991969207667233
+      ],
+      "train": {
+        "all": 0.02773393331465093,
+        "race": 0.015578285819208755,
+        "contact": 0.029542425005042908
+      },
+      "validation": {
+        "all": 0.025976019864285448,
+        "race": 0.019882919098096623,
+        "contact": 0.02701052892802839
+      }
+    },
+    {
+      "name": "three_knots",
+      "contact": 0.7750517190893655,
+      "knots": [
+        0.0,
+        40.0,
+        90.0
+      ],
+      "values": [
+        0.2756315285459461,
+        0.6543113054012568,
+        0.7498433868519544
+      ],
+      "train": {
+        "all": 0.027681046324697707,
+        "race": 0.014995204409978926,
+        "contact": 0.029542425005042908
+      },
+      "validation": {
+        "all": 0.025656781030957577,
+        "race": 0.017170415969013968,
+        "contact": 0.02701052892802839
+      }
+    },
+    {
+      "name": "three_knots_zero",
+      "contact": 0.7750517190893655,
+      "knots": [
+        0.0,
+        40.0,
+        90.0
+      ],
+      "values": [
+        0.0,
+        0.6974316270721531,
+        0.7288734613565802
+      ],
+      "train": {
+        "all": 0.02778545210158045,
+        "race": 0.01612703801602432,
+        "contact": 0.029542425005042908
+      },
+      "validation": {
+        "all": 0.02555391322555929,
+        "race": 0.01620807359322182,
+        "contact": 0.02701052892802839
+      }
+    },
+    {
+      "name": "five_knots",
+      "contact": 0.7750517190893655,
+      "knots": [
+        0.0,
+        15.0,
+        35.0,
+        60.0,
+        90.0
+      ],
+      "values": [
+        0.03147561184688282,
+        0.5052345523509686,
+        0.602619573309901,
+        0.6923905466893874,
+        0.7536723799504764
+      ],
+      "train": {
+        "all": 0.027644246833029292,
+        "race": 0.014576421914469208,
+        "contact": 0.029542425005042908
+      },
+      "validation": {
+        "all": 0.025535445097194572,
+        "race": 0.016029611643304128,
+        "contact": 0.02701052892802839
+      }
+    },
+    {
+      "name": "five_knots_zero",
+      "contact": 0.7750517190893655,
+      "knots": [
+        0.0,
+        15.0,
+        35.0,
+        60.0,
+        90.0
+      ],
+      "values": [
+        0.0,
+        0.5796756285119219,
+        0.5840495896693016,
+        0.6969536498092997,
+        0.7520264328508236
+      ],
+      "train": {
+        "all": 0.0276382448657325,
+        "race": 0.014507026059919572,
+        "contact": 0.029542425005042908
+      },
+      "validation": {
+        "all": 0.025599006611989848,
+        "race": 0.01663630487016537,
+        "contact": 0.02701052892802839
+      }
+    },
+    {
+      "name": "seven_knots",
+      "contact": 0.7750517190893655,
+      "knots": [
+        0.0,
+        8.0,
+        20.0,
+        35.0,
+        55.0,
+        75.0,
+        100.0
+      ],
+      "values": [
+        0.05977340220563932,
+        0.23654061466157114,
+        0.5842756352616109,
+        0.5842756352616109,
+        0.6722432665110936,
+        0.7350238433058418,
+        0.7540540539372883
+      ],
+      "train": {
+        "all": 0.02762092594291844,
+        "race": 0.014304980213581089,
+        "contact": 0.029542425005042908
+      },
+      "validation": {
+        "all": 0.025537889511924754,
+        "race": 0.01605333908712944,
+        "contact": 0.02701052892802839
+      }
+    },
+    {
+      "name": "seven_knots_zero",
+      "contact": 0.7750517190893655,
+      "knots": [
+        0.0,
+        8.0,
+        20.0,
+        35.0,
+        55.0,
+        75.0,
+        100.0
+      ],
+      "values": [
+        0.0,
+        0.2530162670509992,
+        0.5836868970115288,
+        0.5836868970115288,
+        0.6723815410920913,
+        0.7349789083854799,
+        0.7540730957998963
+      ],
+      "train": {
+        "all": 0.02762130198572382,
+        "race": 0.014309396145520072,
+        "contact": 0.029542425005042908
+      },
+      "validation": {
+        "all": 0.025535902075044272,
+        "race": 0.01603404993150377,
+        "contact": 0.02701052892802839
+      }
+    }
+  ],
+  "selection": "Fewest knots within 0.0001 race RMSE of the validation winner; lower validation RMSE breaks ties.",
+  "tails": {
+    "train": {
+      "below_15": {
+        "race_turns": 178,
+        "selected_rmse": 0.01603675788524796,
+        "legacy_rmse": 0.029611369397901374
+      },
+      "15_to_60": {
+        "race_turns": 1136,
+        "selected_rmse": 0.015177253498690368,
+        "legacy_rmse": 0.015252858768306003
+      },
+      "60_plus": {
+        "race_turns": 330,
+        "selected_rmse": 0.011261356321944109,
+        "legacy_rmse": 0.014446913870843656
+      }
+    },
+    "validation": {
+      "below_15": {
+        "race_turns": 44,
+        "selected_rmse": 0.017092953883225778,
+        "legacy_rmse": 0.04740907462760853
+      },
+      "15_to_60": {
+        "race_turns": 225,
+        "selected_rmse": 0.016328361573061678,
+        "legacy_rmse": 0.017144116034836142
+      },
+      "60_plus": {
+        "race_turns": 59,
+        "selected_rmse": 0.013921808950687162,
+        "legacy_rmse": 0.01674139025794222
+      }
+    }
+  },
+  "train_pips_range": [
+    1.0,
+    113.5
+  ]
+}

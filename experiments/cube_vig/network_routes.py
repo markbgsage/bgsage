@@ -13,8 +13,8 @@ from pathlib import Path
 
 import numpy as np
 
-from features import PRODUCTION_MODEL, REPO, native
-from bgsage.weights import bearoff_db_path, default_weights
+from features import REFERENCE_MODEL, REPO, native
+from bgsage.weights import WeightConfig, bearoff_db_path
 
 RUN = REPO / "logs" / "cube_vig"
 BEAROFF, TERMINAL = -1, -2
@@ -39,10 +39,8 @@ def _boards(row):
 
 class OnePlyRouter:
     def __init__(self):
-        self.config = default_weights()
+        self.config = WeightConfig.from_model(REFERENCE_MODEL)
         cfg = self.config
-        if PRODUCTION_MODEL != "stage11r" or cfg.strategy_type != "backgame_pair_phased":
-            raise ValueError("This experiment is pinned to phased Stage 11R2")
         self.strategy = native.create_strategy(cfg.strategy_type, cfg.weight_paths_list, cfg.hidden_sizes_list)
         self.db = native.BearoffDB()
         self.db_path = bearoff_db_path()
@@ -129,7 +127,7 @@ def freeze(run):
     np.savez_compressed(temporary, **result)
     temporary.replace(output)
     summary = {"rows_verified":len(rows), "max_abs_probability_difference":error,
-               "model":PRODUCTION_MODEL, "binary_sha256":feature_info["binary_sha256"],
+               "model":REFERENCE_MODEL, "binary_sha256":feature_info["binary_sha256"],
                "dataset_sha256":feature_info["source_sha256"], "features_sha256":feature_info["features_sha256"],
                "routes_sha256":_sha(output), "script_sha256":_sha(__file__),
                "nominal_slot_counts":dict(Counter(map(str, result["route"]))),

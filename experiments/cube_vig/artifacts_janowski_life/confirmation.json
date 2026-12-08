@@ -1,0 +1,554 @@
+{
+  "frozen_joint_fit_sha256": "929866efde01bd363cc14006ebaabfb1ce8e990a5d5d7550bb4ec406a6c7373f",
+  "parameters": {
+    "contact": 0.7587061023490678,
+    "knots": [
+      0.0,
+      15.0,
+      35.0,
+      60.0,
+      90.0
+    ],
+    "values": [
+      0.0,
+      0.42325204185950216,
+      0.58122122466815,
+      0.6863410739234841,
+      0.7403863536606966
+    ]
+  },
+  "reference_policy": "Two-ply S11R2 cubeful vs independent fixed-stake full-game rollouts. The historical draws use the pre-bounds engine.",
+  "interval": "10,000 paired whole-game bootstrap replicates; delta is calibrated minus legacy.",
+  "canonical_bearoff": {
+    "board": [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -1,
+      0,
+      0,
+      0,
+      -1,
+      0
+    ],
+    "stake": 2,
+    "owner": "player",
+    "roller_pips": 7,
+    "opponent_pips": 6,
+    "exact": {
+      "nd": "55/216",
+      "dt": "5/27",
+      "cl": "184/729",
+      "nd_decimal": 0.25462962962962965,
+      "dt_decimal": 0.18518518518518517,
+      "double": false
+    },
+    "implied_x_with_exact_cubeless_probabilities": {
+      "nd": 0.007119487247217494,
+      "dt": 0.8550455323836367
+    },
+    "per_life": {
+      "legacy": {
+        "x": 0.6000000238418579,
+        "nd": 0.4402497410774231,
+        "dt": 0.28049957752227783,
+        "double": false
+      },
+      "fitted": {
+        "x": 0.18340921813911762,
+        "nd": 0.3098160922527313,
+        "dt": 0.43622303009033203,
+        "double": true
+      },
+      "dead": {
+        "x": 0.0,
+        "nd": 0.25239109992980957,
+        "dt": 0.5047821998596191,
+        "double": true
+      },
+      "fully_live": {
+        "x": 1.0,
+        "nd": 0.5654888153076172,
+        "dt": 0.13097786903381348,
+        "double": false
+      }
+    },
+    "implied_branch_x": {
+      "nd": 0.007149620038328606,
+      "dt": 0.8549847829969832
+    }
+  },
+  "small_bearoff_panel": {
+    "uniform_states": 1458,
+    "home_checkers_per_side": [
+      1,
+      2
+    ],
+    "legal_cube_owners": [
+      "centered",
+      "player"
+    ],
+    "exact": "all 21 dice, exhaustive legal moves, exact rational perfect-information cube/checker recursion",
+    "results": {
+      "legacy": {
+        "mean_offer_regret": 0.01622754426086252,
+        "max_offer_regret": 0.3888888888888889,
+        "wrong_offer": 132,
+        "cf_rmse": 0.09450384077490971
+      },
+      "fitted": {
+        "mean_offer_regret": 0.006021781071025131,
+        "max_offer_regret": 0.5648148148148148,
+        "wrong_offer": 51,
+        "cf_rmse": 0.08067566492761725
+      }
+    }
+  },
+  "historical": {
+    "confirmation": {
+      "source_games": 512,
+      "visits": 384,
+      "sampled_games": 256,
+      "game_master_seed": 1794292371,
+      "labels_sha256": "3b3be5642271377e7e75794fe83ada97a2c5f3b7faf2fe4777a13afa71fc8b43",
+      "reference_binary": "a11a9f77404c61308553728d36a94099632c6c4405948891b8b875a48762fd50",
+      "naturally_repeated_visits_vs_original_draws": 19,
+      "results": {
+        "all": {
+          "n": 384,
+          "sampled_games": 256,
+          "legacy": 0.02785395633727784,
+          "calibrated": 0.0250422267499058,
+          "delta": -0.002811729587372039,
+          "paired95_delta": [
+            -0.005016780472641623,
+            -0.00036132307709745053
+          ]
+        },
+        "contact": {
+          "n": 325,
+          "sampled_games": 227,
+          "legacy": 0.02983976974232379,
+          "calibrated": 0.026862065690900164,
+          "delta": -0.002977704051423627,
+          "paired95_delta": [
+            -0.005404684841529733,
+            -0.00029347133703364704
+          ]
+        },
+        "race": {
+          "n": 59,
+          "sampled_games": 50,
+          "legacy": 0.01203090186260135,
+          "calibrated": 0.0103342461974928,
+          "delta": -0.0016966556651085499,
+          "paired95_delta": [
+            -0.003581202105332789,
+            0.00015085488987258975
+          ]
+        },
+        "race_below_15": {
+          "n": 9,
+          "sampled_games": 8,
+          "legacy": 0.0066269234627732675,
+          "calibrated": 0.004912336380246693,
+          "delta": -0.0017145870825265742,
+          "paired95_delta": [
+            -0.005721602747234341,
+            0.0
+          ]
+        },
+        "race_15_to_60": {
+          "n": 35,
+          "sampled_games": 31,
+          "legacy": 0.01455472128083032,
+          "calibrated": 0.012316321807234286,
+          "delta": -0.002238399473596034,
+          "paired95_delta": [
+            -0.004920924877897845,
+            8.343066891948052e-05
+          ]
+        },
+        "race_60_plus": {
+          "n": 15,
+          "sampled_games": 13,
+          "legacy": 0.006976968979430886,
+          "calibrated": 0.007186144934346901,
+          "delta": 0.000209175954916015,
+          "paired95_delta": [
+            -0.003389538999189935,
+            0.0037137400063392465
+          ]
+        }
+      }
+    },
+    "replication": {
+      "source_games": 128,
+      "visits": 96,
+      "sampled_games": 62,
+      "game_master_seed": 3657291031,
+      "labels_sha256": "e58eecb00540ecd26376e984987645c260fce48b9210443ce200ae804125d70d",
+      "reference_binary": "a11a9f77404c61308553728d36a94099632c6c4405948891b8b875a48762fd50",
+      "naturally_repeated_visits_vs_original_draws": 6,
+      "results": {
+        "all": {
+          "n": 96,
+          "sampled_games": 62,
+          "legacy": 0.03581198094525435,
+          "calibrated": 0.03507190563466341,
+          "delta": -0.0007400753105909347,
+          "paired95_delta": [
+            -0.006133962031561841,
+            0.0044621095931221865
+          ]
+        },
+        "contact": {
+          "n": 77,
+          "sampled_games": 56,
+          "legacy": 0.039576065236849756,
+          "calibrated": 0.03907943238065436,
+          "delta": -0.0004966328561953962,
+          "paired95_delta": [
+            -0.006410488821103028,
+            0.005225575516444413
+          ]
+        },
+        "race": {
+          "n": 19,
+          "sampled_games": 15,
+          "legacy": 0.01151064873981373,
+          "calibrated": 0.0050739039020528415,
+          "delta": -0.006436744837760888,
+          "paired95_delta": [
+            -0.016505616815293226,
+            0.0022506692864789077
+          ]
+        },
+        "race_below_15": {
+          "n": 2,
+          "sampled_games": 2,
+          "legacy": 0.03379694164680617,
+          "calibrated": 0.0035732890656742676,
+          "delta": -0.0302236525811319,
+          "paired95_delta": [
+            -0.04274269938468933,
+            0.0
+          ]
+        },
+        "race_15_to_60": {
+          "n": 12,
+          "sampled_games": 10,
+          "legacy": 0.0014128120661734294,
+          "calibrated": 0.0016998809938687312,
+          "delta": 0.0002870689276953018,
+          "paired95_delta": [
+            0.0,
+            0.0005872069548888445
+          ]
+        },
+        "race_60_plus": {
+          "n": 5,
+          "sampled_games": 4,
+          "legacy": 0.006465085757342873,
+          "calibrated": 0.00926211186635689,
+          "delta": 0.0027970261090140176,
+          "paired95_delta": [
+            0.0,
+            0.005033969879150391
+          ]
+        }
+      }
+    },
+    "pooled_visits": {
+      "all": {
+        "n": 480,
+        "sampled_games": 318,
+        "legacy": 0.0296171217837898,
+        "calibrated": 0.027344070827956563,
+        "delta": -0.0022730509558332376,
+        "paired95_delta": [
+          -0.004570617401999626,
+          4.518591280667942e-05
+        ]
+      },
+      "contact": {
+        "n": 402,
+        "sampled_games": 283,
+        "legacy": 0.031935345687910885,
+        "calibrated": 0.029595321710528665,
+        "delta": -0.0023400239773822204,
+        "paired95_delta": [
+          -0.004853178389979268,
+          0.00020830810230942117
+        ]
+      },
+      "race": {
+        "n": 78,
+        "sampled_games": 65,
+        "legacy": 0.011906268028099288,
+        "calibrated": 0.009330229020666866,
+        "delta": -0.0025760390074324215,
+        "paired95_delta": [
+          -0.005868597162094257,
+          7.211357848630618e-06
+        ]
+      },
+      "race_below_15": {
+        "n": 11,
+        "sampled_games": 10,
+        "legacy": 0.015608015308541534,
+        "calibrated": 0.004697351554652814,
+        "delta": -0.01091066375388872,
+        "paired95_delta": [
+          -0.02314659639584293,
+          -0.0003445397623627333
+        ]
+      },
+      "race_15_to_60": {
+        "n": 47,
+        "sampled_games": 41,
+        "legacy": 0.012580252475145345,
+        "calibrated": 0.010663007783720568,
+        "delta": -0.001917244691424777,
+        "paired95_delta": [
+          -0.0040371746288849555,
+          9.86293023967043e-05
+        ]
+      },
+      "race_60_plus": {
+        "n": 20,
+        "sampled_games": 17,
+        "legacy": 0.006852583860661981,
+        "calibrated": 0.007757395717591505,
+        "delta": 0.000904811856929524,
+        "paired95_delta": [
+          -0.001956933861385741,
+          0.0034315259581752266
+        ]
+      }
+    }
+  },
+  "bounded_race_confirmation": {
+    "labels_sha256": "18f00152b86b77d52cdc9c837049cdb3dd49978f8fd93ad2e9b8017aa7167698",
+    "frame_sha256": "2352a34be0a24f8633ec0d0f12b8a06f3772c8d92ad1fe4b86a907c331011750",
+    "source_games": 640,
+    "eligible_unseen_race_visits": 4097,
+    "draw_probability": 0.3905296558457408,
+    "sampled_games": 380,
+    "draws": 1600,
+    "distinct_states": 1598,
+    "native_reference": "5e9709cbbf41cd32e21cbfcb039765d8023d13a0b4a5cac4c8f97525f6a905f2",
+    "repeats": {
+      "visits_matching_fit_validation_or_primary_test": 3,
+      "visits_matching_historical_panels": 0
+    },
+    "seed_and_board_audit": "Independent game-seed schedules versus all 6,400 original games; native race geometry, full input identities and SHA-ranked sampling verified against both original frames.",
+    "money_on": {
+      "all": {
+        "n": 1600,
+        "sampled_games": 380,
+        "legacy": 0.01622929227258902,
+        "calibrated": 0.013025350126836862,
+        "delta": -0.003203942145752158,
+        "paired95_delta": [
+          -0.005550555805405105,
+          -0.0008408142159107135
+        ]
+      },
+      "race": {
+        "n": 1600,
+        "sampled_games": 380,
+        "legacy": 0.01622929227258902,
+        "calibrated": 0.013025350126836862,
+        "delta": -0.003203942145752158,
+        "paired95_delta": [
+          -0.005550555805405105,
+          -0.0008408142159107135
+        ]
+      },
+      "race_below_15": {
+        "n": 200,
+        "sampled_games": 107,
+        "legacy": 0.03189511041401551,
+        "calibrated": 0.020976281469950946,
+        "delta": -0.010918828944064561,
+        "paired95_delta": [
+          -0.020791381361238873,
+          -0.00092209958317879
+        ]
+      },
+      "race_15_to_60": {
+        "n": 1092,
+        "sampled_games": 339,
+        "legacy": 0.012320832817947278,
+        "calibrated": 0.011780773544256655,
+        "delta": -0.000540059273690623,
+        "paired95_delta": [
+          -0.0019106254124365606,
+          0.0009018544902074848
+        ]
+      },
+      "race_60_plus": {
+        "n": 308,
+        "sampled_games": 145,
+        "legacy": 0.013017904817279095,
+        "calibrated": 0.010176960513863405,
+        "delta": -0.00284094430341569,
+        "paired95_delta": [
+          -0.0045648845779553355,
+          -0.0007805466912812066
+        ]
+      }
+    },
+    "money_off": {
+      "all": {
+        "n": 1600,
+        "sampled_games": 380,
+        "legacy": 0.016229336443502836,
+        "calibrated": 0.013025622114122292,
+        "delta": -0.0032037143293805435,
+        "paired95_delta": [
+          -0.005550293746414748,
+          -0.0008408140556567047
+        ]
+      },
+      "race": {
+        "n": 1600,
+        "sampled_games": 380,
+        "legacy": 0.016229336443502836,
+        "calibrated": 0.013025622114122292,
+        "delta": -0.0032037143293805435,
+        "paired95_delta": [
+          -0.005550293746414748,
+          -0.0008408140556567047
+        ]
+      },
+      "race_below_15": {
+        "n": 200,
+        "sampled_games": 107,
+        "legacy": 0.03189511041401551,
+        "calibrated": 0.020976281469950946,
+        "delta": -0.010918828944064561,
+        "paired95_delta": [
+          -0.020791381361238873,
+          -0.00092209958317879
+        ]
+      },
+      "race_15_to_60": {
+        "n": 1092,
+        "sampled_games": 339,
+        "legacy": 0.012320832817947278,
+        "calibrated": 0.011780773544256655,
+        "delta": -0.000540059273690623,
+        "paired95_delta": [
+          -0.0019106254124365606,
+          0.0009018544902074848
+        ]
+      },
+      "race_60_plus": {
+        "n": 308,
+        "sampled_games": 145,
+        "legacy": 0.013018190879139873,
+        "calibrated": 0.010178768749977953,
+        "delta": -0.00283942212916192,
+        "paired95_delta": [
+          -0.004563864837536588,
+          -0.0007767468276019321
+        ]
+      }
+    },
+    "pooled": {
+      "all": {
+        "n": 1600,
+        "sampled_games": 380,
+        "legacy": 0.016229314358060954,
+        "calibrated": 0.013025486121189504,
+        "delta": -0.00320382823687145,
+        "paired95_delta": [
+          -0.005550424774976153,
+          -0.0008408140556567047
+        ]
+      },
+      "race": {
+        "n": 1600,
+        "sampled_games": 380,
+        "legacy": 0.016229314358060954,
+        "calibrated": 0.013025486121189504,
+        "delta": -0.00320382823687145,
+        "paired95_delta": [
+          -0.005550424774976153,
+          -0.0008408140556567047
+        ]
+      },
+      "race_below_15": {
+        "n": 200,
+        "sampled_games": 107,
+        "legacy": 0.03189511041401551,
+        "calibrated": 0.020976281469950946,
+        "delta": -0.010918828944064561,
+        "paired95_delta": [
+          -0.020791381361238873,
+          -0.00092209958317879
+        ]
+      },
+      "race_15_to_60": {
+        "n": 1092,
+        "sampled_games": 339,
+        "legacy": 0.012320832817947278,
+        "calibrated": 0.011780773544256655,
+        "delta": -0.000540059273690623,
+        "paired95_delta": [
+          -0.0019106254124365606,
+          0.0009018544902074848
+        ]
+      },
+      "race_60_plus": {
+        "n": 308,
+        "sampled_games": 145,
+        "legacy": 0.013018047848995233,
+        "calibrated": 0.010177864672077899,
+        "delta": -0.0028401831769173345,
+        "paired95_delta": [
+          -0.004564077963385891,
+          -0.0007785399965594721
+        ]
+      }
+    }
+  },
+  "automatic_janowski": {
+    "rows": 20000,
+    "native_sha256": "8a8c8ac379f943109afccda23e655f676d3451d55519361d840c19f7cd4a28f1",
+    "max_abs": {
+      "reference_x": 0,
+      "x": 4.8686406350917366e-08,
+      "cl": 0,
+      "vig": 5.960464477539063e-08,
+      "nd": 5.960464477539063e-08,
+      "effective_dt": 2.384185791015625e-07,
+      "dp": 0,
+      "cf": 5.960464477539063e-08
+    },
+    "action_changes": {
+      "double": 0,
+      "take": 0,
+      "beaver": 0
+    }
+  }
+}

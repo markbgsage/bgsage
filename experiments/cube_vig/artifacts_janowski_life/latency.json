@@ -1,0 +1,252 @@
+{
+  "model": "stage11r3",
+  "native_sha256": "e94e3f01aa57e3f22ed286cadc9422ab663b92dc7edc36569fe2aa6d70aaea47",
+  "analyzer_sha256": "113d13c79c1e7ef8c79694b481f383316581214fc7e7466cbe24252ba20563ab",
+  "draw_sha256": "dd2e7cd2f2f8c164a53c98bc31ffd69a83ec5b867dcf67f6a124e5dbd1bd6408",
+  "rng_seed": 20261209,
+  "positions_per_rule": 1024,
+  "repetitions": 15,
+  "calls_per_rule_per_model": 15360,
+  "paired_block_size": 128,
+  "logical_cpu": 6,
+  "hardware": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+  "python": "3.14.2",
+  "method": "One search thread, CPU pinned. Random test occurrences without replacement; same visits across rules and models. Both engines preloaded, warmed on 128 disjoint boards per rule. Prebuilt public keyword arguments; time includes Python result construction. Shuffle visit and rule order each repetition; alternate model order in each paired block and across repetitions. Median of repetition means and paired within-repetition ratios.",
+  "per_rule": {
+    "money_on": {
+      "median_us_per_public_call": {
+        "janowski": 5.0396,
+        "branch_net": 5.4552
+      },
+      "median_paired_branch_net_over_janowski": 1.08373,
+      "round_ratio_q10_q90": [
+        1.06587,
+        1.10149
+      ],
+      "round_means_us": {
+        "janowski": [
+          4.964,
+          4.946,
+          4.983,
+          4.929,
+          4.859,
+          5.297,
+          5.056,
+          4.908,
+          5.002,
+          5.04,
+          5.299,
+          5.72,
+          5.466,
+          5.921,
+          5.083
+        ],
+        "branch_net": [
+          5.364,
+          5.45,
+          5.483,
+          5.396,
+          5.277,
+          5.669,
+          5.455,
+          5.319,
+          5.395,
+          5.575,
+          5.567,
+          6.08,
+          6.018,
+          6.44,
+          5.443
+        ]
+      }
+    },
+    "money_off": {
+      "median_us_per_public_call": {
+        "janowski": 5.0884,
+        "branch_net": 5.6143
+      },
+      "median_paired_branch_net_over_janowski": 1.09036,
+      "round_ratio_q10_q90": [
+        1.08082,
+        1.12232
+      ],
+      "round_means_us": {
+        "janowski": [
+          5.017,
+          5.211,
+          4.886,
+          4.809,
+          4.647,
+          5.281,
+          4.95,
+          4.903,
+          5.088,
+          5.034,
+          5.531,
+          5.467,
+          5.278,
+          5.212,
+          5.215
+        ],
+        "branch_net": [
+          5.411,
+          5.563,
+          5.412,
+          5.244,
+          5.083,
+          5.979,
+          5.372,
+          5.651,
+          5.614,
+          5.47,
+          5.997,
+          5.934,
+          5.721,
+          5.708,
+          5.691
+        ]
+      }
+    },
+    "match_2_4": {
+      "median_us_per_public_call": {
+        "janowski": 5.2054,
+        "branch_net": 6.1413
+      },
+      "median_paired_branch_net_over_janowski": 1.17994,
+      "round_ratio_q10_q90": [
+        1.15312,
+        1.20953
+      ],
+      "round_means_us": {
+        "janowski": [
+          5.158,
+          5.31,
+          4.758,
+          5.329,
+          4.834,
+          4.926,
+          5.205,
+          5.088,
+          5.353,
+          5.153,
+          5.596,
+          5.413,
+          5.477,
+          5.59,
+          5.176
+        ],
+        "branch_net": [
+          6.141,
+          6.44,
+          5.72,
+          6.141,
+          5.704,
+          5.934,
+          6.122,
+          6.005,
+          6.259,
+          6.047,
+          6.382,
+          6.332,
+          6.511,
+          6.452,
+          6.371
+        ]
+      }
+    },
+    "match_5_3": {
+      "median_us_per_public_call": {
+        "janowski": 5.2584,
+        "branch_net": 6.5472
+      },
+      "median_paired_branch_net_over_janowski": 1.25361,
+      "round_ratio_q10_q90": [
+        1.2295,
+        1.27549
+      ],
+      "round_means_us": {
+        "janowski": [
+          5.232,
+          5.419,
+          5.062,
+          5.277,
+          4.806,
+          5.07,
+          5.213,
+          5.067,
+          5.431,
+          5.354,
+          5.472,
+          5.344,
+          6.347,
+          5.258,
+          5.18
+        ],
+        "branch_net": [
+          6.486,
+          6.746,
+          6.438,
+          6.663,
+          6.278,
+          6.479,
+          6.516,
+          6.37,
+          6.808,
+          6.547,
+          6.889,
+          6.725,
+          6.872,
+          6.579,
+          6.452
+        ]
+      }
+    },
+    "match_3_7": {
+      "median_us_per_public_call": {
+        "janowski": 5.1991,
+        "branch_net": 6.8274
+      },
+      "median_paired_branch_net_over_janowski": 1.3056,
+      "round_ratio_q10_q90": [
+        1.28602,
+        1.32412
+      ],
+      "round_means_us": {
+        "janowski": [
+          5.179,
+          5.118,
+          4.915,
+          4.938,
+          4.84,
+          5.037,
+          5.327,
+          5.12,
+          5.199,
+          5.265,
+          5.667,
+          5.604,
+          5.346,
+          5.379,
+          5.242
+        ],
+        "branch_net": [
+          6.789,
+          6.682,
+          6.482,
+          6.552,
+          6.545,
+          6.465,
+          6.921,
+          6.71,
+          6.863,
+          6.827,
+          7.329,
+          7.307,
+          6.844,
+          6.938,
+          6.902
+        ]
+      }
+    }
+  }
+}

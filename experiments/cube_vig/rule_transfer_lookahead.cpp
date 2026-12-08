@@ -4,6 +4,7 @@
 #include "bgbot/bearoff.h"
 #include "bgbot/board.h"
 #include "bgbot/cube.h"
+#include "bgbot/cube_vig_ridge.h"
 #include "bgbot/moves.h"
 #include "bgbot/neural_net.h"
 #include <array>
@@ -47,8 +48,10 @@ Result evaluate(const Position& row, const Strategy& strategy) {
     Result out;
     out.probs = invert_probs(strategy.evaluate_probs(flip(row.board), is_race(row.board)));
     clamp_probs_to_board(out.probs, row.board);
+    const auto [pp, op] = pip_counts(row.board);
+    const float root_life = ridge_detail::reference_cube_life(is_race(row.board), pp, op);
     for (int b = 0; b < branch_count; ++b)
-        out.now[b] = cube_decision_1ply(out.probs, cubes[b], row.board, is_race(row.board)).equity_nd;
+        out.now[b] = cube_decision_1ply(out.probs, cubes[b], root_life).equity_nd;
 
     std::vector<Board> moves;
     for (int d1 = 1; d1 <= 6; ++d1) {
@@ -64,7 +67,7 @@ Result evaluate(const Position& row, const Strategy& strategy) {
                 outcomes[m] = check_game_over(child);
                 parent[m] = strategy.evaluate_probs(child, row.board);
                 const auto [a, b] = pip_counts(child);
-                life[m] = cube_efficiency(invert_probs(parent[m]), is_race(child), b, a);
+                life[m] = ridge_detail::reference_cube_life(is_race(child), b, a);
             }
             for (int b = 0; b < branch_count; ++b) {
                 for (size_t m = 0; m < moves.size(); ++m)
@@ -76,7 +79,7 @@ Result evaluate(const Position& row, const Strategy& strategy) {
                 }
                 // This public-post-move convention negates the next roller's
                 // optimal cube decision and settles a finished game directly.
-                const float price = post_move_cubeful_equity_1ply(moves[best], canonical[best], cubes[b]);
+                const float price = post_move_cubeful_equity_1ply(canonical[best], cubes[b], life[best], outcomes[best]);
                 out.later[b] += (d1 == d2 ? 1 : 2) * static_cast<double>(price) / 36.;
             }
         }

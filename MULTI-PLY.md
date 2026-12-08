@@ -76,10 +76,13 @@ equity tie. [Board and probability helpers](cpp/include/bgbot/strategy.h)
 ## 3. Leaf equity and cube rules
 
 The leaf combines a dead-cube estimate and a live-cube estimate using Janowski's
-cube efficiency `x`. Contact positions use 0.68. Race positions use
-`clamp(0.55 + 0.00125 × average_pips, 0.60, 0.70)`, with both players'
-pip counts in the average. Native callers can supply a cube-efficiency
-override. [Equity functions](cpp/src/cube.cpp)
+cube efficiency `x`. In unlimited play, contact uses 0.758706. In pure races,
+interpolate linearly through (0, 0), (15, 0.423252), (35, 0.581221),
+(60, 0.686341), and (90, 0.740386), where the first number is the average
+of the two players' remaining pip counts. Hold the last value above 90 pips.
+Match play uses 0.68 for contact and
+`clamp(0.55 + 0.00125 × average_pips, 0.60, 0.70)` for races. Native callers
+can supply a cube-efficiency override. [Calibration](experiments/cube_vig/JANOWSKI_LIFE.md) · [Equity functions](cpp/src/cube.cpp)
 
 ### Unlimited play
 

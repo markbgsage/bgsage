@@ -128,7 +128,7 @@ inline std::array<float, 3> rec_cube_values(const CubeDecision& cd, const CubeIn
 CubeDecision trial_cube_decision(const Board& board, std::array<float, NUM_OUTPUTS>& probs,
                                  const CubeInfo& cube, const Strategy& base, float x) {
     if (!fitted_cube_vig_supported(cube, base.cube_vig_model()))
-        return cube_decision_1ply(probs, cube, x);
+        return cube_decision_1ply(probs, cube, cube.cube_x_override >= 0.f ? cube.cube_x_override : x);
     probs = invert_probs(base.evaluate_probs(flip(board), is_race(board)));
     return evaluate_cube_vig_1ply(board, probs, cube, base, x);
 }
@@ -847,7 +847,7 @@ void RolloutStrategy::prefill_move0_cache(
     if (cube_aware) {
         std::array<float, NUM_OUTPUTS> dummy{};
         auto [pp, op] = pip_counts(start_board);
-        cube_x_stamp = cube_efficiency(dummy, is_race(start_board), pp, op);
+        cube_x_stamp = cube_efficiency(dummy, is_race(start_board), pp, op, base_->cube_vig_model(), !select_cubes[0].is_money());
     }
 
     auto compute_roll = [&](int roll_idx) {
@@ -1045,7 +1045,7 @@ void RolloutStrategy::evaluate_vr_rolls(
 
 void RolloutStrategy::populate_move1_cache_entry(
     const Move0Cache& move0_cache, int first_roll_idx, Move1Cache::Entry& entry,
-    const CubeInfo* select_cubes, int n_select_cubes) const
+    const CubeInfo* select_cubes, int n_select_cubes, bool is_match) const
 {
 
     const Board& move0_chosen = move0_cache.chosen[first_roll_idx];
@@ -1090,7 +1090,7 @@ void RolloutStrategy::populate_move1_cache_entry(
     clamp_probs_to_board(entry.mover_probs, move1_board);
     {
         auto [pp, op] = pip_counts(move1_board);
-        entry.cube_x = cube_efficiency(entry.mover_probs, entry.race, pp, op);
+        entry.cube_x = cube_efficiency(entry.mover_probs, entry.race, pp, op, base_->cube_vig_model(), is_match);
     }
 
     TrialMoveScratch<std::array<std::vector<Board>, 21>> scratch;
@@ -1151,7 +1151,7 @@ void RolloutStrategy::prefill_move1_cache(
     auto populate_entry = [&](int roll_idx) {
         if (shared) MultiPlyStrategy::set_shared_cache(shared);
         populate_move1_cache_entry(move0_cache, roll_idx, cache.entries[roll_idx],
-                                   select_cubes, n_select_cubes);
+                                   select_cubes, n_select_cubes, select_cubes && !select_cubes[0].is_money());
         cache.state[roll_idx].store(2, std::memory_order_release);
         if (shared) MultiPlyStrategy::set_shared_cache(nullptr);
     };
@@ -1170,9 +1170,7 @@ void RolloutStrategy::prefill_move1_cache(
 // (see run_trial_unified, Phase 1). True only when the game is close enough to
 // over that the cube is effectively dead — both sides down to at most two
 // checkers (bar included) and at least one side within 24 pips. That is the
-// regime where cube_efficiency's race floor (x >= 0.6) misprices holding the
-// cube; everywhere else the live-cube model is calibrated and the cheap
-// cube_x-only screen stands.
+// regime where an automatic cube life can overvalue holding on a last roll.
 static bool is_endgame_cube_position(const Board& board) {
     // Bars are stored as non-negative counts: index 25 = mover, index 0 = opp.
     int mover = board[25];
@@ -1354,7 +1352,7 @@ RolloutStrategy::TrialResult RolloutStrategy::run_trial_unified(
                     }
                     populate_move1_cache_entry(*move0_cache, move0_roll_idx,
                                                move1_cache->entries[move0_roll_idx],
-                                               sel, n_sel);
+                                               sel, n_sel, is_match);
                     move1_cache->state[move0_roll_idx].store(2, std::memory_order_release);
                     move1_entry = &move1_cache->entries[move0_roll_idx];
                 } else {
@@ -1417,14 +1415,14 @@ RolloutStrategy::TrialResult RolloutStrategy::run_trial_unified(
                 } else if (bearoff_db_ && bearoff_db_->is_bearoff(board)) {
                     mover_probs = bearoff_db_->lookup_probs(board);
                     auto [pp, op] = pip_counts(board);
-                    cube_x = cube_efficiency(mover_probs, race, pp, op);
+                    cube_x = cube_efficiency(mover_probs, race, pp, op, base_->cube_vig_model(), is_match);
                     cube_x_ready = true;
                 } else {
                     Board opp_board = flip(board);
                     auto opp_probs = base_->evaluate_probs(opp_board, opp_board);
                     mover_probs = invert_probs(opp_probs);
                     auto [pp, op] = pip_counts(board);
-                    cube_x = cube_efficiency(mover_probs, race, pp, op);
+                    cube_x = cube_efficiency(mover_probs, race, pp, op, base_->cube_vig_model(), is_match);
                     cube_x_ready = true;
                 }
                 // mover_probs are pre-roll probs from the current mover's POV
@@ -1498,7 +1496,7 @@ RolloutStrategy::TrialResult RolloutStrategy::run_trial_unified(
                         // probs here or plumb them through.
                         std::array<float, NUM_OUTPUTS> dummy_probs{};
                         auto [pp, op] = pip_counts(board);
-                        cube_x = cube_efficiency(dummy_probs, race, pp, op);
+                        cube_x = cube_efficiency(dummy_probs, race, pp, op, base_->cube_vig_model(), is_match);
                     }
                     cube_x_ready = true;
                 }
@@ -1537,7 +1535,7 @@ RolloutStrategy::TrialResult RolloutStrategy::run_trial_unified(
                     //
                     // Screening at the position's cube_x alone produces exactly
                     // such false negatives, most sharply in near-terminal races:
-                    // cube_efficiency floors a race at x = 0.6, but a last-roll
+                    // the historical race formula floored x at 0.6, but a last-roll
                     // bearoff has an effectively DEAD cube, and Janowski's
                     // live-cube term then badly overvalues HOLDING it. Worked
                     // example — a 7-vs-6-pip bearoff, cube owned by the mover at
@@ -1567,9 +1565,7 @@ RolloutStrategy::TrialResult RolloutStrategy::run_trial_unified(
                     // whose cube is genuinely near-dead (<= 2 checkers a side,
                     // one side within 24 pips), which is where the mispricing
                     // lives; mid-game positions keep the cube_x-only screen,
-                    // where the 0.68 live-cube model is calibrated and the cube
-                    // really does stay live. cube_x is resolved above for the
-                    // VR mean.
+                    // with cube_x already resolved above for the VR mean.
                     std::array<float, NUM_OUTPUTS> screen_probs;
                     bool screen_ready = false;
                     // Endgame test for the dead-cube retry: board-only, so it
@@ -1864,7 +1860,7 @@ RolloutStrategy::TrialResult RolloutStrategy::run_trial_unified(
                 // impl ignores them. Revisit when ML-based formula lands.
                 std::array<float, NUM_OUTPUTS> dummy_probs{};
                 auto [pp, op] = pip_counts(board);
-                cube_x = cube_efficiency(dummy_probs, race, pp, op);
+                cube_x = cube_efficiency(dummy_probs, race, pp, op, base_->cube_vig_model(), is_match);
             }
             cube_x_ready = true;
         }
@@ -2517,7 +2513,7 @@ RolloutStrategy::TrialResult RolloutStrategy::run_trial_unified(
     if (!cubeful_done && cube_active) {
         {
             auto [last_pp, last_op] = pip_counts(last_mover_board);
-            float trunc_x = cube_efficiency(last_mover_probs, trunc_race, last_pp, last_op);
+            float trunc_x = cube_efficiency(last_mover_probs, trunc_race, last_pp, last_op, base_->cube_vig_model(), is_match);
             for (int b = 0; b < n_branches; ++b) {
                 if (branches[b].finished) continue;
                 // Cube is from next mover's perspective; flip to last mover's
@@ -2829,7 +2825,7 @@ void RolloutStrategy::run_cubeful_trials(
         if (select_cubes) {
             std::array<float, NUM_OUTPUTS> dummy{};
             auto [pp, op] = pip_counts(pre_roll_board);
-            cube_x_stamp = cube_efficiency(dummy, is_race(pre_roll_board), pp, op);
+            cube_x_stamp = cube_efficiency(dummy, is_race(pre_roll_board), pp, op, base_->cube_vig_model(), !select_cubes[0].is_money());
         }
         return cube_x_stamp;
     };
@@ -2846,7 +2842,7 @@ void RolloutStrategy::run_cubeful_trials(
         if (uses_move1_cache) {
             for (int i = 0; i < Move0Cache::N_ROLLS; ++i) {
                 populate_move1_cache_entry(move0_cache, i, move1_cache.entries[i],
-                                           select_cubes, n_select_cubes);
+                                           select_cubes, n_select_cubes, !templates[0].cube.is_money());
                 move1_cache.state[i].store(2, std::memory_order_release);
             }
         }
@@ -2913,7 +2909,7 @@ void RolloutStrategy::run_cubeful_trials(
 
             if (uses_move1_cache) {
                 populate_move1_cache_entry(move0_cache, r, move1_cache.entries[r],
-                                           select_cubes, n_select_cubes);
+                                           select_cubes, n_select_cubes, !templates[0].cube.is_money());
                 move1_cache.state[r].store(2, std::memory_order_release);
             }
         }
@@ -3119,7 +3115,7 @@ RolloutStrategy::RecordedPaths RolloutStrategy::record_paths(
     {
         std::array<float, NUM_OUTPUTS> dummy{};
         auto [pp, op] = pip_counts(pre_roll_board);
-        opening.cube_x = cube_efficiency(dummy, is_race(pre_roll_board), pp, op);
+        opening.cube_x = cube_efficiency(dummy, is_race(pre_roll_board), pp, op, base_->cube_vig_model(), !branch_cube.is_money());
     }
     {
         std::array<std::vector<Board>, 21> fan;
@@ -3224,7 +3220,7 @@ RolloutStrategy::CubefulRolloutResult RolloutStrategy::cubeful_cube_decision_bat
         if (uses_move1_cache) {
             for (int i = 0; i < Move0Cache::N_ROLLS; ++i) {
                 populate_move1_cache_entry(move0_cache, i, move1_cache.entries[i],
-                                           select_cubes_ptr, n_select_cubes);
+                                           select_cubes_ptr, n_select_cubes, !cube.is_money());
                 move1_cache.state[i].store(2, std::memory_order_release);
             }
         }
@@ -3240,7 +3236,7 @@ RolloutStrategy::CubefulRolloutResult RolloutStrategy::cubeful_cube_decision_bat
             if (select_cubes_ptr) {
                 std::array<float, NUM_OUTPUTS> dummy{};
                 auto [pp, op] = pip_counts(pre_roll_board);
-                cube_x_stamp = cube_efficiency(dummy, is_race(pre_roll_board), pp, op);
+                cube_x_stamp = cube_efficiency(dummy, is_race(pre_roll_board), pp, op, base_->cube_vig_model(), !cube.is_money());
             }
 
             int r;
@@ -3270,7 +3266,7 @@ RolloutStrategy::CubefulRolloutResult RolloutStrategy::cubeful_cube_decision_bat
 
                 if (uses_move1_cache) {
                     populate_move1_cache_entry(move0_cache, r, move1_cache.entries[r],
-                                               select_cubes_ptr, n_select_cubes);
+                                               select_cubes_ptr, n_select_cubes, !cube.is_money());
                     move1_cache.state[r].store(2, std::memory_order_release);
                 }
             }

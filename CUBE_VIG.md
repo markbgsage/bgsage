@@ -2,7 +2,7 @@
 
 Cube vig is the cubeful value of a position minus its cubeless value, in units of the current cube. Select the estimator per S11 analyzer. The same setting is available on the batch APIs.
 
-Choose `branch_net` (default), `ridge`, or `janowski`. Older models support only Janowski, which stays their default. The branch network is the five-epoch model selected by validation after S11 began bounding its cubeless probabilities. On the 4,000-turn benchmark, vig RMSE was 0.02147 for the branch network, 0.02428 for ridge and 0.02951 for Janowski. [Refreshed model comparison](experiments/cube_vig/BOUNDED_REFIT.md)
+Choose `branch_net` (default), `ridge`, or `janowski`. Older models support only Janowski, which stays their default. The branch network is the five-epoch model selected by validation after S11 began bounding its cubeless probabilities. On the original 4,000-turn benchmark with Jacoby and beavers, vig RMSE was 0.02147 for the branch network, 0.02428 for ridge and 0.02951 for the Janowski parameters in use at the time. [Refreshed model comparison](experiments/cube_vig/BOUNDED_REFIT.md)
 
 ```python
 from bgsage import BgBotAnalyzer
@@ -20,6 +20,38 @@ Rollouts choose the estimator once, using the configured opening checker and cub
 On six held-out cube actions spanning five settings, this policy changed mean 2T time from 439 to 125 ms and 3T time from 1,320 to 531 ms. 1T averaged 16.6 ms in both builds. Every 2T and 3T response matched explicit Janowski, including the reported probabilities and standard errors. Against the previous fitted policy, the largest change in optimal equity was 0.0353 at 2T and 0.0089 at 3T. All six positions kept their cube recommendations. [Paired policy benchmark](experiments/cube_vig/artifacts_match_fast/rollout_vig_policy.json)
 
 For match play, the branch network reports its one-ply cubeless anchor on the same score-normalized scale as its cubeful equity. A rollout reports its cubeless equity and standard error in ordinary cubeless points. To compare that rollout's cubeless probabilities with its match cube decision, convert the probabilities with `cubeless_mwc` and then `mwc2eq` at the starting score and stake. The cube-vig benchmark uses separate fixed-stake cubeless rollouts at that score.
+
+## Regular Janowski
+
+The cube-life index `x` weights each continuation using `dead + x × (live − dead)`. The engine then compares the legal cube actions. Calculate `x` on the pre-roll board. Both players’ pip counts enter symmetrically, so reversing perspective preserves the index. [Implementation](cpp/src/cube.cpp)
+
+**Unlimited play.** Use **0.758706102** for every contact position, including crashed positions. For a physical pure race, let `p = (roller_pips + opponent_pips) / 2` and interpolate linearly between adjacent columns below. Use the final value at and above 90 pips. The same parameters apply across Jacoby and beaver settings.
+
+| Average remaining pips | 0 | 15 | 35 | 60 | 90+ |
+|---|---:|---:|---:|---:|---:|
+| Unlimited race cube life | 0 | 0.423252042 | 0.581221225 | 0.686341074 | 0.740386354 |
+
+At 10 average pips the index is **0.2822**. At 25 it is **0.5022**, and at 75 it is **0.7134**. The biggest change from the previous rule is in short races, where the old 0.60 floor assigned substantial value to future doubles.
+
+**Calibration.** We fitted the unlimited parameters to paired cubeful and fixed-stake cubeless rollouts, minimizing squared error in optimal cube vig. Each sampled turn retained its natural frequency, and the two unlimited settings received equal weight. On 4,000 held-out turns, vig RMSE fell from **0.02951 to 0.02648** with Jacoby and beavers on and from **0.02698 to 0.02540** with both off. Across the 698 physical races it fell from **0.01497 to 0.01275**. The game-clustered 95% interval for the race RMSE change was −0.00480 to +0.00045. [Fit, benchmarks and reproduction](experiments/cube_vig/JANOWSKI_LIFE.md)
+
+**Match play.** Contact uses **0.68**, and pure races use `clamp(0.55 + 0.00125 × p, 0.60, 0.70)`. The match score still affects the dead and live endpoints through the match equity table. A candidate fitted across five settings improved average error, but increased held-out vig RMSE at 5-away/3-away from 0.03109 to 0.03458. The evidence supports separate calibration before changing the general match rule. The learned models retain their original Janowski reference values. [Five-setting comparison](experiments/cube_vig/JANOWSKI_LIFE.md#model-selection-and-the-five-rule-experiment)
+
+### Comparison with branch_net
+
+The table gives optimal cube-vig RMSE on the same 4,000 held-out turns at each setting using the public scalar S11R3 1P cube decision. Lower is better. Scores are in units of the starting cube, with match equities normalized at the starting score and stake. The last two columns count double/no-double choices that disagree with the pooled rollout on legal offers. [Benchmark and paired intervals](experiments/cube_vig/artifacts_janowski_life/branch_comparison.json)
+
+| Rules (roller away first) | Regular Janowski | branch_net | Janowski offer disagreements | branch_net offer disagreements |
+|---|---:|---:|---:|---:|
+| Unlimited, Jacoby and beavers on | 0.02648 | 0.02143 | 24 / 2,583 | 25 / 2,583 |
+| Unlimited, Jacoby and beavers off | 0.02540 | 0.02256 | 28 / 2,583 | 28 / 2,583 |
+| 2-away / 4-away | 0.08253 | 0.03838 | 6 / 1,108 | 1 / 1,108 |
+| 5-away / 3-away | 0.03109 | 0.02929 | 238 / 2,555 | 210 / 2,555 |
+| 3-away / 7-away | 0.04684 | 0.03249 | 8 / 2,351 | 7 / 2,351 |
+
+With both unlimited rules on, contact RMSE was **0.02855** for Janowski and **0.02304** for branch_net. In the 698 held-out races the corresponding scores were **0.01276** and **0.01106** under either setting. A further 1,600 independently sampled races confirmed the improvement from the historical Janowski rule (**0.01623**) to calibrated Janowski (**0.01303**), with a paired 95% interval for the reduction of 0.00084–0.00555. Branch_net scored **0.01213**. Its additional advantage of 0.00090 has a paired 95% interval of −0.00179 to +0.00339. Eleven of those fresh races had an exact next-roll outcome recognized by branch_net. Both estimators gave zero vig to rounding error on those positions. [Race confirmation](experiments/cube_vig/artifacts_janowski_life/confirmation.json) · [Model comparison](experiments/cube_vig/artifacts_janowski_life/branch_comparison.json)
+
+On one warmed CPU core, branch_net took about **1.08–1.09×** the time of regular Janowski for a public scalar unlimited 1P cube action, and **1.18–1.31×** at the three match scores. These timings include Python call and result construction. [Timing protocol and results](experiments/cube_vig/artifacts_janowski_life/latency.json)
 
 ## How the fitted estimators price a pre-roll position
 
@@ -128,7 +160,7 @@ On one centered contact position, Janowski prices no double at +0.55487 and doub
 
 ## Pure races and checker moves
 
-In contact the starting Janowski cube life is 0.68. In a physical pure race it is `clamp(0.55 + 0.00125 × average of both pip counts, 0.60, 0.70)`. Ridge keeps that starting interpolation and applies the same 26 coefficients. The race indicator is one and the two hit inputs are zero. Pip counts, checkers borne off, rearmost checkers, outcome probabilities, ownership and branch endpoints still vary. A position that can be settled exactly takes the shortcut above. In the 59 pure races on fresh confirmation, vig RMSE was **0.00801** with ridge and **0.01205** with Janowski. The race-only 95% interval for improvement includes zero.
+In contact the frozen starting cube life for ridge is 0.68. In a physical pure race it is `clamp(0.55 + 0.00125 × average of both pip counts, 0.60, 0.70)`. Ridge keeps that starting interpolation and applies the same 26 coefficients. The race indicator is one and the two hit inputs are zero. Pip counts, checkers borne off, rearmost checkers, outcome probabilities, ownership and branch endpoints still vary. A position that can be settled exactly takes the shortcut above. In the 59 pure races in the original confirmation run, vig RMSE was **0.00801** with ridge and **0.01205** with Janowski. The race-only 95% interval for improvement includes zero.
 
 For a completed checker move, compute vig canonically for the next roller, reverse the sign and add it to the original mover's **parent-selected cubeless evaluation**. Respect the mover's payout and ownership bounds on the result. This preserves S11's checker-network selection while giving both sides the same interpretation of the next cube opportunity. Flipping perspective swaps the relative cube owner and preserves the stake.
 

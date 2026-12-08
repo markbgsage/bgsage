@@ -200,20 +200,15 @@ float cl2cf_money(const std::array<float, NUM_OUTPUTS>& probs,
 float cl2cf_money(const std::array<float, NUM_OUTPUTS>& probs,
                   CubeOwner owner, float cube_x, bool jacoby_active);
 
-// Cube efficiency (Janowski cube life index x) for a position.
-// Single canonical entry point for all cube life index calculations.
-// The 5 cubeless probabilities are passed in as well as is_race and both pip
-// counts, so a future ML-based formula can replace the current simple logic
-// without needing further call-site changes.
-//
-// Current implementation:
-//   Contact/crashed:  0.68 (probs ignored)
-//   Race:             clamp(0.55 + 0.00125 * avg_pips, 0.6, 0.7) (probs ignored)
+// Unlimited Janowski uses the calibrated contact index or the pure-race pip
+// curve. Match play and fitted residuals keep their original interpolation.
 float cube_efficiency(
     const std::array<float, NUM_OUTPUTS>& probs,
     bool is_race_pos,
     int player_pips,
-    int opponent_pips);
+    int opponent_pips,
+    CubeVigModel mode = CubeVigModel::Janowski,
+    bool is_match = false);
 
 // ---------------------------------------------------------------------------
 // Match play cubeful evaluation (Janowski in MWC space)
@@ -325,7 +320,7 @@ CubeDecision cube_decision_1ply(
 // efficiency override takes precedence over an optional precomputed index.
 float post_move_cubeful_equity_1ply(
     const Board& board, const std::array<float, NUM_OUTPUTS>& probs,
-    const CubeInfo& cube, float cube_x = -1.0f);
+    const CubeInfo& cube, float cube_x = -1.0f, CubeVigModel mode = CubeVigModel::Janowski);
 
 // Same value when a caller has already resolved the index and terminal result.
 float post_move_cubeful_equity_1ply(

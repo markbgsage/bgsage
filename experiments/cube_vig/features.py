@@ -26,7 +26,9 @@ build = Path(os.environ.get("BGSAGE_BUILD_DIR", default_build))
 sys.path.insert(0, str(build))
 
 import bgbot_cpp as native
-from bgsage import BgBotAnalyzer, PRODUCTION_MODEL
+from bgsage import BgBotAnalyzer, PRODUCTION_MODEL, WeightConfig
+
+REFERENCE_MODEL = "stage11r"
 
 OWNERS = {"centered": native.CubeOwner.CENTERED, "player": native.CubeOwner.PLAYER,
           "opponent": native.CubeOwner.OPPONENT}
@@ -41,6 +43,13 @@ SMALL_NAMES = (
     "backgame_deep", "backgame_middle", "backgame_double", "containment", "snake", "massive",
     *(f"player_{p}" for p in PLANS), *(f"opponent_{p}" for p in PLANS),
 )
+
+
+def reference_cube_life(race, player_pips, opponent_pips):
+    # Archived binaries expose this same training basis only as cube_efficiency.
+    if hasattr(native, "fitted_reference_cube_life"):
+        return native.fitted_reference_cube_life(race, player_pips, opponent_pips)
+    return native.cube_efficiency([], race, player_pips, opponent_pips)
 
 
 def _endpoints(probs, cube, owner, a1, a2, craw, jacoby):
@@ -119,7 +128,8 @@ def build_features(rows, *, bound_probabilities=False):
     snake_probe = [0,0,0,0,0,0,0,-1,0,0,1,0,2,2,2,2,3,2,1,0,0,0,0,-5,-9,0]
     if not native.snake_category(snake_probe):
         raise RuntimeError("Stale native snake routing; select the current Sage extension with BGSAGE_BUILD_DIR")
-    analyzer = BgBotAnalyzer(eval_level="1ply", cubeful=False)
+    analyzer = BgBotAnalyzer(weights=WeightConfig.from_model(REFERENCE_MODEL), eval_level="1ply", cubeful=False,
+                             cube_vig="janowski")
     strategy = analyzer._analyzer._strategy_1ply
     boards = np.array([r["board"] for r in rows], dtype=np.int32, order="C")
     if boards.shape != (len(rows), 26):
@@ -159,7 +169,7 @@ def build_features(rows, *, bound_probabilities=False):
         own = OWNERS[owner]
         race = native.is_race(board)
         pp, op = native.pip_counts(board)
-        x = native.cube_efficiency(p, race, pp, op)
+        x = reference_cube_life(race, pp, op)
         dead, live = _endpoints(p, cube, own, a1, a2, craw, jacoby)
         baseline = native.cl2cf(p, cube, own, x, a1, a2, craw, jacoby)
         if abs(baseline - ((1 - x) * dead + x * live)) > 2e-5:
@@ -192,7 +202,7 @@ def build_features(rows, *, bound_probabilities=False):
     result.update(board_inputs=np.asarray(enc, dtype=np.float32), plan=plan, opp_plan=opp_plan,
                   plan_names=np.array(PLANS), plan_name=np.array(PLANS)[plan],
                   small_names=np.array(SMALL_NAMES), row_ids=np.array([r["id"] for r in rows]),
-                  model=np.array(PRODUCTION_MODEL),
+                  model=np.array(REFERENCE_MODEL),
                   binary_sha256=np.array(hashlib.sha256(Path(native.__file__).read_bytes()).hexdigest()))
     return result
 
@@ -209,13 +219,13 @@ if __name__ == "__main__":
     tmp = args.output.with_suffix(".tmp.npz")
     np.savez_compressed(tmp, **arrays)
     tmp.replace(args.output)
-    from bgsage.weights import bearoff_db_path, default_weights
+    from bgsage.weights import bearoff_db_path
     def digest(path):
         with Path(path).open("rb") as fh:
             return hashlib.file_digest(fh, "sha256").hexdigest()
-    files = [*default_weights().weight_paths_list, bearoff_db_path()]
+    files = [*WeightConfig.from_model(REFERENCE_MODEL).weight_paths_list, bearoff_db_path()]
     files = {str(Path(p).relative_to(REPO)): digest(p) for p in files if p}
-    provenance = dict(model=PRODUCTION_MODEL, binary=str(native.__file__),
+    provenance = dict(model=REFERENCE_MODEL, binary=str(native.__file__),
                       binary_sha256=str(arrays["binary_sha256"]), inputs=files,
                       source_sha256=digest(args.rows), features_sha256=digest(args.output),
                       extraction_sha256=digest(__file__))

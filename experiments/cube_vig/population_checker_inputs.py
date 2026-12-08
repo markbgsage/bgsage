@@ -5,8 +5,8 @@ from pathlib import Path
 import numpy as np
 
 from benchmark import DEFAULT_RUN, dump, sha
-from features import (BgBotAnalyzer, OWNERS, SMALL_NAMES, _board_probabilities, _endpoints,
-                      _limits, _outcome_limits, native)
+from features import (BgBotAnalyzer, OWNERS, REFERENCE_MODEL, SMALL_NAMES, WeightConfig, _board_probabilities, _endpoints,
+                      _limits, _outcome_limits, native, reference_cube_life)
 from network_routes import OnePlyRouter
 from population_model_inputs import aggregate, read_rows
 
@@ -17,7 +17,8 @@ def checker_inputs(rows, f):
     old_net = f["network"].copy()
     # This copy may now contain a network with a longer name than any endpoint route.
     f["network"] = f["network"].astype(object)
-    engine = BgBotAnalyzer(eval_level="1ply", cubeful=False)
+    engine = BgBotAnalyzer(weights=WeightConfig.from_model(REFERENCE_MODEL), eval_level="1ply", cubeful=False,
+                           cube_vig="janowski")
     strategy = engine._analyzer._strategy_1ply
     router = OnePlyRouter()
     native_checker = []
@@ -27,16 +28,15 @@ def checker_inputs(rows, f):
         parent = r["predecessor"]["parent_board"]
         prev_owner = {"centered":"centered","opponent":"player","player":"opponent"}[owner]
         move_p = strategy.evaluate_board(post, parent)["probs"]
+        x = reference_cube_life(bool(f["race"][i]), *native.pip_counts(board))
         native_checker.append(native.post_move_cubeful_equity_1ply(
-            post, move_p, cv, OWNERS[prev_owner], jacoby=r["jacoby"], beaver=r["beaver"]))
+            post, move_p, cv, OWNERS[prev_owner], jacoby=r["jacoby"], beaver=r["beaver"], cube_x_override=x))
         p = native.invert_probs_py(move_p)
         outcome = _outcome_limits(board)
         bounded_p = _board_probabilities(p, outcome[0], outcome[1], 0)
         f["network"][i] = router.names[router.slot(
             dict(perspective="post_move",board=post,parent_board=parent))][1]
         cl = 2*p[0]-1+p[1]+p[2]-p[3]-p[4]
-        x = native.cube_efficiency(p, bool(f["race"][i]),
-                                  *native.pip_counts(board))
         f["cl"][i], f["cube_x"][i] = cl, x
         for key, q in (("",p), ("bounded_",bounded_p)):
             f[key+"probs"][i] = q

@@ -1,0 +1,701 @@
+{
+  "model": "stage11r3",
+  "sampling": {
+    "train": {
+      "turns": 10000,
+      "population_turns": 173280,
+      "population_games": 4000,
+      "sampled_games": 3391,
+      "distinct_states": 9700,
+      "common_sampling_weight": 17.328
+    },
+    "validation": {
+      "turns": 2000,
+      "population_turns": 34493,
+      "population_games": 800,
+      "sampled_games": 676,
+      "distinct_states": 1973,
+      "common_sampling_weight": 17.2465
+    },
+    "test": {
+      "turns": 4000,
+      "population_turns": 68079,
+      "population_games": 1600,
+      "sampled_games": 1359,
+      "distinct_states": 3907,
+      "common_sampling_weight": 17.01975
+    },
+    "test_shared_states": {
+      "train": 74,
+      "validation": 31
+    }
+  },
+  "reference_model": "stage11r",
+  "target": "Cubeful rollout equity minus fixed-stake cubeless rollout equity, in root stake or match score-normalized units.",
+  "test_labels_sha256": "850162d73cb8b8be3ff25e923d8aed8ccd853c4c8b42008c400416ca9c6c22d4",
+  "fit_sha256": "929866efde01bd363cc14006ebaabfb1ce8e990a5d5d7550bb4ec406a6c7373f",
+  "bootstrap": "Fitted minus historical RMSE; 10,000 paired whole-game draws from the original 1,600-game sampling frame. The same draws serve every scenario and subgroup.",
+  "pooled": {
+    "n": 20000,
+    "legacy_rmse": 0.048106008520347576,
+    "fitted_rmse": 0.03892931579869537,
+    "delta_rmse": -0.009176692721652203,
+    "paired95_delta_rmse": [
+      -0.010221919409283622,
+      -0.008101842872302626
+    ]
+  },
+  "per_rule": {
+    "money_on": {
+      "all": {
+        "n": 4000,
+        "sampled_games": 1359,
+        "legacy_rmse": 0.029509723137541098,
+        "fitted_rmse": 0.027533024211749805,
+        "delta_rmse": -0.0019766989257912933,
+        "paired95_delta_rmse": [
+          -0.0029269251205514845,
+          -0.0010103745316370238
+        ]
+      },
+      "race": {
+        "n": 698,
+        "sampled_games": 495,
+        "legacy_rmse": 0.014970120105805992,
+        "fitted_rmse": 0.019573860856776863,
+        "delta_rmse": 0.004603740750970871,
+        "paired95_delta_rmse": [
+          0.0019398575112372397,
+          0.007488606625296989
+        ]
+      },
+      "contact": {
+        "n": 3302,
+        "sampled_games": 1288,
+        "legacy_rmse": 0.031741641881322676,
+        "fitted_rmse": 0.028936535020787395,
+        "delta_rmse": -0.00280510686053528,
+        "paired95_delta_rmse": [
+          -0.003812064972203063,
+          -0.0017800665870976182
+        ]
+      },
+      "race_avg_pips_le15": {
+        "n": 65,
+        "sampled_games": 60,
+        "legacy_rmse": 0.03190497315425243,
+        "fitted_rmse": 0.02313856546114437,
+        "delta_rmse": -0.008766407693108064,
+        "paired95_delta_rmse": [
+          -0.025816107667965448,
+          0.007552059757866361
+        ]
+      },
+      "one_side_win_prob_ge99pct": {
+        "n": 457,
+        "sampled_games": 354,
+        "legacy_rmse": 0.002080702129640436,
+        "fitted_rmse": 0.0021082195509058987,
+        "delta_rmse": 2.7517421265462957e-05,
+        "paired95_delta_rmse": [
+          -7.674145120977264e-06,
+          6.542620498656783e-05
+        ]
+      },
+      "state_unseen_in_train": {
+        "n": 3837,
+        "sampled_games": 1330,
+        "legacy_rmse": 0.029728921061596945,
+        "fitted_rmse": 0.02785005977121736,
+        "delta_rmse": -0.001878861290379584,
+        "paired95_delta_rmse": [
+          -0.0028665032717151108,
+          -0.0008796554939455545
+        ]
+      },
+      "cubeful_rmse": {
+        "legacy": 0.04963124185823991,
+        "fitted": 0.04826587293015135,
+        "cubeless_anchor_rmse": 0.033931306956269724
+      },
+      "offers": {
+        "legal": 2583,
+        "live": 4000,
+        "reference": 92,
+        "legacy": {
+          "disagreements": 55,
+          "mean_regret_all_turns": 0.0006271878378465771,
+          "mean_regret_legal": 0.0009712548785854854,
+          "max_regret": 0.2777777910232544,
+          "no_double_rmse": 0.05092053848540495,
+          "ordinary_take_rmse_legal": 0.10586210290340223,
+          "response_errors_on_reference_offers": 6,
+          "mean_response_regret_on_reference_offers": 0.002534640548021897
+        },
+        "fitted": {
+          "disagreements": 26,
+          "mean_regret_all_turns": 0.00031439520418643954,
+          "mean_regret_legal": 0.0004868682991659923,
+          "max_regret": 0.2153257057070732,
+          "no_double_rmse": 0.048847602623703405,
+          "ordinary_take_rmse_legal": 0.09722387839481199,
+          "response_errors_on_reference_offers": 8,
+          "mean_response_regret_on_reference_offers": 0.00319954558559086
+        }
+      },
+      "half_rollout_rmse_deltas": [
+        -0.0019418599991433833,
+        -0.0018146403861086131
+      ]
+    },
+    "money_off": {
+      "all": {
+        "n": 4000,
+        "sampled_games": 1359,
+        "legacy_rmse": 0.026981492927520136,
+        "fitted_rmse": 0.027156305703037252,
+        "delta_rmse": 0.0001748127755171157,
+        "paired95_delta_rmse": [
+          -0.0007010461302025102,
+          0.0010727962236201831
+        ]
+      },
+      "race": {
+        "n": 698,
+        "sampled_games": 495,
+        "legacy_rmse": 0.014970120105805992,
+        "fitted_rmse": 0.019573860856776863,
+        "delta_rmse": 0.004603740750970871,
+        "paired95_delta_rmse": [
+          0.0019398575112372397,
+          0.007488606625296989
+        ]
+      },
+      "contact": {
+        "n": 3302,
+        "sampled_games": 1288,
+        "legacy_rmse": 0.02888802765492201,
+        "fitted_rmse": 0.028502025864520098,
+        "delta_rmse": -0.000386001790401911,
+        "paired95_delta_rmse": [
+          -0.0013159953966811542,
+          0.0005592549174248358
+        ]
+      },
+      "race_avg_pips_le15": {
+        "n": 65,
+        "sampled_games": 60,
+        "legacy_rmse": 0.03190497315425243,
+        "fitted_rmse": 0.02313856546114437,
+        "delta_rmse": -0.008766407693108064,
+        "paired95_delta_rmse": [
+          -0.025816107667965448,
+          0.007552059757866361
+        ]
+      },
+      "one_side_win_prob_ge99pct": {
+        "n": 457,
+        "sampled_games": 354,
+        "legacy_rmse": 0.002080702198720176,
+        "fitted_rmse": 0.0021082196249228254,
+        "delta_rmse": 2.7517426202649468e-05,
+        "paired95_delta_rmse": [
+          -7.674146815612061e-06,
+          6.54262200337698e-05
+        ]
+      },
+      "state_unseen_in_train": {
+        "n": 3837,
+        "sampled_games": 1330,
+        "legacy_rmse": 0.027213250908179405,
+        "fitted_rmse": 0.02748854708700755,
+        "delta_rmse": 0.00027529617882814453,
+        "paired95_delta_rmse": [
+          -0.0006310812873805116,
+          0.0012011567870234038
+        ]
+      },
+      "cubeful_rmse": {
+        "legacy": 0.047850324090512944,
+        "fitted": 0.0478757056198902,
+        "cubeless_anchor_rmse": 0.033931322914920584
+      },
+      "offers": {
+        "legal": 2583,
+        "live": 4000,
+        "reference": 89,
+        "legacy": {
+          "disagreements": 38,
+          "mean_regret_all_turns": 0.0003400350883603096,
+          "mean_regret_legal": 0.0005265738882854194,
+          "max_regret": 0.2777777910232544,
+          "no_double_rmse": 0.04861480888909715,
+          "ordinary_take_rmse_legal": 0.10589032852781886,
+          "response_errors_on_reference_offers": 6,
+          "mean_response_regret_on_reference_offers": 0.002296638622712553
+        },
+        "fitted": {
+          "disagreements": 33,
+          "mean_regret_all_turns": 0.0003958466425538063,
+          "mean_regret_legal": 0.0006130029307840593,
+          "max_regret": 0.15395382046699524,
+          "no_double_rmse": 0.04848626219761345,
+          "ordinary_take_rmse_legal": 0.09715002626412828,
+          "response_errors_on_reference_offers": 8,
+          "mean_response_regret_on_reference_offers": 0.0029735088013531116
+        }
+      },
+      "half_rollout_rmse_deltas": [
+        9.269965004339575e-05,
+        0.00021914916095209375
+      ]
+    },
+    "match_2_4": {
+      "all": {
+        "n": 4000,
+        "sampled_games": 1359,
+        "legacy_rmse": 0.08253221019938094,
+        "fitted_rmse": 0.05435282604718062,
+        "delta_rmse": -0.028179384152200317,
+        "paired95_delta_rmse": [
+          -0.03029988370870432,
+          -0.02581592807268652
+        ]
+      },
+      "race": {
+        "n": 698,
+        "sampled_games": 495,
+        "legacy_rmse": 0.05511977079981757,
+        "fitted_rmse": 0.03529856999134636,
+        "delta_rmse": -0.01982120080847121,
+        "paired95_delta_rmse": [
+          -0.0328775779676177,
+          -0.005995173702361627
+        ]
+      },
+      "contact": {
+        "n": 3302,
+        "sampled_games": 1288,
+        "legacy_rmse": 0.08723077794595421,
+        "fitted_rmse": 0.057578899190797686,
+        "delta_rmse": -0.029651878755156527,
+        "paired95_delta_rmse": [
+          -0.03138020522097678,
+          -0.027804977408039264
+        ]
+      },
+      "race_avg_pips_le15": {
+        "n": 65,
+        "sampled_games": 60,
+        "legacy_rmse": 0.042130097532856396,
+        "fitted_rmse": 0.08249182634301788,
+        "delta_rmse": 0.040361728810161486,
+        "paired95_delta_rmse": [
+          0.004419932330241138,
+          0.06897849459561327
+        ]
+      },
+      "one_side_win_prob_ge99pct": {
+        "n": 457,
+        "sampled_games": 354,
+        "legacy_rmse": 0.0016763953098584076,
+        "fitted_rmse": 0.0015831994095217173,
+        "delta_rmse": -9.319590033669031e-05,
+        "paired95_delta_rmse": [
+          -0.00023065559824196085,
+          0.00010713377958133962
+        ]
+      },
+      "state_unseen_in_train": {
+        "n": 3837,
+        "sampled_games": 1330,
+        "legacy_rmse": 0.08256458874383538,
+        "fitted_rmse": 0.05495030826601193,
+        "delta_rmse": -0.027614280477823445,
+        "paired95_delta_rmse": [
+          -0.029820264915709247,
+          -0.025171854541842596
+        ]
+      },
+      "cubeful_rmse": {
+        "legacy": 0.09579516812863684,
+        "fitted": 0.07082150195455994,
+        "cubeless_anchor_rmse": 0.03959043181474117
+      },
+      "offers": {
+        "legal": 1108,
+        "live": 2320,
+        "reference": 2,
+        "legacy": {
+          "disagreements": 6,
+          "mean_regret_all_turns": 0.0004058037819340825,
+          "mean_regret_legal": 0.0014649956026501173,
+          "max_regret": 0.3997220955789089,
+          "no_double_rmse": 0.09568161823145897,
+          "ordinary_take_rmse_legal": 0.41910600943249593,
+          "response_errors_on_reference_offers": 1,
+          "mean_response_regret_on_reference_offers": 0.09339413791894913
+        },
+        "fitted": {
+          "disagreements": 1,
+          "mean_regret_all_turns": 2.1252065896987915e-05,
+          "mean_regret_legal": 7.672225955591305e-05,
+          "max_regret": 0.08500826358795166,
+          "no_double_rmse": 0.07078669340740011,
+          "ordinary_take_rmse_legal": 0.23664263506214891,
+          "response_errors_on_reference_offers": 0,
+          "mean_response_regret_on_reference_offers": 0.0
+        }
+      },
+      "half_rollout_rmse_deltas": [
+        -0.02782416191063774,
+        -0.027924378934934074
+      ]
+    },
+    "match_5_3": {
+      "all": {
+        "n": 4000,
+        "sampled_games": 1359,
+        "legacy_rmse": 0.03108682947313668,
+        "fitted_rmse": 0.034579421971939174,
+        "delta_rmse": 0.003492592498802495,
+        "paired95_delta_rmse": [
+          0.002540732648165106,
+          0.004448218146060969
+        ]
+      },
+      "race": {
+        "n": 698,
+        "sampled_games": 495,
+        "legacy_rmse": 0.015201169219161698,
+        "fitted_rmse": 0.02300306721125521,
+        "delta_rmse": 0.007801897992093512,
+        "paired95_delta_rmse": [
+          0.004490568155315372,
+          0.01107536810730729
+        ]
+      },
+      "contact": {
+        "n": 3302,
+        "sampled_games": 1288,
+        "legacy_rmse": 0.033493687698768676,
+        "fitted_rmse": 0.03656017006043602,
+        "delta_rmse": 0.0030664823616673442,
+        "paired95_delta_rmse": [
+          0.0020446426263264024,
+          0.004082514589323272
+        ]
+      },
+      "race_avg_pips_le15": {
+        "n": 65,
+        "sampled_games": 60,
+        "legacy_rmse": 0.030624723965203028,
+        "fitted_rmse": 0.00891194037225498,
+        "delta_rmse": -0.021712783592948048,
+        "paired95_delta_rmse": [
+          -0.029033699247453765,
+          -0.013015507401776528
+        ]
+      },
+      "one_side_win_prob_ge99pct": {
+        "n": 457,
+        "sampled_games": 354,
+        "legacy_rmse": 0.001877015963324019,
+        "fitted_rmse": 0.001956698006615163,
+        "delta_rmse": 7.968204329114408e-05,
+        "paired95_delta_rmse": [
+          -3.8686741435124636e-05,
+          0.00020796464021001149
+        ]
+      },
+      "state_unseen_in_train": {
+        "n": 3837,
+        "sampled_games": 1330,
+        "legacy_rmse": 0.031088502697179648,
+        "fitted_rmse": 0.03511885112112975,
+        "delta_rmse": 0.004030348423950104,
+        "paired95_delta_rmse": [
+          0.0030552527888183913,
+          0.005013526428077221
+        ]
+      },
+      "cubeful_rmse": {
+        "legacy": 0.05291446901069369,
+        "fitted": 0.05497873943240098,
+        "cubeless_anchor_rmse": 0.036065768209907575
+      },
+      "offers": {
+        "legal": 2555,
+        "live": 3767,
+        "reference": 304,
+        "legacy": {
+          "disagreements": 238,
+          "mean_regret_all_turns": 0.0006754278529624571,
+          "mean_regret_legal": 0.0010574212962230249,
+          "max_regret": 0.09337851405143738,
+          "no_double_rmse": 0.05692134083552982,
+          "ordinary_take_rmse_legal": 0.06537992876070971,
+          "response_errors_on_reference_offers": 10,
+          "mean_response_regret_on_reference_offers": 0.0023052879168014777
+        },
+        "fitted": {
+          "disagreements": 214,
+          "mean_regret_all_turns": 0.0007605153729673475,
+          "mean_regret_legal": 0.0011906307208882153,
+          "max_regret": 0.2068958878517151,
+          "no_double_rmse": 0.05745965142341577,
+          "ordinary_take_rmse_legal": 0.06901083821172944,
+          "response_errors_on_reference_offers": 11,
+          "mean_response_regret_on_reference_offers": 0.0024656640169651886
+        }
+      },
+      "half_rollout_rmse_deltas": [
+        0.003391651002494653,
+        0.003270350765837843
+      ]
+    },
+    "match_3_7": {
+      "all": {
+        "n": 4000,
+        "sampled_games": 1359,
+        "legacy_rmse": 0.046841849573431064,
+        "fitted_rmse": 0.04395406304157383,
+        "delta_rmse": -0.002887786531857235,
+        "paired95_delta_rmse": [
+          -0.005361559245856951,
+          -0.00033743385991381696
+        ]
+      },
+      "race": {
+        "n": 698,
+        "sampled_games": 495,
+        "legacy_rmse": 0.034411078317685334,
+        "fitted_rmse": 0.04687651203765251,
+        "delta_rmse": 0.012465433719967174,
+        "paired95_delta_rmse": [
+          0.003885396911233748,
+          0.020531260718616003
+        ]
+      },
+      "contact": {
+        "n": 3302,
+        "sampled_games": 1288,
+        "legacy_rmse": 0.04906798863220858,
+        "fitted_rmse": 0.04331105459258098,
+        "delta_rmse": -0.005756934039627598,
+        "paired95_delta_rmse": [
+          -0.007940410586075931,
+          -0.003614005569358471
+        ]
+      },
+      "race_avg_pips_le15": {
+        "n": 65,
+        "sampled_games": 60,
+        "legacy_rmse": 0.04826145249724547,
+        "fitted_rmse": 0.1097586525614703,
+        "delta_rmse": 0.06149720006422483,
+        "paired95_delta_rmse": [
+          0.025158096825643267,
+          0.090770873002171
+        ]
+      },
+      "one_side_win_prob_ge99pct": {
+        "n": 457,
+        "sampled_games": 354,
+        "legacy_rmse": 0.004564113650860491,
+        "fitted_rmse": 0.0046224331559787,
+        "delta_rmse": 5.83195051182088e-05,
+        "paired95_delta_rmse": [
+          -9.422533343699966e-06,
+          0.00021156694148968802
+        ]
+      },
+      "state_unseen_in_train": {
+        "n": 3837,
+        "sampled_games": 1330,
+        "legacy_rmse": 0.04764975713021624,
+        "fitted_rmse": 0.04411460648797399,
+        "delta_rmse": -0.0035351506422422532,
+        "paired95_delta_rmse": [
+          -0.006104273956505702,
+          -0.0008719075269633599
+        ]
+      },
+      "cubeful_rmse": {
+        "legacy": 0.06291633580188359,
+        "fitted": 0.05958991128810437,
+        "cubeless_anchor_rmse": 0.03496167765673734
+      },
+      "offers": {
+        "legal": 2351,
+        "live": 3740,
+        "reference": 12,
+        "legacy": {
+          "disagreements": 8,
+          "mean_regret_all_turns": 2.6073426008224488e-05,
+          "mean_regret_legal": 4.436142238745127e-05,
+          "max_regret": 0.06357370316982269,
+          "no_double_rmse": 0.06297296717158335,
+          "ordinary_take_rmse_legal": 0.24580806744327724,
+          "response_errors_on_reference_offers": 4,
+          "mean_response_regret_on_reference_offers": 0.017740140358606975
+        },
+        "fitted": {
+          "disagreements": 6,
+          "mean_regret_all_turns": 2.7672044932842256e-05,
+          "mean_regret_legal": 4.708131847357253e-05,
+          "max_regret": 0.03987807035446167,
+          "no_double_rmse": 0.05953971137340503,
+          "ordinary_take_rmse_legal": 0.15460606632511206,
+          "response_errors_on_reference_offers": 4,
+          "mean_response_regret_on_reference_offers": 0.017631371815999348
+        }
+      },
+      "half_rollout_rmse_deltas": [
+        -0.0026946234491774176,
+        -0.0029504159833352375
+      ]
+    }
+  },
+  "parity": {
+    "canonical_preroll_max_probability_difference": 0,
+    "max_abs": {
+      "frozen_legacy_cl": 0,
+      "frozen_legacy_vig": 0,
+      "frozen_legacy_nd": 0,
+      "frozen_legacy_effective_dt": 0,
+      "frozen_legacy_cf": 0,
+      "selected_affine_nd": 5.692493534326104e-07,
+      "selected_affine_effective_dt": 6.203094782275542e-07,
+      "selected_affine_cf": 5.692493534326104e-07,
+      "selected_affine_vig": 5.692493534326104e-07,
+      "selected_affine_cl": 0
+    },
+    "offer_rounding_changes": 2,
+    "largest_gap_at_rounding_change": 0.0
+  },
+  "public_cubeless_points_vs_score_anchor": {
+    "money_on": {
+      "max_abs": 0.0,
+      "mean_abs": 0.0
+    },
+    "money_off": {
+      "max_abs": 0.0,
+      "mean_abs": 0.0
+    },
+    "match_2_4": {
+      "max_abs": 1.5546183586120605,
+      "mean_abs": 0.22431736279207734
+    },
+    "match_5_3": {
+      "max_abs": 1.190915584564209,
+      "mean_abs": 0.08243602954339439
+    },
+    "match_3_7": {
+      "max_abs": 1.0426803827285767,
+      "mean_abs": 0.07044688986380061
+    }
+  },
+  "canonical_bearoff": {
+    "board": [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -1,
+      0,
+      0,
+      0,
+      -1,
+      0
+    ],
+    "stake": 2,
+    "owner": "player",
+    "roller_pips": 7,
+    "opponent_pips": 6,
+    "exact": {
+      "nd": "55/216",
+      "dt": "5/27",
+      "cl": "184/729",
+      "nd_decimal": 0.25462962962962965,
+      "dt_decimal": 0.18518518518518517,
+      "double": false
+    },
+    "implied_x_with_exact_cubeless_probabilities": {
+      "nd": 0.007119487247217494,
+      "dt": 0.8550455323836367
+    },
+    "per_life": {
+      "legacy": {
+        "x": 0.6000000238418579,
+        "nd": 0.4402497410774231,
+        "dt": 0.28049957752227783,
+        "double": false
+      },
+      "fitted": {
+        "x": 0.14053733782734334,
+        "nd": 0.2963930368423462,
+        "dt": 0.452248752117157,
+        "double": true
+      },
+      "dead": {
+        "x": 0.0,
+        "nd": 0.25239109992980957,
+        "dt": 0.5047821998596191,
+        "double": true
+      },
+      "fully_live": {
+        "x": 1.0,
+        "nd": 0.5654888153076172,
+        "dt": 0.13097786903381348,
+        "double": false
+      }
+    },
+    "implied_branch_x": {
+      "nd": 0.007149620038328606,
+      "dt": 0.8549847829969832
+    }
+  },
+  "small_bearoff_panel": {
+    "uniform_states": 1458,
+    "home_checkers_per_side": [
+      1,
+      2
+    ],
+    "legal_cube_owners": [
+      "centered",
+      "player"
+    ],
+    "exact": "all 21 dice, exhaustive legal moves, exact rational perfect-information cube/checker recursion",
+    "results": {
+      "legacy": {
+        "mean_offer_regret": 0.01622754426086252,
+        "max_offer_regret": 0.3888888888888889,
+        "wrong_offer": 132,
+        "cf_rmse": 0.09450384077490971
+      },
+      "fitted": {
+        "mean_offer_regret": 0.008363620483427762,
+        "max_offer_regret": 0.7916666666666666,
+        "wrong_offer": 52,
+        "cf_rmse": 0.08275373578081109
+      }
+    }
+  }
+}
