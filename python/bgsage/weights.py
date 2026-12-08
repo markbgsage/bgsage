@@ -50,7 +50,8 @@ MODELS: dict[str, dict[str, Any]] = {
                            "sl_s11_bg_massive.weights.best"],
     },
     "stage11r": {
-        # S11R2 (THE production model) — Stage 11 with its seven
+        # S11R2 (the production model until 2026-12-08, superseded by S11R3,
+        # "stage11r3") — Stage 11 with its seven
         # specialists retrained on Stage-11-played targets (5,184 paths, 3-ply
         # then 2-ply, never 1-ply; the "s11v2" piles), each by its installed
         # net's own recipe. The snake net was retrained again after the snake
@@ -71,7 +72,7 @@ MODELS: dict[str, dict[str, Any]] = {
                            "sl_s11r_bg_massive.weights.best"],
     },
     "stage11r3": {
-        # S11R3 (EXPERIMENTAL, not production) — S11R2 with its nets that
+        # S11R3 (THE production model since 2026-12-08) — S11R2 with its nets that
         # were retrained on rollouts S11R2 played swapped in. Every such
         # retraining goes into this entry's overrides, not into a new model.
         # So far: net 05 (att_race), the Stage 8 net retrained per
@@ -81,8 +82,8 @@ MODELS: dict[str, dict[str, Any]] = {
         # routing). Net 00 (purerace), the Stage 6 net (100 hidden) retrained
         # per PURERACE_RETRAIN.md on the 250k Sage-played race candidates
         # only (no GNUbg rows); purerace benchmark, 1-ply ER 12.67 -> 9.29,
-        # decision loss 0.89 -> 0.82 x1000. Promote only after the head to
-        # head against XG 1-ply confirms the gain.
+        # decision loss 0.89 -> 0.82 x1000. Its default cube vig is branch_net
+        # (resolve_cube_vig), as for every S11 model.
         "hidden": (100,) + (400,) * 23,
         "pattern": "sl_s9_{plan}.weights.best",
         "plans": "backgame_pair_phased",
@@ -164,7 +165,7 @@ MODELS: dict[str, dict[str, Any]] = {
 }
 
 # *** THE production model — change this single line to promote a new model ***
-PRODUCTION_MODEL: str = "stage11r"
+PRODUCTION_MODEL: str = "stage11r3"
 
 _PLANS = ("purerace", "racing", "attacking", "priming", "anchoring")
 

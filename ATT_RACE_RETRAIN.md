@@ -251,7 +251,8 @@ Both rounds ran as written above, unguarded (no `--extra-data`), on an RTX 4070 
 round 1 in 10 minutes (holdout ER 29.35 -> 20.69), round 2 in 14 (holdout, which now
 includes continuation rows, 26.43 -> 22.75). Round 2's net is installed as
 `models/sl_s11r3_att_race.weights.best` and registered as **`stage11r3`** (S11R3): S11R2
-with only net 05 replaced. `PRODUCTION_MODEL` stays `stage11r` until the head to head.
+with only net 05 replaced. `PRODUCTION_MODEL` stayed `stage11r` until S11R3 (with net 00
+retrained too) was promoted on 2026-12-08.
 
 The benchmark, all 20,000 positions (identical on the Dec 2 engine and the Sep 6 one):
 

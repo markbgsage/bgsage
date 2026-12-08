@@ -239,8 +239,8 @@ worse than the shipped net at picking moves in 1-30 pip races (0.83 vs 0.53); h2
 not. **r1 is installed** as `models/sl_s11r3_purerace.weights.best` in `stage11r3`'s
 overrides (Mark's call: h200 doubles the cost of every race evaluation, and short races
 are mostly valued by the bearoff database in practice; note the benchmark's 1-30 bucket
-already excludes positions the database covers). `PRODUCTION_MODEL` stays `stage11r`;
-`stage11r3` now differs from it in nets 00 and 05 only. h200 stays on disk, untracked, at
+already excludes positions the database covers). `stage11r3` differs from `stage11r`
+in nets 00 and 05 only, and became the production model on 2026-12-08. h200 stays on disk, untracked, at
 `models/s11_diag/sl_purerace_h200.weights.best`.
 
 Next: the head to head against XG 1-ply on seed 2026120501, under new cohort names.

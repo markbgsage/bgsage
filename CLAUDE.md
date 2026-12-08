@@ -129,7 +129,7 @@ all scripts and the analyzer use by default. It is defined in one place:
 
 ```python
 # python/bgsage/weights.py
-PRODUCTION_MODEL: str = "stage11r"   # ← change this line to promote a new model
+PRODUCTION_MODEL: str = "stage11r3"   # ← change this line to promote a new model
 ```
 
 The `MODELS` registry maps model names to their hidden sizes and weight file patterns:
@@ -1574,11 +1574,11 @@ double; trailer should double immediately.
 ## Stage 5 Scores (historical baseline — NOT the production model)
 
 These are Stage 5's numbers, kept as the baseline the later stages are measured
-against. **The production model is `stage11r`, S11R2** (`PRODUCTION_MODEL` in
+against. **The production model is `stage11r3`, S11R3** (`PRODUCTION_MODEL` in
 `python/bgsage/weights.py`); its results live in the Stage 11 sections below and
 in `MODEL_BENCHMARKS.md`. The 1-ply contact/race ER and PubEval figures here have
 not been re-run for Stage 11 — re-run `scripts/run_full_benchmark.py --model
-stage11r` before quoting a headline 1-ply ER for the current engine.
+stage11r3` before quoting a headline 1-ply ER for the current engine.
 
 | Metric (Stage 5) | 1-ply | Target |
 |--------|-------|--------|
@@ -2081,9 +2081,10 @@ massive), i.e. what the sections below arrived at. The intermediate names
 those sections use — the 20-NN trio, `stage11p` (22), `stage11s` (23),
 `stage11m` (24) — are the history of how it was built and no longer
 resolve; the C++ strategy still accepts 22 or 23 paths for A/B work.
-**`stage11r` (S11R2) is the production model** (`PRODUCTION_MODEL` in
-`weights.py`): the same layout with retrained specialists (see "S11R2" at the
-end of the Stage 11 sections). `stage11` is S11R1, the first round, kept for
+**`stage11r3` (S11R3) is the production model** (`PRODUCTION_MODEL` in
+`weights.py`, since 2026-12-08): S11R2 (`stage11r`, the same layout with retrained
+specialists; see "S11R2" at the end of the Stage 11 sections) with nets 00 and 05
+retrained on Sage-played rollouts (the two sections after it). `stage11` is S11R1, the first round, kept for
 comparison; results below labelled `stage11` are S11R1's.
 
 #### The categorized backgame trio (the first step)
@@ -2715,7 +2716,7 @@ with the cube part alone in the second column:
 Cube PR is now monotone in ply on both folders, as it always was on the
 S11-play twins.
 
-### S11R2 (`stage11r`) — the second training iteration (the production model)
+### S11R2 (`stage11r`) — the second training iteration (production until S11R3)
 
 `stage11` is S11R1: its seven specialists learned from rollouts that Stage 9
 (and GNUbg) played. `stage11r` (S11R2) keeps the 24-NN layout and routing and
@@ -2761,7 +2762,7 @@ which it plays both sides (5,184 paths, 3-ply) gives -0.43: it holds the
 prime better than the net whose play produced its targets. Another re-roll
 and retrain round would move the targets further.
 
-### In progress: retraining net 05 (att_race) on Sage-played rollouts
+### Retraining net 05 (att_race) on Sage-played rollouts
 
 Head to head against XG 1-ply, net 05 (`sl_s9_att_race`, unchanged since Stage 8) is
 S11R2's worst net by 2-4x, with and without the cube. The retraining data is committed:
@@ -2772,12 +2773,11 @@ optional guard (`-general-rollout`), all but the guard rolled out with S11R2 pla
 **`ATT_RACE_RETRAIN.md` is the hand-off**: how the data was made, S11R2's baseline on
 the benchmark (`scripts/score_att_race_benchmark.py`), the two training rounds on a CUDA
 machine, and how to evaluate and install a winner. Both rounds are done: round 2's net
-is in the experimental **`stage11r3`** (S11R3: S11R2 with net 05 replaced; benchmark
-1-ply ER 29.89 -> 21.80), which is not the production model until the head to head
-against XG 1-ply confirms it. S11R3 collects every retrained net: the next ones go into
+is in **`stage11r3`** (S11R3: S11R2 with net 05 replaced; benchmark
+1-ply ER 29.89 -> 21.80), the production model since 2026-12-08. S11R3 collects every retrained net: the next ones go into
 its `overrides` too, not into new models.
 
-### In progress: retraining net 00 (purerace) on Sage-played rollouts
+### Retraining net 00 (purerace) on Sage-played rollouts
 
 Net 00 (`sl_s9_purerace`, the Stage 6 net: 100 hidden, 196 Tesauro inputs, GNUbg race
 targets) is the next net by head-to-head loss against XG 1-ply. The retraining data is
