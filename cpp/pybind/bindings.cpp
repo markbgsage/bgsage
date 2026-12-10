@@ -4794,7 +4794,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                             if (!legal) fit.decision.optimal_equity = fit.decision.equity_nd;
                             if (fit.exact_outcome)
                                 post_probs = terminal_probs(static_cast<GameResult>(-fit.exact_outcome));
-                            cf_eq = fitted_checker_equity(endpoint, ci, cube_vig_cubeless(post_probs, ci, mode), fit);
+                            cf_eq = fitted_checker_equity(endpoint, ci, cube_vig_cubeless(post_probs, ci, mode), fit, legal);
                         }
                         scored[j] = {endpoint, post_probs, cube_vig_cubeless(post_probs, ci, mode), cf_eq};
                     }

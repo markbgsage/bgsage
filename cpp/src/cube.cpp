@@ -1162,7 +1162,10 @@ FittedCubeVig fitted_cube_vig(const Board& board, const Probabilities& raw,
 }
 
 float fitted_checker_equity(const Board& mover_board, const CubeInfo& mover_cube,
-                            float mover_cubeless, const FittedCubeVig& next) {
+                            float mover_cubeless, const FittedCubeVig& next,
+                            bool settle_pass) {
+    if (settle_pass && (next.exact_outcome || (next.decision.should_double && !next.decision.should_take)))
+        return -next.decision.optimal_equity;
     if (ridge_cube_vig_supported(mover_cube))
         return ridge_checker_equity(mover_board, mover_cube, mover_cubeless, next);
     if (next.exact_outcome) return -next.decision.optimal_equity;
@@ -1202,6 +1205,8 @@ static float apply_checker_vig(const Board& endpoint, Probabilities& mover_probs
     if (!legal) fit.decision.optimal_equity = fit.decision.equity_nd;
     if (fit.exact_outcome)
         mover_probs = terminal_probs(static_cast<GameResult>(-fit.exact_outcome));
+    if (strategy.is_stage12_funnel() && legal && (fit.exact_outcome || (fit.decision.should_double && !fit.decision.should_take)))
+        return -fit.decision.optimal_equity;
     return checker_from_fit(cube, cube_vig_cubeless(mover_probs, cube), fit, flipped_limits(facts.limits));
 }
 

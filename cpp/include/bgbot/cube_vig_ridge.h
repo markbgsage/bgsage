@@ -448,7 +448,8 @@ FittedCubeVig fitted_cube_vig(const Board& board, const std::array<float, NUM_OU
 float checker_vig_from_endpoint_probs(const Board& endpoint, std::array<float, NUM_OUTPUTS>& mover_probs,
                                       const CubeInfo& cube, const Strategy& strategy);
 float fitted_checker_equity(const Board& mover_board, const CubeInfo& mover_cube,
-                            float mover_cubeless, const FittedCubeVig& next);
+                            float mover_cubeless, const FittedCubeVig& next,
+                            bool settle_pass = false);
 // Pre-roll no-double value of a search leaf. The checker anchor can come
 // from the parent-selected network even when the vig uses the endpoint net.
 float fitted_leaf_continuation(const Board& board, const std::array<float, NUM_OUTPUTS>& canonical,

@@ -150,7 +150,7 @@ inline void fitted_rollout_vr_rolls_hybrid(
                     auto fit = fitted_cube_vig(flip(end), invert_probs(tp), next, model, can_offer);
                     if (!can_offer) fit.decision.optimal_equity = fit.decision.equity_nd;
                     if (fit.exact_outcome) uniq_mover[u] = terminal_probs(static_cast<GameResult>(-fit.exact_outcome));
-                    uniq_val[u] = fitted_checker_equity(end, cube, cube_vig_cubeless(uniq_mover[u], cube), fit);
+                    uniq_val[u] = fitted_checker_equity(end, cube, cube_vig_cubeless(uniq_mover[u], cube), fit, can_offer);
                 } else if (is_race(end)) {
                     if (!has_race_base) {
                         model.race_net().save_stem_base(board, race_stem, race_inp, false);
@@ -194,7 +194,7 @@ inline void fitted_rollout_vr_rolls_hybrid(
                 auto fit = fitted_cube_vig(flip(end), invert_probs(canon), next, model, can_offer);
                 if (!can_offer) fit.decision.optimal_equity = fit.decision.equity_nd;
                 if (fit.exact_outcome) uniq_mover[u] = terminal_probs(static_cast<GameResult>(-fit.exact_outcome));
-                uniq_val[u] = fitted_checker_equity(end, cube, cube_vig_cubeless(uniq_mover[u], cube), fit);
+                uniq_val[u] = fitted_checker_equity(end, cube, cube_vig_cubeless(uniq_mover[u], cube), fit, can_offer);
             }
 
             if (n_cont > 0) {
@@ -236,7 +236,7 @@ inline void fitted_rollout_vr_rolls_hybrid(
                     auto fit = fitted_cube_vig(flip(end), invert_probs(canon_tile[sk]), next, model, can_offer);
                     if (!can_offer) fit.decision.optimal_equity = fit.decision.equity_nd;
                     if (fit.exact_outcome) uniq_mover[u] = terminal_probs(static_cast<GameResult>(-fit.exact_outcome));
-                    uniq_val[u] = fitted_checker_equity(end, cube, cube_vig_cubeless(uniq_mover[u], cube), fit);
+                    uniq_val[u] = fitted_checker_equity(end, cube, cube_vig_cubeless(uniq_mover[u], cube), fit, can_offer);
                 }
             }
         }
@@ -268,7 +268,7 @@ inline void fitted_rollout_vr_rolls_hybrid(
             auto fit = fitted_cube_vig(flip(end), invert_probs(canon), next, model, can_offer);
             if (!can_offer) fit.decision.optimal_equity = fit.decision.equity_nd;
             if (fit.exact_outcome) uniq_mover[u] = terminal_probs(static_cast<GameResult>(-fit.exact_outcome));
-            uniq_val[u] = fitted_checker_equity(end, cube, cube_vig_cubeless(uniq_mover[u], cube), fit);
+            uniq_val[u] = fitted_checker_equity(end, cube, cube_vig_cubeless(uniq_mover[u], cube), fit, can_offer);
         }
     }
 
