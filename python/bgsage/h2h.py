@@ -34,7 +34,7 @@ _LEVEL_ALIASES = {
     "1t": "truncated1", "2t": "truncated2", "3t": "truncated3",
     "r": "rollout",
 }
-_BOT_NAMES = ("sage", "gnubg", "xg")
+_BOT_NAMES = ("sage", "gnubg", "xg", "puretd")
 _ROLLS = {(lo, hi) for hi in range(1, 7) for lo in range(1, hi + 1)}
 _OPENING_ROLLS = sorted((lo, hi) for lo, hi in _ROLLS if lo != hi)
 _NORMAL_95 = NormalDist().inv_cdf(0.975)
@@ -130,6 +130,10 @@ class _GameRunner:
                 return xg_policy
             if bot == "gnubg":
                 return GnuBgPolicy(level, gnubg_cli)
+            if bot == "puretd":
+                from .puretd import PureTDPolicy
+
+                return PureTDPolicy(level)
             weights = None if model is None else WeightConfig.from_model(model)
             return BgBotAnalyzer(weights=weights, eval_level=level, parallel_threads=1)
 
@@ -325,7 +329,7 @@ def run_head_to_head(
     players = []
     for bot, level, model in ((bot_a, player_a, model_a), (bot_b, player_b, model_b)):
         if bot not in _BOT_NAMES:
-            raise ValueError(f"Unknown bot {bot!r}. Choose Sage, GNUbg or XG.")
+            raise ValueError(f"Unknown bot {bot!r}. Choose Sage, GNUbg, XG or PureTD.")
         if level not in _LEVEL_ALIASES.values():
             raise ValueError("Choose an evaluation level from 1P–4P, 1T–3T, or R")
         if model is not None:
@@ -339,6 +343,14 @@ def run_head_to_head(
             if level not in GNUBG_PLIES_BY_LEVEL:
                 raise ValueError("GNUbg requires an evaluation level from 1P to 4P")
             info["native_plies"] = GNUBG_PLIES_BY_LEVEL[level]
+        if bot == "puretd":
+            from .puretd import PURETD_PLIES_BY_LEVEL
+
+            if level not in PURETD_PLIES_BY_LEVEL:
+                raise ValueError("PureTD requires an evaluation level of 1P or 2P")
+            if match_length:
+                raise ValueError("PureTD head-to-head supports unlimited games only")
+            info["native_plies"] = PURETD_PLIES_BY_LEVEL[level]
         if bot == "xg" and level not in XG_LEVELS:
             raise ValueError("XG requires a level from 1P to 4P or 1T to 3T")
         players.append(info)
@@ -413,6 +425,11 @@ def run_head_to_head(
         result["rules"]["first_roll"] = list(config.first_roll)
     if gnubg is not None:
         result["gnubg"] = gnubg
+        result["cpu_timing_scope"] = "H2H worker processes only"
+    if "puretd" in (bot_a, bot_b):
+        from .puretd import puretd_info
+
+        result["puretd"] = puretd_info()
         result["cpu_timing_scope"] = "H2H worker processes only"
     if xg is not None:
         result["xg"] = xg
