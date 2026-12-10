@@ -499,6 +499,62 @@ static py::array_t<float> encode_ext88_batch(
     return out;
 }
 
+static py::array_t<float> encode_bg80_batch(
+    py::array_t<int8_t, py::array::c_style | py::array::forcecast> boards_np)
+{
+    auto info = boards_np.request();
+    if (info.ndim != 2 || info.shape[1] != 26) throw std::runtime_error("Expected [N, 26] int8 array");
+    const ssize_t N = info.shape[0];
+    const int8_t* src = static_cast<const int8_t*>(info.ptr);
+    py::array_t<float> out({N, ssize_t(80)});
+    float* dst = out.mutable_data();
+
+    init_escape_tables();
+    {
+        py::gil_scoped_release rel;
+        const int nt = std::max(1, static_cast<int>(std::thread::hardware_concurrency()));
+        const ssize_t chunk = (N + nt - 1) / nt;
+        multipy_parallel_for(nt, nt, [&](int t) {
+            const ssize_t s = t * chunk;
+            const ssize_t e = std::min(N, s + chunk);
+            Board b{};
+            for (ssize_t i = s; i < e; ++i) {
+                for (int k = 0; k < 26; ++k) b[k] = src[i * 26 + k];
+                compute_contact_aux_bg80(b, dst + i * 80, false);
+            }
+        });
+    }
+    return out;
+}
+
+static py::array_t<float> encode_bg112_batch(
+    py::array_t<int8_t, py::array::c_style | py::array::forcecast> boards_np)
+{
+    auto info = boards_np.request();
+    if (info.ndim != 2 || info.shape[1] != 26) throw std::runtime_error("Expected [N, 26] int8 array");
+    const ssize_t N = info.shape[0];
+    const int8_t* src = static_cast<const int8_t*>(info.ptr);
+    py::array_t<float> out({N, ssize_t(112)});
+    float* dst = out.mutable_data();
+
+    init_escape_tables();
+    {
+        py::gil_scoped_release rel;
+        const int nt = std::max(1, static_cast<int>(std::thread::hardware_concurrency()));
+        const ssize_t chunk = (N + nt - 1) / nt;
+        multipy_parallel_for(nt, nt, [&](int t) {
+            const ssize_t s = t * chunk;
+            const ssize_t e = std::min(N, s + chunk);
+            Board b{};
+            for (ssize_t i = s; i < e; ++i) {
+                for (int k = 0; k < 26; ++k) b[k] = src[i * 26 + k];
+                compute_contact_aux_bg112(b, dst + i * 112, false);
+            }
+        });
+    }
+    return out;
+}
+
 static float verify_constructive16_parity(
     py::array_t<int8_t, py::array::c_style | py::array::forcecast> boards_np)
 {
@@ -620,11 +676,14 @@ inline std::array<float, 5> eval_ep_2ply_core(
                         mp = strat.race_net().forward_board_delta(m, ob, race_stem, race_inp, 0, false);
                         clamp_probs_to_board(mp, m);
                     } else {
+                        const int eff_h = (parent_head >= 0) ? parent_head : strat.head_for_contact(m);
+                        const HybridNNUENet& cnet = strat.net_for_contact_head(eff_h);
+                        const int loc_h = strat.local_head_for(eff_h);
                         if (!has_cont_base) {
-                            strat.contact_net().save_stem_base(ob, cont_stem, cont_inp, false);
+                            cnet.save_stem_base(ob, cont_stem, cont_inp, false);
                             has_cont_base = true;
                         }
-                        mp = strat.contact_net().forward_board_delta(m, ob, cont_stem, cont_inp, parent_head, false);
+                        mp = cnet.forward_board_delta(m, ob, cont_stem, cont_inp, loc_h, false);
                         clamp_probs_to_board(mp, m);
                     }
                     const float v = post_move_cubeful_equity_1ply(m, mp, centered_ci, -1.0f, CubeVigModel::Janowski);
@@ -963,6 +1022,34 @@ static py::tuple eval_2t_crn_groups_batch(
         });
     }
     return py::make_tuple(out_p, out_se);
+}
+
+static py::array_t<int8_t> classify_regime27_batch(
+    py::array_t<int8_t, py::array::c_style | py::array::forcecast> boards_np)
+{
+    auto info = boards_np.request();
+    if (info.ndim != 2 || info.shape[1] != 26) throw std::runtime_error("Expected [N, 26] int8 array");
+    const ssize_t N = info.shape[0];
+    const int8_t* src = static_cast<const int8_t*>(info.ptr);
+    py::array_t<int8_t> out(N);
+    int8_t* dst = out.mutable_data();
+
+    {
+        py::gil_scoped_release rel;
+        const int nt = std::max(1, static_cast<int>(std::thread::hardware_concurrency()));
+        const ssize_t chunk = (N + nt - 1) / nt;
+        multipy_parallel_for(nt, nt, [&](int t) {
+            const ssize_t s = t * chunk;
+            const ssize_t e = std::min(N, s + chunk);
+            Board b{};
+            for (ssize_t i = s; i < e; ++i) {
+                for (int k = 0; k < 26; ++k) b[k] = src[i * 26 + k];
+                if (is_race(b)) dst[i] = -1;
+                else            dst[i] = static_cast<int8_t>(hnfl_detail::classify_contact_regime27(b));
+            }
+        });
+    }
+    return out;
 }
 
 static py::array_t<int8_t> classify_regime20_batch(
@@ -1501,6 +1588,8 @@ PYBIND11_MODULE(nn_arch_micro, m) {
     m.def("encode_legacy_batch", &encode_legacy_batch);
     m.def("encode_ext56_batch", &encode_ext56_batch);
     m.def("encode_ext88_batch", &encode_ext88_batch);
+    m.def("encode_bg80_batch", &encode_bg80_batch);
+    m.def("encode_bg112_batch", &encode_bg112_batch);
     m.def("verify_constructive16_parity", &verify_constructive16_parity);
     m.def("eval_2ply_expectimax_batch", &eval_2ply_expectimax_batch,
           py::arg("boards_np"), py::arg("race_path"), py::arg("contact_path"), py::arg("bearoff_path") = "");
@@ -1517,6 +1606,7 @@ PYBIND11_MODULE(nn_arch_micro, m) {
     m.def("eval_hybrid_probs_batch", &eval_hybrid_probs_batch);
     m.def("classify_regime6_batch", &classify_regime6_batch);
     m.def("classify_regime20_batch", &classify_regime20_batch);
+    m.def("classify_regime27_batch", &classify_regime27_batch);
 
     py::class_<NativeResReGLUEngine, std::shared_ptr<NativeResReGLUEngine>>(m, "NativeResReGLUEngine")
         .def(py::init<const std::string&, const std::string&, const std::string&, bool, int>(),

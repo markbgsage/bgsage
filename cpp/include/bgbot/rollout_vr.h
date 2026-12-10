@@ -89,9 +89,10 @@ inline void fitted_rollout_vr_rolls_hybrid(
     const bool pre_race = is_race(board);
     const int parent_head = pre_race ? -1 : model.head_for_contact(board);
 
-    bool has_race_base = false, has_cont_base = false, has_pass = false;
+    bool has_race_base = false, has_cont_base = false, has_bg_base = false, has_pass = false;
     alignas(32) float race_stem[1024], race_inp[160];
     alignas(32) float cont_stem[1024], cont_inp[160];
+    alignas(32) float bg_stem[1024], bg_inp[160];
     Probs pass_probs{};
 
     // Deduplicate all unique post-move endpoints across the 21-roll fan (typically ~150-230 unique boards)
@@ -128,13 +129,34 @@ inline void fitted_rollout_vr_rolls_hybrid(
     uniq_mover.resize(U);
     uniq_val.resize(U);
 
-    if (U > 0 && !model.race_net().is_quantized() && !model.contact_net().is_quantized() &&
+    const bool bg_ok = (!model.has_backgame_net() ||
+                        (!model.backgame_net().is_quantized() && model.backgame_net().stem_pairs() <= 256));
+    if (U > 0 && bg_ok &&
+        !model.race_net().is_quantized() && !model.contact_net().is_quantized() &&
         model.race_net().stem_pairs() <= 256 && model.contact_net().stem_pairs() <= 256)
     {
         alignas(32) float h0_tile[32][256];
         Probs canon_tile[32];
         int race_slots[32], race_uids[32];
         int cont_slots[32], cont_uids[32], cont_canon_h[32];
+
+        const bool parent_bg = (parent_head >= 0 && model.is_backgame_head(parent_head));
+        const HybridNNUENet& parent_cnet = parent_bg ? model.backgame_net() : model.contact_net();
+        const int parent_local_h = (parent_head >= 0) ? model.local_head_for(parent_head) : 0;
+        const auto ensure_sub_base = [&](bool want_bg) -> std::pair<float*, float*> {
+            if (want_bg) {
+                if (!has_bg_base) {
+                    model.backgame_net().save_stem_base(board, bg_stem, bg_inp, false);
+                    has_bg_base = true;
+                }
+                return {bg_stem, bg_inp};
+            }
+            if (!has_cont_base) {
+                model.contact_net().save_stem_base(board, cont_stem, cont_inp, false);
+                has_cont_base = true;
+            }
+            return {cont_stem, cont_inp};
+        };
 
         for (int ts = 0; ts < U; ts += 32) {
             const int te = (ts + 32 < U) ? (ts + 32) : U;
@@ -160,14 +182,20 @@ inline void fitted_rollout_vr_rolls_hybrid(
                         end, board, race_stem, race_inp, 0, false, nullptr, nullptr, h0_tile[sk]);
                     race_slots[n_race] = sk;
                     race_uids[n_race++] = u;
-                } else {
-                    if (!has_cont_base) {
-                        model.contact_net().save_stem_base(board, cont_stem, cont_inp, false);
-                        has_cont_base = true;
-                    }
+                } else if (!model.has_backgame_net()) {
+                    auto [st_p, in_p] = ensure_sub_base(false);
                     int ch = 0;
                     model.contact_net().forward_board_delta(
-                        end, board, cont_stem, cont_inp, parent_head, true, &ch, nullptr, h0_tile[sk]);
+                        end, board, st_p, in_p, parent_head, true, &ch, nullptr, h0_tile[sk]);
+                    cont_slots[n_cont] = sk;
+                    cont_uids[n_cont] = u;
+                    cont_canon_h[n_cont++] = ch;
+                } else {
+                    const int ch = model.head_for_contact(end);
+                    auto [st_p, in_p] = ensure_sub_base(parent_bg);
+                    const int eff_local = (parent_head >= 0) ? parent_local_h : model.local_head_for(ch);
+                    parent_cnet.forward_board_delta(
+                        end, board, st_p, in_p, eff_local, true, nullptr, nullptr, h0_tile[sk]);
                     cont_slots[n_cont] = sk;
                     cont_uids[n_cont] = u;
                     cont_canon_h[n_cont++] = ch;
@@ -201,30 +229,46 @@ inline void fitted_rollout_vr_rolls_hybrid(
                 if (parent_head >= 0) {
                     int k = 0;
                     for (; k + 3 < n_cont; k += 4) {
-                        model.contact_net().eval_from_h0_batch4(
+                        parent_cnet.eval_from_h0_batch4(
                             h0_tile[cont_slots[k]], h0_tile[cont_slots[k + 1]],
                             h0_tile[cont_slots[k + 2]], h0_tile[cont_slots[k + 3]],
-                            parent_head,
+                            parent_local_h,
                             uniq_mover[cont_uids[k]], uniq_mover[cont_uids[k + 1]],
                             uniq_mover[cont_uids[k + 2]], uniq_mover[cont_uids[k + 3]]);
                     }
                     for (; k < n_cont; ++k) {
-                        uniq_mover[cont_uids[k]] = model.contact_net().eval_from_h0_raw(h0_tile[cont_slots[k]], parent_head);
+                        uniq_mover[cont_uids[k]] = parent_cnet.eval_from_h0_raw(h0_tile[cont_slots[k]], parent_local_h);
                     }
                     for (int m = 0; m < n_cont; ++m) {
                         const int sk = cont_slots[m];
                         const int u = cont_uids[m];
-                        if (cont_canon_h[m] == parent_head) {
+                        const int ch = cont_canon_h[m];
+                        if (ch == parent_head) {
                             canon_tile[sk] = uniq_mover[u];
+                        } else if (model.is_backgame_head(ch) == parent_bg) {
+                            canon_tile[sk] = parent_cnet.eval_from_h0_raw(h0_tile[sk], model.local_head_for(ch));
                         } else {
-                            canon_tile[sk] = model.contact_net().eval_from_h0_raw(h0_tile[sk], cont_canon_h[m]);
+                            const bool c_bg = model.is_backgame_head(ch);
+                            const HybridNNUENet& cnet = c_bg ? model.backgame_net() : model.contact_net();
+                            auto [cst, cinp] = ensure_sub_base(c_bg);
+                            canon_tile[sk] = cnet.forward_board_delta(
+                                *uniq_b[u], board, cst, cinp, model.local_head_for(ch), false);
                         }
                     }
                 } else {
                     for (int m = 0; m < n_cont; ++m) {
                         const int sk = cont_slots[m];
                         const int u = cont_uids[m];
-                        uniq_mover[u] = canon_tile[sk] = model.contact_net().eval_from_h0_raw(h0_tile[sk], cont_canon_h[m]);
+                        const int ch = cont_canon_h[m];
+                        const bool c_bg = model.is_backgame_head(ch);
+                        if (!c_bg) {
+                            uniq_mover[u] = canon_tile[sk] = model.contact_net().eval_from_h0_raw(
+                                h0_tile[sk], model.local_head_for(ch));
+                        } else {
+                            auto [cst, cinp] = ensure_sub_base(true);
+                            uniq_mover[u] = canon_tile[sk] = model.backgame_net().forward_board_delta(
+                                *uniq_b[u], board, cst, cinp, model.local_head_for(ch), false);
+                        }
                     }
                 }
                 for (int m = 0; m < n_cont; ++m) {
@@ -255,7 +299,7 @@ inline void fitted_rollout_vr_rolls_hybrid(
                 uniq_mover[u] = model.race_net().forward_board_delta(end, board, race_stem, race_inp, 0, false);
                 clamp_probs_to_board(uniq_mover[u], end);
                 canon = uniq_mover[u];
-            } else {
+            } else if (!model.has_backgame_net()) {
                 if (!has_cont_base) {
                     model.contact_net().save_stem_base(board, cont_stem, cont_inp, false);
                     has_cont_base = true;
@@ -264,6 +308,11 @@ inline void fitted_rollout_vr_rolls_hybrid(
                     end, board, cont_stem, cont_inp, parent_head, true, nullptr, &canon);
                 clamp_probs_to_board(uniq_mover[u], end);
                 clamp_probs_to_board(canon, end);
+            } else {
+                const int ch = model.head_for_contact(end);
+                const int mh = (parent_head >= 0) ? parent_head : ch;
+                uniq_mover[u] = model.probs_with_contact_head(end, mh);
+                canon = (ch == mh) ? uniq_mover[u] : model.probs_with_contact_head(end, ch);
             }
             auto fit = fitted_cube_vig(flip(end), invert_probs(canon), next, model, can_offer);
             if (!can_offer) fit.decision.optimal_equity = fit.decision.equity_nd;

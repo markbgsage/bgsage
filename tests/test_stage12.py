@@ -49,7 +49,8 @@ def test_stage12_is_production_default_and_compact():
     assert len(w.weight_paths_list) == 2
     assert len(w.hidden_sizes_list) == 2
     total_bytes = sum(Path(p).stat().st_size for p in w.weight_paths_list)
-    assert 1_500_000 < total_bytes < 4_000_000
+    assert 1_500_000 < total_bytes < 5_500_000
+    assert Path(w.weight_paths_list[1]).read_bytes()[:4] == b"2FNH"
 
 
 @pytest.mark.parametrize(
@@ -163,4 +164,19 @@ def test_stage12_double_pass_cash_settles_checker_and_1t_cube_rollout():
     ca_1t = az_1t.cube_action(priming_double, cube_value=1, cube_owner="centered", jacoby=True, beaver=True)
     assert ca_1t.should_double and ca_1t.should_take
     assert ca_1t.equity_dt < 0.90
+
+
+def test_stage12_dual_stem_backgame_specialist_0ulp_determinism():
+    massive = [0, -2, -2, -2, -3, -2, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 3, 3, 2, 2, 0, -3, -3, 0, 0]
+    deep_31 = [0, -2, -2, -3, -2, -2, -2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 2, 2, 2, 0, 0, 0, 2, 0, 3, 0]
+    a1 = BgBotAnalyzer(eval_level="2ply", parallel_threads=1)
+    a4 = BgBotAnalyzer(eval_level="2ply", parallel_threads=4)
+    for bd in (SNAKE, massive, deep_31):
+        r1 = a1.checker_play(bd, 6, 2)
+        r4 = a4.checker_play(bd, 6, 2)
+        assert [m.equity for m in r1.moves] == [m.equity for m in r4.moves]
+        c_plain = a1.cube_action(bd, incl_2ply_details=False)
+        c_det = a4.cube_action(bd, incl_2ply_details=True)
+        assert c_plain.equity_nd == c_det.equity_nd
+        assert c_plain.equity_dt == c_det.equity_dt
 

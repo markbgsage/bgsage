@@ -21,7 +21,8 @@ DROPBOX_DATA = Path(r"C:\Users\mghig\Dropbox\agents\bgbot\bgsage\data")
 
 RR_MAGIC = 0x5252474C  # "RRGL" (Uniform-Width ResReGLU)
 FN_MAGIC = 0x464E474C  # "FNGL" (Asymmetric Wide-Stem Funnel ResReGLU)
-HN_MAGIC = 0x484E464C  # "HNFL" (HybridNNUE 808-Table + Globals Funnel ResReGLU)
+HN_MAGIC = 0x484E464C    # "HNFL" (HybridNNUE 808-Table + Globals Funnel ResReGLU)
+HNF2_MAGIC = 0x484E4632  # "HNF2" (Dual-Stem: 13-Head Standard Contact + Dedicated Backgame Specialist)
 
 
 class FusedBNLinear(nn.Module):
@@ -550,6 +551,77 @@ def export_hnfl(model: HybridNNUEFunnelNet | SharedMultiHeadHybridFunnelNet, out
         for br in branches:
             _write_funnel_branch(f, br, bt)
 
+    return out_path
+
+
+def _hnfl_head_byte_size(sp: int, bt: int, nb: int) -> int:
+    if bt <= 0:
+        return (6 * sp + 6) * 4
+    n_floats = (6 * sp) + 6 + (sp * bt) + bt + nb * (bt * 2 * bt + 2 * bt + bt * bt + bt) + (6 * bt)
+    return n_floats * 4
+
+
+def _hnfl_block_byte_size(raw: bytes, offset: int = 0) -> tuple[int, int, int, int, int, int]:
+    magic, ni, sp, bt, nb, nh = struct.unpack_from("<IIiiii", raw, offset)
+    assert magic == HN_MAGIC, f"Expected HNFL magic at offset {offset}, got {hex(magic)}"
+    stem_floats = 808 * (2 * sp) + (ni * (2 * sp) if ni > 0 else 0) + (2 * sp)
+    total_bytes = 24 + stem_floats * 4 + nh * _hnfl_head_byte_size(sp, bt, nb)
+    return total_bytes, ni, sp, bt, nb, nh
+
+
+def extract_std13_hnfl_bytes(contact_path: str | Path) -> bytes:
+    """Extract the exact 13-head (0..12) standard-contact HNFL block from either
+    a 20-head single-stem .hnfl file or an existing HNF2 dual-stem file.
+    """
+    raw = Path(contact_path).read_bytes()
+    top_magic = struct.unpack_from("<I", raw, 0)[0]
+    if top_magic == HNF2_MAGIC:
+        blk0_len, _, _, _, _, nh0 = _hnfl_block_byte_size(raw, 4)
+        assert nh0 == 13, f"Expected 13 standard heads in HNF2 block 0, got {nh0}"
+        return raw[4 : 4 + blk0_len]
+
+    total_len, ni, sp, bt, nb, nh = _hnfl_block_byte_size(raw, 0)
+    assert total_len == len(raw) and nh >= 13, f"Unexpected HNFL size/heads: {len(raw)} vs {total_len}, nh={nh}"
+    stem_bytes = (808 * (2 * sp) + (ni * (2 * sp) if ni > 0 else 0) + (2 * sp)) * 4
+    head_bytes = _hnfl_head_byte_size(sp, bt, nb)
+    new_hdr = struct.pack("<IIiiii", HN_MAGIC, ni, sp, bt, nb, 13)
+    return new_hdr + raw[24 : 24 + stem_bytes + 13 * head_bytes]
+
+
+@torch.no_grad()
+def export_hnf2(
+    std13_source: bytes | str | Path | SharedMultiHeadHybridFunnelNet,
+    bg_model: HybridNNUEFunnelNet | SharedMultiHeadHybridFunnelNet | bytes | str | Path,
+    out_path: str | Path,
+) -> Path:
+    """Package a Dual-Stem Stage 12 Contact + Backgame Specialist HNF2 (.hnfl) file."""
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+
+    if isinstance(std13_source, (str, Path)):
+        std_bytes = extract_std13_hnfl_bytes(std13_source)
+    elif isinstance(std13_source, bytes):
+        std_bytes = std13_source
+    else:
+        with tempfile.TemporaryDirectory() as td:
+            p0 = export_hnfl(std13_source, Path(td) / "std13.hnfl")
+            std_bytes = p0.read_bytes()
+
+    if isinstance(bg_model, (str, Path)):
+        bg_bytes = Path(bg_model).read_bytes()
+    elif isinstance(bg_model, bytes):
+        bg_bytes = bg_model
+    else:
+        with tempfile.TemporaryDirectory() as td:
+            p1 = export_hnfl(bg_model, Path(td) / "bg.hnfl")
+            bg_bytes = p1.read_bytes()
+
+    blk0_len, _, _, _, _, nh0 = _hnfl_block_byte_size(std_bytes, 0)
+    blk1_len, _, _, _, _, nh1 = _hnfl_block_byte_size(bg_bytes, 0)
+    assert blk0_len == len(std_bytes) and nh0 == 13
+    assert blk1_len == len(bg_bytes) and nh1 in (7, 14)
+
+    out_path.write_bytes(struct.pack("<I", HNF2_MAGIC) + std_bytes + bg_bytes)
     return out_path
 
 
