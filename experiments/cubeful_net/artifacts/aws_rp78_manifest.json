@@ -1,0 +1,12 @@
+{
+  "created_at": "2026-12-10T21:02:15Z",
+  "n_shards": 720,
+  "n_shards_ok": 720,
+  "wall_clock_s": 119.45,
+  "mean_shard_s": 24.2,
+  "train_decisions": 20736,
+  "calib_val_decisions": 2304,
+  "total_branches": 41305,
+  "simulated_games": 1486980,
+  "post_run_running_ecs_tasks": 0
+}

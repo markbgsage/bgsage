@@ -1,0 +1,62 @@
+{
+  "pilot_wall_clock_s": 33.82,
+  "post_run_running_ecs_tasks": 0,
+  "results": [
+    {
+      "index": 0,
+      "success": true,
+      "value": {
+        "task_idx": 0,
+        "host": "ip-10-0-5-196.ec2.internal",
+        "nproc": 4,
+        "analytic_long_met": true,
+        "has_direct_cubeful": true,
+        "c2_3a4a": [
+          0.2125,
+          -0.34426
+        ],
+        "c2_28a28a": [
+          0.29296,
+          0.09538
+        ],
+        "rp_n_trials": 36,
+        "rp_end_kinds": {
+          "1": 23,
+          "2": 13,
+          "3": 0
+        },
+        "rp_raw_mean": 0.59586,
+        "elapsed_s": 1.532
+      },
+      "error": null
+    },
+    {
+      "index": 1,
+      "success": true,
+      "value": {
+        "task_idx": 1,
+        "host": "ip-10-0-5-196.ec2.internal",
+        "nproc": 4,
+        "analytic_long_met": true,
+        "has_direct_cubeful": true,
+        "c2_3a4a": [
+          0.2125,
+          -0.34426
+        ],
+        "c2_28a28a": [
+          0.29296,
+          0.09538
+        ],
+        "rp_n_trials": 36,
+        "rp_end_kinds": {
+          "1": 23,
+          "2": 13,
+          "3": 0
+        },
+        "rp_raw_mean": 0.59586,
+        "elapsed_s": 1.42
+      },
+      "error": null
+    }
+  ]
+}

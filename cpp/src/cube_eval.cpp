@@ -269,12 +269,18 @@ struct CubefulEvalCache {
 
 thread_local CubefulEvalCache g_cubeful_eval_cache;
 
+std::atomic<int> g_nply_bifurcation_policy{static_cast<int>(NplyBifurcationPolicy::SharedND)};
+std::atomic<float> g_nply_bifurcation_margin{0.003f};
+std::atomic<uint64_t> g_nply_bifurcation_epoch{0};
+
 uint64_t make_cache_key(const Board& b, uint64_t fp, int plies, int cci, bool ftop) {
     uint64_t h = hash_board64(b);
     h = fp_mix(h, fp);
     h = fp_mix(h, static_cast<uint64_t>(plies) * 0x517cc1b727220a95ULL);
     h = fp_mix(h, static_cast<uint64_t>(cci) * 0x6c62272e07bb0142ULL);
     h = fp_mix(h, ftop ? 0x2545F4914F6CDD1DULL : 0x9E6C63D0876A9ULL);
+    const uint64_t pol_ep = g_nply_bifurcation_epoch.load(std::memory_order_relaxed);
+    if (pol_ep != 0) h = fp_mix(h, pol_ep * 0x94d049bb133111ebULL);
     if (h == 0) h = 1;
     return h;
 }
@@ -1105,6 +1111,134 @@ void cubeful_eval_recursive(
             chosen = (*eval_candidates)[local_best];
             chosen_post_probs = cand_probs[local_best];
             chosen_terminal = (check_game_over(chosen) != GameResult::NOT_OVER);
+
+            // Optional Multi-Ply ND/DT Checker-Trajectory Bifurcation (Experiment 3):
+            // Check whether secondary active cube branches (e.g. DT under centered Jacoby or gammon-go match scores)
+            // prefer a different checker play than ND (`aciCubePos[0]`).
+            const auto bif_pol = static_cast<NplyBifurcationPolicy>(
+                g_nply_bifurcation_policy.load(std::memory_order_relaxed));
+            const bool check_bif = (details == nullptr) && (expanded_cci > 1) &&
+                (bif_pol == NplyBifurcationPolicy::BifurcateAll ||
+                 bif_pol == NplyBifurcationPolicy::BifurcateMargin ||
+                 (bif_pol == NplyBifurcationPolicy::BifurcateTop && fTop));
+
+            if (check_bif) {
+                const float bif_margin = g_nply_bifurcation_margin.load(std::memory_order_relaxed);
+                int slot_moves[3 * EVAL_MAX_CCI];
+                bool any_diverged = false;
+                const CubeInfo& prim_ci = aciCubePos[0];
+
+                struct SecMemo {
+                    int cube_value;
+                    CubeOwner owner;
+                    bool jac_act;
+                    int best_move;
+                };
+                SecMemo memos[16];
+                int n_memos = 0;
+                thread_local std::vector<float> sec_vals;
+
+                for (int s = 0; s < expanded_cci; ++s) {
+                    if (aci[s].cube_value <= 0) {
+                        slot_moves[s] = -1;
+                        continue;
+                    }
+                    const CubeInfo mover_ci = flip_cube_perspective(aci[s]);
+                    if (mover_ci.cube_value == prim_ci.cube_value &&
+                        mover_ci.owner == prim_ci.owner &&
+                        mover_ci.jacoby_active() == prim_ci.jacoby_active())
+                    {
+                        slot_moves[s] = local_best;
+                        continue;
+                    }
+                    int found_pick = -1;
+                    for (int m = 0; m < n_memos; ++m) {
+                        if (memos[m].cube_value == mover_ci.cube_value &&
+                            memos[m].owner == mover_ci.owner &&
+                            memos[m].jac_act == mover_ci.jacoby_active())
+                        {
+                            found_pick = memos[m].best_move;
+                            break;
+                        }
+                    }
+                    if (found_pick < 0) {
+                        sec_vals.resize(n_eval);
+                        const bool sec_fitted = fitted_cube_vig_supported(mover_ci, ctx.strategy->cube_vig_model());
+                        const bool sec_reuse = ctx.pinned_nn < 0 && sec_fitted;
+                        for (int c = 0; c < n_eval; ++c) {
+                            auto p_tmp = cand_probs[c];
+                            const Board& cand = (*eval_candidates)[c];
+                            sec_vals[c] = sec_reuse
+                                ? checker_vig_from_endpoint_probs(cand, p_tmp, mover_ci, *ctx.strategy)
+                                : evaluate_checker_vig_1ply(cand, p_tmp, mover_ci, *ctx.strategy);
+                        }
+                        int sec_best = pick_best_with_tiebreak(sec_vals.data(), cand_probs.data(), n_eval);
+                        if (bif_pol == NplyBifurcationPolicy::BifurcateMargin && sec_best != local_best) {
+                            if ((sec_vals[sec_best] - sec_vals[local_best]) < bif_margin) {
+                                sec_best = local_best;
+                            }
+                        }
+                        found_pick = sec_best;
+                        if (n_memos < 16) {
+                            memos[n_memos++] = {mover_ci.cube_value, mover_ci.owner, mover_ci.jacoby_active(), found_pick};
+                        }
+                    }
+                    slot_moves[s] = found_pick;
+                    if (found_pick != local_best) any_diverged = true;
+                }
+
+                if (any_diverged) {
+                    for (int s = 0; s < expanded_cci; ++s) arCfLocal[s] = 0.0f;
+                    std::array<float, NUM_OUTPUTS> primaryProbs{};
+                    bool got_primary_probs = false;
+                    bool slot_done[3 * EVAL_MAX_CCI]{};
+
+                    for (int s = 0; s < expanded_cci; ++s) {
+                        if (slot_done[s] || slot_moves[s] < 0) continue;
+                        const int m_pick = slot_moves[s];
+                        CubeInfo sub_aci[3 * EVAL_MAX_CCI];
+                        int sub_slots[3 * EVAL_MAX_CCI];
+                        int sub_cci = 0;
+                        for (int t = s; t < expanded_cci; ++t) {
+                            if (!slot_done[t] && slot_moves[t] == m_pick) {
+                                sub_aci[sub_cci] = aci[t];
+                                sub_slots[sub_cci++] = t;
+                                slot_done[t] = true;
+                            }
+                        }
+                        const Board& m_board = (*eval_candidates)[m_pick];
+                        const GameResult mgr = check_game_over(m_board);
+                        float sub_cf[3 * EVAL_MAX_CCI]{};
+                        std::array<float, NUM_OUTPUTS> subProbs{};
+                        if (mgr != GameResult::NOT_OVER) {
+                            auto tp = invert_probs(terminal_probs(mgr));
+                            float sub_w_cf[3 * EVAL_MAX_CCI]{};
+                            accumulate_terminal(tp, sub_aci, sub_cci, 1, sub_w_cf);
+                            for (int k = 0; k < sub_cci; ++k) sub_cf[k] = sub_w_cf[k];
+                            subProbs = tp;
+                        } else {
+                            Board sub_opp = flip(m_board);
+                            if (plies - 1 <= 1) {
+                                leaf_from_post_probs(sub_opp, sub_aci, sub_cci, false, *ctx.strategy,
+                                                     cand_probs[m_pick], sub_cf, &subProbs, ctx.pinned_nn < 0);
+                            } else {
+                                cubeful_eval_recursive(sub_opp, sub_aci, sub_cci, ctx, plies - 1,
+                                                       false, sub_cf, &subProbs, child_parallel, nullptr, r);
+                            }
+                        }
+                        for (int k = 0; k < sub_cci; ++k) {
+                            arCfLocal[sub_slots[k]] = sub_cf[k];
+                        }
+                        if (m_pick == local_best || !got_primary_probs) {
+                            primaryProbs = subProbs;
+                            if (m_pick == local_best) got_primary_probs = true;
+                        }
+                    }
+                    for (int i = 0; i < expanded_cci; ++i) rollCf[i] = w * arCfLocal[i];
+                    for (int k = 0; k < NUM_OUTPUTS; ++k) rollProbs[k] = w * primaryProbs[k];
+                    return;
+                }
+            }
         }
 
         if (chosen_terminal) {
@@ -1677,6 +1811,21 @@ CubeDecision cube_decision_nply_with_details(
     cube_decision_nply_multi_impl(board, &cube, 1, strategy, n_plies, &result,
         filter, n_threads, move_filter, false, probs_out, &details);
     return result;
+}
+
+void set_nply_bifurcation_policy(int policy, float margin) {
+    const int clamped = std::clamp(policy, 0, 3);
+    g_nply_bifurcation_policy.store(clamped, std::memory_order_relaxed);
+    g_nply_bifurcation_margin.store(std::max(0.0f, margin), std::memory_order_relaxed);
+    g_nply_bifurcation_epoch.fetch_add(1, std::memory_order_relaxed);
+}
+
+int get_nply_bifurcation_policy() {
+    return g_nply_bifurcation_policy.load(std::memory_order_relaxed);
+}
+
+float get_nply_bifurcation_margin() {
+    return g_nply_bifurcation_margin.load(std::memory_order_relaxed);
 }
 
 } // namespace bgbot

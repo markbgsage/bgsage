@@ -44,8 +44,24 @@ from .types import (
 from .gnubg import GnuBgAnalyzer
 from .luck import luck_from_equities, roll_luck
 from .types import LuckResult, RollEquity
-from .weights import MODELS, PRODUCTION_MODEL, WeightConfig, WeightConfigPair, default_weights
+from .weights import (
+    MODELS,
+    PRODUCTION_MODEL,
+    WeightConfig,
+    WeightConfigPair,
+    default_weights,
+    is_direct_cubeful_model,
+)
 from .simulation import GameConfig, SimulationCancelled, SimulationLimitExceeded, simulate_game, simulate_match
+from .direct_cubeful import (
+    CUBE_LABELS,
+    CubeLevelBreakdown,
+    DirectCheckerMove,
+    DirectCubeResult,
+    DirectCubefulAnalyzer,
+    DirectPostMoveResult,
+    IntuitiveCubefulAnalytics,
+)
 
 # Re-export TrialEvalConfig from the C++ bindings for convenient access
 try:
@@ -67,8 +83,16 @@ __all__ = [
     "WeightConfig",
     "WeightConfigPair",
     "default_weights",
+    "is_direct_cubeful_model",
     "PRODUCTION_MODEL",
     "MODELS",
+    "CUBE_LABELS",
+    "CubeLevelBreakdown",
+    "DirectCheckerMove",
+    "DirectCubeResult",
+    "DirectCubefulAnalyzer",
+    "DirectPostMoveResult",
+    "IntuitiveCubefulAnalytics",
     "Probabilities",
     "MoveAnalysis",
     "PostMoveAnalysis",

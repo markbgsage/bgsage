@@ -3,6 +3,8 @@
 #include "bgbot/match_equity.h"
 #include "bgbot/cube.h"  // for CubeOwner
 #include <algorithm>
+#include <atomic>
+#include <cmath>
 #include <limits>
 
 namespace bgbot {
@@ -84,33 +86,116 @@ const std::array<float, MAX_MATCH_LENGTH> MET_POST_CRAWFORD = {{
 // MET lookup functions
 // ---------------------------------------------------------------------------
 
+namespace {
+
+std::atomic<bool> g_analytic_long_met{true};
+
+inline float norm_cdf_fast(float z) {
+    return 0.5f * std::erfc(-z * 0.7071067811865475f);
+}
+
+// High-precision inverse normal CDF (used once at static-init for 25 boundary anchors).
+inline double norm_inv_init(double p) {
+    p = std::clamp(p, 1e-12, 1.0 - 1e-12);
+    // Newton-Raphson refinement on rational seed
+    double t = std::sqrt(-2.0 * std::log(p < 0.5 ? p : 1.0 - p));
+    double z = t - (2.515517 + 0.802853 * t + 0.010328 * t * t) /
+                   (1.0 + 1.432788 * t + 0.189269 * t * t + 0.001308 * t * t * t);
+    if (p < 0.5) z = -z;
+    for (int it = 0; it < 4; ++it) {
+        double cdf = 0.5 * std::erfc(-z * 0.7071067811865475244);
+        double pdf = 0.3989422804014326779 * std::exp(-0.5 * z * z);
+        z -= (cdf - p) / std::max(pdf, 1e-30);
+    }
+    return z;
+}
+
+inline float met_base_probit(int a1, int a2) {
+    const float sum_adj = std::max(1.0f, static_cast<float>(a1 + a2) - 1.5f);
+    return 0.5350f * static_cast<float>(a2 - a1) / std::sqrt(sum_adj);
+}
+
+const std::array<float, MAX_MATCH_LENGTH>& met_row_boundary_deltas() {
+    static const std::array<float, MAX_MATCH_LENGTH> deltas = [] {
+        std::array<float, MAX_MATCH_LENGTH> d{};
+        for (int i = 0; i < MAX_MATCH_LENGTH; ++i) {
+            const double p25 = static_cast<double>(MET_PRE[i][MAX_MATCH_LENGTH - 1]);
+            d[i] = static_cast<float>(norm_inv_init(p25)) - met_base_probit(i + 1, MAX_MATCH_LENGTH);
+        }
+        d[MAX_MATCH_LENGTH - 1] = 0.0f; // Exact antisymmetry at (25, 25) -> 0.5
+        return d;
+    }();
+    return deltas;
+}
+
+inline float post_crawford_trailer_long(int trailer_away) {
+    if (trailer_away <= MAX_MATCH_LENGTH)
+        return MET_POST_CRAWFORD[trailer_away - 1];
+    // Preserve exact odd/even 2-point post-Crawford step from 24-away & 25-away
+    if ((trailer_away & 1) != 0) {
+        const int steps2 = (trailer_away - 25) / 2;
+        return 0.001230f * std::pow(0.6060f, static_cast<float>(steps2));
+    } else {
+        const int steps2 = (trailer_away - 24) / 2;
+        return 0.001820f * std::pow(0.6060f, static_cast<float>(steps2));
+    }
+}
+
+} // namespace
+
+void set_analytic_long_met(bool enabled) {
+    g_analytic_long_met.store(enabled, std::memory_order_relaxed);
+}
+
+bool get_analytic_long_met() {
+    return g_analytic_long_met.load(std::memory_order_relaxed);
+}
+
 float get_met(int away1, int away2, bool is_post_crawford) {
     // Terminal conditions
     if (away1 <= 0) return 1.0f;  // Player already won
     if (away2 <= 0) return 0.0f;  // Opponent already won
 
-    // Clamp to table size
-    int a1 = std::min(away1, MAX_MATCH_LENGTH);
-    int a2 = std::min(away2, MAX_MATCH_LENGTH);
-
-    // Post-Crawford routing:
-    // Only use the post-Crawford table when Crawford has already occurred
-    // (is_post_crawford=true) AND someone is at 1-away.
-    // The pre-Crawford table (MET_PRE) already has correct values for 1-away
-    // positions — those values account for the upcoming Crawford game.
-    if (is_post_crawford && (a1 == 1 || a2 == 1)) {
-        if (a1 == 1) {
-            // Player is 1-away (the leader). Opponent is the trailer.
-            // MET_POST_CRAWFORD[a2-1] = trailer's MWC
-            return 1.0f - MET_POST_CRAWFORD[a2 - 1];
-        } else {
-            // Opponent is 1-away (the leader). Player is the trailer.
-            return MET_POST_CRAWFORD[a1 - 1];
+    if (away1 <= MAX_MATCH_LENGTH && away2 <= MAX_MATCH_LENGTH) {
+        if (is_post_crawford && (away1 == 1 || away2 == 1)) {
+            if (away1 == 1) {
+                return 1.0f - MET_POST_CRAWFORD[away2 - 1];
+            } else {
+                return MET_POST_CRAWFORD[away1 - 1];
+            }
         }
+        return MET_PRE[away1 - 1][away2 - 1];
     }
 
-    // Pre-Crawford lookup (0-indexed)
-    return MET_PRE[a1 - 1][a2 - 1];
+    if (!g_analytic_long_met.load(std::memory_order_relaxed)) {
+        int a1 = std::min(away1, MAX_MATCH_LENGTH);
+        int a2 = std::min(away2, MAX_MATCH_LENGTH);
+        if (is_post_crawford && (a1 == 1 || a2 == 1)) {
+            return (a1 == 1) ? (1.0f - MET_POST_CRAWFORD[a2 - 1]) : MET_POST_CRAWFORD[a1 - 1];
+        }
+        return MET_PRE[a1 - 1][a2 - 1];
+    }
+
+    // Analytic continuation for away1 > 25 or away2 > 25:
+    // 1. Post-Crawford (1-away vs >25-away)
+    if (is_post_crawford && (away1 == 1 || away2 == 1)) {
+        return (away1 == 1)
+            ? (1.0f - post_crawford_trailer_long(away2))
+            : post_crawford_trailer_long(away1);
+    }
+
+    // 2. Pre-Crawford boundary-anchored Probit Brownian continuation:
+    //    C^0 continuous across the entire 25-away border, strictly monotone,
+    //    and strictly antisymmetric: get_met(a1, a2) + get_met(a2, a1) == 1.0f.
+    const auto& deltas = met_row_boundary_deltas();
+    if (away1 <= MAX_MATCH_LENGTH && away2 > MAX_MATCH_LENGTH) {
+        return norm_cdf_fast(met_base_probit(away1, away2) + deltas[away1 - 1]);
+    }
+    if (away1 > MAX_MATCH_LENGTH && away2 <= MAX_MATCH_LENGTH) {
+        return 1.0f - norm_cdf_fast(met_base_probit(away2, away1) + deltas[away2 - 1]);
+    }
+    if (away1 == away2) return 0.5f;
+    return norm_cdf_fast(met_base_probit(away1, away2));
 }
 
 float get_met_after(int away1, int away2, int nPoints,

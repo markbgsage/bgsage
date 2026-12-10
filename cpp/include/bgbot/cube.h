@@ -426,7 +426,7 @@ std::vector<CubefulProbsAndEquity> cubeful_checker_endpoints_nply(
 // (match play), matching the single-cube overload's return semantics.
 // probs_out: when non-null, receives the tree's cubeless pre-roll probs in
 // the player-on-roll's perspective (same convention as cubeful_probs_nply),
-// accumulated through the same traversal — no extra tree walk.
+// accumulated through the same traversal â€” no extra tree walk.
 //
 // deep_prefilter: when true, nodes strictly below the entry ply prune
 // candidates to the PubEval-top-14 before NN evaluation. Used by
@@ -522,6 +522,21 @@ void clear_cubeful_eval_cache();
 // Fingerprint of a cube-state array. Used for the cubeful evaluation cache
 // keys and for validating shared cube-decision caches across rollout trials.
 uint64_t cube_state_fingerprint(const CubeInfo* cubes, int n);
+
+// Multi-ply ND/DT checker-trajectory bifurcation policy (for Experiment 3):
+//   0 = SharedND (default: all cube branches share ND's checker move)
+//   1 = BifurcateTop (fork ND vs DT checker move at root roll ply only)
+//   2 = BifurcateAll (fork ND vs DT checker move at any ply where picks diverge)
+//   3 = BifurcateMargin (fork only when secondary branch regret >= margin)
+enum class NplyBifurcationPolicy : int {
+    SharedND = 0,
+    BifurcateTop = 1,
+    BifurcateAll = 2,
+    BifurcateMargin = 3,
+};
+void set_nply_bifurcation_policy(int policy, float margin = 0.003f);
+int get_nply_bifurcation_policy();
+float get_nply_bifurcation_margin();
 
 // Profiling counters for cubeful recursion (debug only)
 void reset_cubeful_counters();

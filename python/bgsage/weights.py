@@ -21,6 +21,17 @@ from typing import Any
 # (purerace, racing, attacking, priming, anchoring).
 
 MODELS: dict[str, dict[str, Any]] = {
+    "stage13": {
+        # Stage 13 (experimental) — 3-file Pure-Neural Direct Cubeful Engine
+        # (9.80 MB total, zero BearoffDB, zero cubeless probabilities):
+        #   - sl_s13_purerace.hnfl (ni=6, S=128, B=32, 2 ResReGLU blocks)
+        #   - sl_s13_contact_20h.hnfl (ni=56, S=160, B=24, 2 ResReGLU blocks, 20 heads)
+        #   - sl_s13_cubeful.dcfn (.dcfn v3, 20-D Universal Payoff-Algebra HyperNet +
+        #     78-way settled cube 1..32+ x owner x pass/bearoff x outcome simplex).
+        "hidden": (128, 160, 128),
+        "files": ("sl_s13_purerace.hnfl", "sl_s13_contact_20h.hnfl", "sl_s13_cubeful.dcfn"),
+        "plans": "direct_cubeful",
+    },
     "stage12": {
         # Stage 12 — 2-file HybridNNUE-Funnel architecture (2.31 MB total,
         # L2/L3-cache resident): sl_s12_purerace.hnfl (S=64, B=16, 1 ResReGLU
@@ -251,11 +262,16 @@ def bearoff_db_path() -> str | None:
     return path if os.path.exists(path) else None
 
 
+def is_direct_cubeful_model(name: str) -> bool:
+    """Return True if the named model uses the probability-free direct cubeful engine."""
+    return MODELS.get(name, {}).get("plans") == "direct_cubeful"
+
+
 def is_pair_model(name: str) -> bool:
-    """Return True if the named model uses a pair or hybrid-funnel strategy."""
+    """Return True if the named model uses a pair, hybrid-funnel, or direct-cubeful config."""
     return MODELS.get(name, {}).get("plans") in (
         "pair", "backgame_pair", "backgame_pair_categorized",
-        "backgame_pair_phased", "hybrid_funnel")
+        "backgame_pair_phased", "hybrid_funnel", "direct_cubeful")
 
 
 def is_backgame_pair_model(name: str) -> bool:
@@ -462,8 +478,10 @@ class WeightConfigPair:
     @property
     def plan_names(self) -> tuple[str, ...]:
         """Tuple of plan names matching this config's length."""
+        if self.strategy_type == "direct_cubeful":
+            return ("purerace", "contact_20h", "cubeful_dcfn")[:len(self.paths)]
         if self.strategy_type == "hybrid_funnel":
-            return ("purerace", "contact_20h")
+            return ("purerace", "contact_20h", "pc_dovn")[:len(self.paths)]
         n = len(self.paths)
         if self.strategy_type == "backgame_pair_phased":
             if n == 24:
@@ -492,10 +510,13 @@ class WeightConfigPair:
             raise KeyError(f"Unknown model {name!r}")
         cfg = MODELS[name]
         plans_type = cfg.get("plans")
-        if plans_type == "hybrid_funnel":
+        if plans_type in ("hybrid_funnel", "direct_cubeful"):
             models_dir = _models_dir()
-            paths = [os.path.join(models_dir, fn) for fn in cfg["files"]]
-            return cls(paths=paths, hiddens=list(cfg["hidden"]), strategy_type="hybrid_funnel")
+            paths = [
+                fn if os.path.isabs(fn) else os.path.join(models_dir, fn)
+                for fn in cfg["files"]
+            ]
+            return cls(paths=paths, hiddens=list(cfg["hidden"]), strategy_type=plans_type)
         if plans_type not in ("pair", "backgame_pair", "backgame_pair_categorized",
                               "backgame_pair_phased"):
             raise ValueError(f"Model {name!r} is not a pair model")

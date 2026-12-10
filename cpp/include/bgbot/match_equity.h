@@ -50,6 +50,11 @@ extern const std::array<float, MAX_MATCH_LENGTH> MET_POST_CRAWFORD;
 // values for 1-away positions before Crawford occurs.
 float get_met(int away1, int away2, bool is_post_crawford = false);
 
+// Toggle analytic Probit/geometric MET continuation for match lengths > 25-away
+// (vs legacy table clamping at MAX_MATCH_LENGTH = 25). Default: true.
+void set_analytic_long_met(bool enabled);
+bool get_analytic_long_met();
+
 // MWC after nPoints are scored.
 // player_wins=true: player wins nPoints (player's away decreases).
 // player_wins=false: opponent wins nPoints (opponent's away decreases).

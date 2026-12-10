@@ -1,0 +1,2108 @@
+{
+  "cubeful_outcomes_calibration": {
+    "n_branches": 4123,
+    "branch_eq_mae": 0.0669,
+    "branch_eq_rmse": 0.11293,
+    "kl_78": 0.193,
+    "brier_78": 0.04527,
+    "max_simplex_sum_err": 1.045595805493349e-06,
+    "per_class_mean_pred": {
+      "win_pass_0": 0.11217,
+      "win_single_0": 0.20387,
+      "win_gammon_0": 0.08046,
+      "win_bg_0": 0.00505,
+      "loss_pass_0": 0.15076,
+      "loss_single_0": 0.13717,
+      "loss_gammon_0": 0.0535,
+      "loss_bg_0": 0.00241,
+      "win_pass_2x": 0.01193,
+      "win_single_pown_2x": 0.0452,
+      "win_gammon_pown_2x": 0.002,
+      "win_bg_pown_2x": 3e-05,
+      "win_single_oown_2x": 0.04258,
+      "win_gammon_oown_2x": 0.00855,
+      "win_bg_oown_2x": 0.00039,
+      "loss_pass_2x": 0.00826,
+      "loss_single_pown_2x": 0.074,
+      "loss_gammon_pown_2x": 0.01251,
+      "loss_bg_pown_2x": 0.00085,
+      "loss_single_oown_2x": 0.01992,
+      "loss_gammon_oown_2x": 0.00193,
+      "loss_bg_oown_2x": 4e-05,
+      "win_pass_4x": 0.00067,
+      "win_single_pown_4x": 0.00334,
+      "win_gammon_pown_4x": 9e-05,
+      "win_bg_pown_4x": 0.0,
+      "win_single_oown_4x": 0.00747,
+      "win_gammon_oown_4x": 0.00068,
+      "win_bg_oown_4x": 2e-05,
+      "loss_pass_4x": 0.00113,
+      "loss_single_pown_4x": 0.00533,
+      "loss_gammon_pown_4x": 0.00043,
+      "loss_bg_pown_4x": 3e-05,
+      "loss_single_oown_4x": 0.00492,
+      "loss_gammon_oown_4x": 0.00019,
+      "loss_bg_oown_4x": 1e-05,
+      "win_pass_8x": 8e-05,
+      "win_single_pown_8x": 0.00038,
+      "win_gammon_pown_8x": 1e-05,
+      "win_bg_pown_8x": 0.0,
+      "win_single_oown_8x": 0.00036,
+      "win_gammon_oown_8x": 3e-05,
+      "win_bg_oown_8x": 0.0,
+      "loss_pass_8x": 6e-05,
+      "loss_single_pown_8x": 0.00058,
+      "loss_gammon_pown_8x": 6e-05,
+      "loss_bg_pown_8x": 0.0,
+      "loss_single_oown_8x": 0.00037,
+      "loss_gammon_oown_8x": 1e-05,
+      "loss_bg_oown_8x": 0.0,
+      "win_pass_16x": 0.0,
+      "win_single_pown_16x": 2e-05,
+      "win_gammon_pown_16x": 0.0,
+      "win_bg_pown_16x": 0.0,
+      "win_single_oown_16x": 4e-05,
+      "win_gammon_oown_16x": 0.0,
+      "win_bg_oown_16x": 0.0,
+      "loss_pass_16x": 1e-05,
+      "loss_single_pown_16x": 3e-05,
+      "loss_gammon_pown_16x": 0.0,
+      "loss_bg_pown_16x": 0.0,
+      "loss_single_oown_16x": 3e-05,
+      "loss_gammon_oown_16x": 0.0,
+      "loss_bg_oown_16x": 0.0,
+      "win_pass_32x+": 0.0,
+      "win_single_pown_32x+": 0.0,
+      "win_gammon_pown_32x+": 0.0,
+      "win_bg_pown_32x+": 0.0,
+      "win_single_oown_32x+": 0.0,
+      "win_gammon_oown_32x+": 0.0,
+      "win_bg_oown_32x+": 0.0,
+      "loss_pass_32x+": 0.0,
+      "loss_single_pown_32x+": 0.0,
+      "loss_gammon_pown_32x+": 0.0,
+      "loss_bg_pown_32x+": 0.0,
+      "loss_single_oown_32x+": 1e-05,
+      "loss_gammon_oown_32x+": 0.0,
+      "loss_bg_oown_32x+": 0.0
+    },
+    "per_class_mean_mc": {
+      "win_pass_0": 0.1089,
+      "win_single_0": 0.20515,
+      "win_gammon_0": 0.08023,
+      "win_bg_0": 0.00543,
+      "loss_pass_0": 0.14828,
+      "loss_single_0": 0.13668,
+      "loss_gammon_0": 0.05349,
+      "loss_bg_0": 0.00255,
+      "win_pass_2x": 0.01281,
+      "win_single_pown_2x": 0.04514,
+      "win_gammon_pown_2x": 0.00194,
+      "win_bg_pown_2x": 3e-05,
+      "win_single_oown_2x": 0.04518,
+      "win_gammon_oown_2x": 0.00847,
+      "win_bg_oown_2x": 0.00035,
+      "loss_pass_2x": 0.0079,
+      "loss_single_pown_2x": 0.07542,
+      "loss_gammon_pown_2x": 0.01299,
+      "loss_bg_pown_2x": 0.00095,
+      "loss_single_oown_2x": 0.02029,
+      "loss_gammon_oown_2x": 0.00189,
+      "loss_bg_oown_2x": 7e-05,
+      "win_pass_4x": 0.00062,
+      "win_single_pown_4x": 0.00323,
+      "win_gammon_pown_4x": 8e-05,
+      "win_bg_pown_4x": 1e-05,
+      "win_single_oown_4x": 0.00748,
+      "win_gammon_oown_4x": 0.00065,
+      "win_bg_oown_4x": 2e-05,
+      "loss_pass_4x": 0.00128,
+      "loss_single_pown_4x": 0.0048,
+      "loss_gammon_pown_4x": 0.00042,
+      "loss_bg_pown_4x": 1e-05,
+      "loss_single_oown_4x": 0.00471,
+      "loss_gammon_oown_4x": 0.00022,
+      "loss_bg_oown_4x": 3e-05,
+      "win_pass_8x": 8e-05,
+      "win_single_pown_8x": 0.0005,
+      "win_gammon_pown_8x": 1e-05,
+      "win_bg_pown_8x": 0.0,
+      "win_single_oown_8x": 0.00034,
+      "win_gammon_oown_8x": 3e-05,
+      "win_bg_oown_8x": 1e-05,
+      "loss_pass_8x": 0.00013,
+      "loss_single_pown_8x": 0.00062,
+      "loss_gammon_pown_8x": 0.0001,
+      "loss_bg_pown_8x": 0.0,
+      "loss_single_oown_8x": 0.00027,
+      "loss_gammon_oown_8x": 1e-05,
+      "loss_bg_oown_8x": 0.0,
+      "win_pass_16x": 1e-05,
+      "win_single_pown_16x": 3e-05,
+      "win_gammon_pown_16x": 0.0,
+      "win_bg_pown_16x": 0.0,
+      "win_single_oown_16x": 5e-05,
+      "win_gammon_oown_16x": 0.0,
+      "win_bg_oown_16x": 0.0,
+      "loss_pass_16x": 1e-05,
+      "loss_single_pown_16x": 3e-05,
+      "loss_gammon_pown_16x": 0.0,
+      "loss_bg_pown_16x": 0.0,
+      "loss_single_oown_16x": 7e-05,
+      "loss_gammon_oown_16x": 0.0,
+      "loss_bg_oown_16x": 0.0,
+      "win_pass_32x+": 1e-05,
+      "win_single_pown_32x+": 0.0,
+      "win_gammon_pown_32x+": 0.0,
+      "win_bg_pown_32x+": 0.0,
+      "win_single_oown_32x+": 0.0,
+      "win_gammon_oown_32x+": 0.0,
+      "win_bg_oown_32x+": 0.0,
+      "loss_pass_32x+": 0.0,
+      "loss_single_pown_32x+": 0.0,
+      "loss_gammon_pown_32x+": 0.0,
+      "loss_bg_pown_32x+": 0.0,
+      "loss_single_oown_32x+": 0.0,
+      "loss_gammon_oown_32x+": 0.0,
+      "loss_bg_oown_32x+": 0.0
+    },
+    "macro_calibration": {
+      "cube_1": {
+        "mean_pred": 0.23762,
+        "mean_mc": 0.23381,
+        "bias": 0.00381,
+        "corr": 0.9705
+      },
+      "cube_2": {
+        "mean_pred": 0.44763,
+        "mean_mc": 0.45094,
+        "bias": -0.00331,
+        "corr": 0.9634
+      },
+      "cube_4": {
+        "mean_pred": 0.17583,
+        "mean_mc": 0.17555,
+        "bias": 0.00029,
+        "corr": 0.9662
+      },
+      "cube_8": {
+        "mean_pred": 0.08108,
+        "mean_mc": 0.0825,
+        "bias": -0.00142,
+        "corr": 0.9691
+      },
+      "cube_16": {
+        "mean_pred": 0.03637,
+        "mean_mc": 0.03577,
+        "bias": 0.00059,
+        "corr": 0.9702
+      },
+      "cube_32+": {
+        "mean_pred": 0.02147,
+        "mean_mc": 0.02143,
+        "bias": 4e-05,
+        "corr": 0.9888
+      },
+      "cube_ge_4": {
+        "mean_pred": 0.31475,
+        "mean_mc": 0.31525,
+        "bias": -0.0005,
+        "corr": 0.9836
+      },
+      "cube_ge_8": {
+        "mean_pred": 0.13892,
+        "mean_mc": 0.1397,
+        "bias": -0.00079,
+        "corr": 0.9892
+      },
+      "cube_ge_16": {
+        "mean_pred": 0.05784,
+        "mean_mc": 0.05721,
+        "bias": 0.00063,
+        "corr": 0.9868
+      },
+      "expected_final_cube": {
+        "mean_pred": 3.75373,
+        "mean_mc": 3.75606,
+        "bias": -0.00233,
+        "corr": 0.9942
+      },
+      "expected_cube_turns": {
+        "mean_pred": 0.28329,
+        "mean_mc": 0.28763,
+        "bias": -0.00434,
+        "corr": 0.8976
+      },
+      "final_owner_centered": {
+        "mean_pred": 0.23762,
+        "mean_mc": 0.23381,
+        "bias": 0.00381,
+        "corr": 0.9705
+      },
+      "final_owner_player": {
+        "mean_pred": 0.26767,
+        "mean_mc": 0.26899,
+        "bias": -0.00131,
+        "corr": 0.9485
+      },
+      "final_owner_opponent": {
+        "mean_pred": 0.49471,
+        "mean_mc": 0.4972,
+        "bias": -0.0025,
+        "corr": 0.9673
+      },
+      "win_total": {
+        "mean_pred": 0.52545,
+        "mean_mc": 0.52678,
+        "bias": -0.00132,
+        "corr": 0.9646
+      },
+      "win_by_pass": {
+        "mean_pred": 0.12486,
+        "mean_mc": 0.12243,
+        "bias": 0.00243,
+        "corr": 0.9091
+      },
+      "win_at_bearoff": {
+        "mean_pred": 0.40059,
+        "mean_mc": 0.40435,
+        "bias": -0.00375,
+        "corr": 0.9447
+      },
+      "loss_by_pass": {
+        "mean_pred": 0.16022,
+        "mean_mc": 0.1576,
+        "bias": 0.00262,
+        "corr": 0.8898
+      },
+      "loss_at_bearoff": {
+        "mean_pred": 0.31433,
+        "mean_mc": 0.31563,
+        "bias": -0.0013,
+        "corr": 0.9238
+      },
+      "realized_gammon_win": {
+        "mean_pred": 0.09733,
+        "mean_mc": 0.09726,
+        "bias": 8e-05,
+        "corr": 0.9625
+      },
+      "realized_bg_win": {
+        "mean_pred": 0.0055,
+        "mean_mc": 0.00584,
+        "bias": -0.00034,
+        "corr": 0.9079
+      },
+      "realized_gammon_loss": {
+        "mean_pred": 0.07197,
+        "mean_mc": 0.07273,
+        "bias": -0.00076,
+        "corr": 0.9539
+      },
+      "realized_bg_loss": {
+        "mean_pred": 0.00335,
+        "mean_mc": 0.00362,
+        "bias": -0.00027,
+        "corr": 0.7969
+      }
+    },
+    "showcase": {
+      "Opening_Unlimited_JacobyOn": {
+        "1P_eq": {
+          "nd": -0.0589,
+          "dt": -0.9923,
+          "opt": -0.0589
+        },
+        "2P_eq": {
+          "nd": 0.2413,
+          "dt": -0.1147,
+          "opt": 0.2413
+        },
+        "should_double_2P": false,
+        "should_take_2P": true,
+        "expected_final_cube_2P": 1.9715,
+        "cube_probs_2P": {
+          "1": 0.2858,
+          "2": 0.6007,
+          "4": 0.1064,
+          "8": 0.0067,
+          "16": 0.0003,
+          "32+": 0.0
+        },
+        "final_owner_2P": {
+          "centered": 0.2858,
+          "player": 0.3699,
+          "opponent": 0.3442
+        },
+        "formatted_summary_2P": "Win   59.1%  [Pass: 32.1% | Single: 14.8% | Gammon: 11.9% | BG: 0.3%]\nLoss  40.9%  [Pass: 14.7% | Single: 15.4% | Gammon: 10.5% | BG: 0.3%]\nCube State   [Start: 1 (centered) | E[Cube]: 1.97 | E[Turns]: 0.83 | Final Owner Ctr/You/Opp: 28.6%/37.0%/34.4%]\nSettled Cube [1: 28.6% | 2: 60.1% | 4: 10.6% | 8:  0.7% | 16:  0.0% | 32+:  0.0%]\n  Cube |  P(=C)  P(>=C) |  Win (Pass / 1x / 2x / 3x)        |  Loss (Pass / 1x / 2x / 3x)       | Final Owner (Ctr/You/Opp)\n     1 |  28.6%  100.0% |  21.0% (20.9/ 0.1/ 0.0/0.0) |   7.6% ( 7.5/ 0.0/ 0.0/0.0) | 28.6% /  0.0% /  0.0%\n     2 |  60.1%   71.4% |  31.9% (10.5/10.5/10.6/0.3) |  28.2% ( 5.7/12.8/ 9.5/0.2) |  0.0% / 32.5% / 27.6%\n     4 |  10.6%   11.3% |   5.7% ( 0.6/ 3.8/ 1.3/0.0) |   4.9% ( 1.5/ 2.3/ 1.1/0.0) |  0.0% /  4.2% /  6.5%\n     8 |   0.7%    0.7% |   0.4% ( 0.1/ 0.3/ 0.0/0.0) |   0.3% ( 0.0/ 0.2/ 0.0/0.0) |  0.0% /  0.3% /  0.4%\n    16 |   0.0%    0.0% |   0.0% ( 0.0/ 0.0/ 0.0/0.0) |   0.0% ( 0.0/ 0.0/ 0.0/0.0) |  0.0% /  0.0% /  0.0%"
+      },
+      "Opening_Unlimited_JacobyOff": {
+        "1P_eq": {
+          "nd": -0.0362,
+          "dt": -0.4961,
+          "opt": -0.0362
+        },
+        "2P_eq": {
+          "nd": 0.2165,
+          "dt": -0.0705,
+          "opt": 0.2165
+        },
+        "should_double_2P": false,
+        "should_take_2P": true,
+        "expected_final_cube_2P": 1.8551,
+        "cube_probs_2P": {
+          "1": 0.3358,
+          "2": 0.5812,
+          "4": 0.0776,
+          "8": 0.0051,
+          "16": 0.0003,
+          "32+": 0.0001
+        },
+        "final_owner_2P": {
+          "centered": 0.3358,
+          "player": 0.3366,
+          "opponent": 0.3276
+        },
+        "formatted_summary_2P": "Win   50.7%  [Pass: 21.4% | Single: 17.3% | Gammon: 11.8% | BG: 0.2%]\nLoss  49.3%  [Pass: 20.0% | Single: 17.0% | Gammon: 12.1% | BG: 0.3%]\nCube State   [Start: 1 (centered) | E[Cube]: 1.86 | E[Turns]: 0.75 | Final Owner Ctr/You/Opp: 33.6%/33.7%/32.8%]\nSettled Cube [1: 33.6% | 2: 58.1% | 4:  7.8% | 8:  0.5% | 16:  0.0% | 32+:  0.0%]\n  Cube |  P(=C)  P(>=C) |  Win (Pass / 1x / 2x / 3x)        |  Loss (Pass / 1x / 2x / 3x)       | Final Owner (Ctr/You/Opp)\n     1 |  33.6%  100.0% |  17.4% (14.1/ 0.5/ 2.7/0.1) |  16.2% (13.2/ 0.7/ 2.2/0.1) | 33.6% /  0.0% /  0.0%\n     2 |  58.1%   66.4% |  29.2% ( 6.8/13.8/ 8.5/0.1) |  28.9% ( 5.7/14.1/ 9.0/0.1) |  0.0% / 30.0% / 28.1%\n     4 |   7.8%    8.3% |   3.8% ( 0.5/ 2.7/ 0.6/0.0) |   3.9% ( 1.1/ 2.0/ 0.9/0.0) |  0.0% /  3.4% /  4.3%\n     8 |   0.5%    0.5% |   0.3% ( 0.1/ 0.2/ 0.0/0.0) |   0.2% ( 0.1/ 0.1/ 0.0/0.0) |  0.0% /  0.2% /  0.3%\n    16 |   0.0%    0.0% |   0.0% ( 0.0/ 0.0/ 0.0/0.0) |   0.0% ( 0.0/ 0.0/ 0.0/0.0) |  0.0% /  0.0% /  0.0%"
+      },
+      "Unlimited_PlayerOwns4_Beaver": {
+        "1P_eq": {
+          "nd": 0.163,
+          "dt": -0.9923,
+          "opt": 0.163
+        },
+        "2P_eq": {
+          "nd": 0.3689,
+          "dt": -0.1147,
+          "opt": 0.3689
+        },
+        "should_double_2P": false,
+        "should_take_2P": true,
+        "expected_final_cube_2P": 5.8881,
+        "cube_probs_2P": {
+          "1": 0.0,
+          "2": 0.0,
+          "4": 0.6313,
+          "8": 0.3233,
+          "16": 0.0423,
+          "32+": 0.0031
+        },
+        "final_owner_2P": {
+          "centered": 0.0,
+          "player": 0.6736,
+          "opponent": 0.3264
+        },
+        "formatted_summary_2P": "Win   59.8%  [Pass: 32.0% | Single: 16.6% | Gammon: 11.0% | BG: 0.3%]\nLoss  40.2%  [Pass:  7.2% | Single: 19.4% | Gammon: 13.1% | BG: 0.5%]\nCube State   [Start: 4 (player) | E[Cube]: 5.89 | E[Turns]: 0.42 | Final Owner Ctr/You/Opp:  0.0%/67.4%/32.6%]\nSettled Cube [1:  0.0% | 2:  0.0% | 4: 63.1% | 8: 32.3% | 16:  4.2% | 32+:  0.3%]\n  Cube |  P(=C)  P(>=C) |  Win (Pass / 1x / 2x / 3x)        |  Loss (Pass / 1x / 2x / 3x)       | Final Owner (Ctr/You/Opp)\n     4 |  63.1%  100.0% |  35.1% (31.4/ 0.7/ 2.9/0.1) |  28.0% ( 0.0/16.1/11.5/0.5) |  0.0% / 63.1% /  0.0%\n     8 |  32.3%   36.9% |  23.6% ( 0.0/15.4/ 8.0/0.2) |   8.8% ( 7.2/ 1.0/ 0.6/0.0) |  0.0% /  0.0% / 32.3%\n    16 |   4.2%    4.5% |   0.9% ( 0.6/ 0.2/ 0.1/0.0) |   3.3% ( 0.0/ 2.3/ 1.0/0.0) |  0.0% /  4.2% /  0.0%\n   32+ |   0.3%    0.3% |   0.2% ( 0.0/ 0.2/ 0.0/0.0) |   0.1% ( 0.0/ 0.0/ 0.0/0.0) |  0.0% /  0.0% /  0.3%"
+      },
+      "LongMatch_25a23a_PlayerOwns8": {
+        "1P_eq": {
+          "nd": 0.2346,
+          "dt": 0.1248,
+          "opt": 0.2346
+        },
+        "2P_eq": {
+          "nd": 0.3902,
+          "dt": 0.3341,
+          "opt": 0.3902
+        },
+        "should_double_2P": false,
+        "should_take_2P": true,
+        "expected_final_cube_2P": 16.2222,
+        "cube_probs_2P": {
+          "1": 0.0,
+          "2": 0.0,
+          "4": 0.0,
+          "8": 0.2414,
+          "16": 0.624,
+          "32+": 0.1346
+        },
+        "final_owner_2P": {
+          "centered": 0.0,
+          "player": 0.376,
+          "opponent": 0.624
+        },
+        "formatted_summary_2P": "Win   61.9%  [Pass:  7.3% | Single: 37.5% | Gammon: 17.0% | BG: 0.1%]\nLoss  38.1%  [Pass:  0.7% | Single: 29.9% | Gammon:  7.2% | BG: 0.3%]\nCube State   [Start: 8 (player) | E[Cube]: 16.22 | E[Turns]: 0.89 | Final Owner Ctr/You/Opp:  0.0%/37.6%/62.4%]\nSettled Cube [1:  0.0% | 2:  0.0% | 4:  0.0% | 8: 24.1% | 16: 62.4% | 32+: 13.5%]\n  Cube |  P(=C)  P(>=C) |  Win (Pass / 1x / 2x / 3x)        |  Loss (Pass / 1x / 2x / 3x)       | Final Owner (Ctr/You/Opp)\n     8 |  24.1%  100.0% |   9.7% ( 7.3/ 0.6/ 1.8/0.1) |  14.4% ( 0.0/ 7.2/ 6.9/0.3) |  0.0% / 24.1% /  0.0%\n    16 |  62.4%   75.9% |  44.4% ( 0.0/29.2/15.2/0.0) |  18.0% ( 0.7/17.0/ 0.3/0.0) |  0.0% /  0.0% / 62.4%\n   32+ |  13.5%   13.5% |   7.8% ( 0.0/ 7.8/ 0.0/0.0) |   5.7% ( 0.0/ 5.7/ 0.0/0.0) |  0.0% / 13.5% /  0.0%"
+      },
+      "Opening_Match_4a2a_GammonGo": {
+        "1P_eq": {
+          "nd": 0.4447,
+          "dt": 0.5282,
+          "opt": 0.5282
+        },
+        "2P_eq": {
+          "nd": 0.6787,
+          "dt": 0.895,
+          "opt": 0.895
+        },
+        "should_double_2P": true,
+        "should_take_2P": true,
+        "expected_final_cube_2P": 2.0,
+        "cube_probs_2P": {
+          "1": 0.0,
+          "2": 1.0,
+          "4": 0.0,
+          "8": 0.0,
+          "16": 0.0,
+          "32+": 0.0
+        },
+        "final_owner_2P": {
+          "centered": 0.0,
+          "player": 0.0,
+          "opponent": 1.0
+        },
+        "formatted_summary_2P": "Win   50.9%  [Pass:  0.0% | Single: 27.6% | Gammon: 23.3% | BG: 0.0%]\nLoss  49.1%  [Pass:  0.0% | Single: 49.1% | Gammon:  0.0% | BG: 0.0%]\nCube State   [Start: 1 (centered) | E[Cube]: 2.00 | E[Turns]: 1.00 | Final Owner Ctr/You/Opp:  0.0%/ 0.0%/100.0%]\nSettled Cube [1:  0.0% | 2: 100.0% | 4:  0.0% | 8:  0.0% | 16:  0.0% | 32+:  0.0%]\n  Cube |  P(=C)  P(>=C) |  Win (Pass / 1x / 2x / 3x)        |  Loss (Pass / 1x / 2x / 3x)       | Final Owner (Ctr/You/Opp)\n     1 |   0.0%  100.0% |   0.0% ( 0.0/ 0.0/ 0.0/0.0) |   0.0% ( 0.0/ 0.0/ 0.0/0.0) |  0.0% /  0.0% /  0.0%\n     2 | 100.0%  100.0% |  50.9% ( 0.0/27.6/23.3/0.0) |  49.1% ( 0.0/49.1/ 0.0/0.0) |  0.0% /  0.0% / 100.0%"
+      },
+      "Blitz_DoubleWindow_Unlimited": {
+        "1P_eq": {
+          "nd": 0.7261,
+          "dt": 1.9692,
+          "opt": 1.0
+        },
+        "2P_eq": {
+          "nd": 0.9171,
+          "dt": 1.7676,
+          "opt": 1.0
+        },
+        "should_double_2P": true,
+        "should_take_2P": false,
+        "expected_final_cube_2P": 1.0,
+        "cube_probs_2P": {
+          "1": 1.0,
+          "2": 0.0,
+          "4": 0.0,
+          "8": 0.0,
+          "16": 0.0,
+          "32+": 0.0
+        },
+        "final_owner_2P": {
+          "centered": 1.0,
+          "player": 0.0,
+          "opponent": 0.0
+        },
+        "formatted_summary_2P": "Win  100.0%  [Pass: 100.0% | Single:  0.0% | Gammon:  0.0% | BG: 0.0%]\nLoss   0.0%  [Pass:  0.0% | Single:  0.0% | Gammon:  0.0% | BG: 0.0%]\nCube State   [Start: 1 (centered) | E[Cube]: 1.00 | E[Turns]: 0.00 | Final Owner Ctr/You/Opp: 100.0%/ 0.0%/ 0.0%]\nSettled Cube [1: 100.0% | 2:  0.0% | 4:  0.0% | 8:  0.0% | 16:  0.0% | 32+:  0.0%]\n  Cube |  P(=C)  P(>=C) |  Win (Pass / 1x / 2x / 3x)        |  Loss (Pass / 1x / 2x / 3x)       | Final Owner (Ctr/You/Opp)\n     1 | 100.0%  100.0% | 100.0% (100.0/ 0.0/ 0.0/0.0) |   0.0% ( 0.0/ 0.0/ 0.0/0.0) | 100.0% /  0.0% /  0.0%"
+      },
+      "ShortBearoff_4v5_NoBearoffDB": {
+        "1P_eq": {
+          "nd": 0.9855,
+          "dt": 2.0223,
+          "opt": 1.0
+        },
+        "2P_eq": {
+          "nd": 0.933,
+          "dt": 2.1104,
+          "opt": 1.0
+        },
+        "should_double_2P": true,
+        "should_take_2P": false,
+        "expected_final_cube_2P": 1.0,
+        "cube_probs_2P": {
+          "1": 1.0,
+          "2": 0.0,
+          "4": 0.0,
+          "8": 0.0,
+          "16": 0.0,
+          "32+": 0.0
+        },
+        "final_owner_2P": {
+          "centered": 1.0,
+          "player": 0.0,
+          "opponent": 0.0
+        },
+        "formatted_summary_2P": "Win  100.0%  [Pass: 100.0% | Single:  0.0% | Gammon:  0.0% | BG: 0.0%]\nLoss   0.0%  [Pass:  0.0% | Single:  0.0% | Gammon:  0.0% | BG: 0.0%]\nCube State   [Start: 1 (centered) | E[Cube]: 1.00 | E[Turns]: 0.00 | Final Owner Ctr/You/Opp: 100.0%/ 0.0%/ 0.0%]\nSettled Cube [1: 100.0% | 2:  0.0% | 4:  0.0% | 8:  0.0% | 16:  0.0% | 32+:  0.0%]\n  Cube |  P(=C)  P(>=C) |  Win (Pass / 1x / 2x / 3x)        |  Loss (Pass / 1x / 2x / 3x)       | Final Owner (Ctr/You/Opp)\n     1 | 100.0%  100.0% | 100.0% (100.0/ 0.0/ 0.0/0.0) |   0.0% ( 0.0/ 0.0/ 0.0/0.0) | 100.0% /  0.0% /  0.0%"
+      }
+    }
+  },
+  "rollout_5setting_20k": {
+    "money_on": {
+      "Stage12_Janowski": {
+        "cf_rmse": 0.056067227525963666,
+        "nd_rmse": 0.054815985065645736,
+        "dt_rmse": 0.19425116854254,
+        "dbl_dis": 33,
+        "tak_dis": 14,
+        "n_legal": 2583
+      },
+      "Stage12_Prod_2Nets": {
+        "cf_rmse": 0.04273895028308523,
+        "nd_rmse": 0.043191181985879394,
+        "dt_rmse": 0.1579190203018624,
+        "dbl_dis": 29,
+        "tak_dis": 9,
+        "n_legal": 2583
+      },
+      "PureDirectCF_v3_E2E": {
+        "cf_rmse": 0.05099611631934309,
+        "nd_rmse": 0.050745937411791675,
+        "dt_rmse": 0.1794984636100473,
+        "dbl_dis": 22,
+        "tak_dis": 11,
+        "n_legal": 2583
+      }
+    },
+    "money_off": {
+      "Stage12_Janowski": {
+        "cf_rmse": 0.055681294484311604,
+        "nd_rmse": 0.05438981065760535,
+        "dt_rmse": 0.10739627117115157,
+        "dbl_dis": 33,
+        "tak_dis": 14,
+        "n_legal": 2583
+      },
+      "Stage12_Prod_2Nets": {
+        "cf_rmse": 0.043469899440926,
+        "nd_rmse": 0.04431361139012466,
+        "dt_rmse": 0.08408772115719831,
+        "dbl_dis": 34,
+        "tak_dis": 9,
+        "n_legal": 2583
+      },
+      "PureDirectCF_v3_E2E": {
+        "cf_rmse": 0.0511138892281389,
+        "nd_rmse": 0.05104543398124768,
+        "dt_rmse": 0.09525889746196686,
+        "dbl_dis": 27,
+        "tak_dis": 11,
+        "n_legal": 2583
+      }
+    },
+    "match_2_4": {
+      "Stage12_Janowski": {
+        "cf_rmse": 0.10103681304790821,
+        "nd_rmse": 0.10091149762553665,
+        "dt_rmse": 0.4248452368940674,
+        "dbl_dis": 5,
+        "tak_dis": 2,
+        "n_legal": 1108
+      },
+      "Stage12_Prod_2Nets": {
+        "cf_rmse": 0.05818614718498801,
+        "nd_rmse": 0.05822288497806533,
+        "dt_rmse": 0.10045184215007912,
+        "dbl_dis": 1,
+        "tak_dis": 0,
+        "n_legal": 1108
+      },
+      "PureDirectCF_v3_E2E": {
+        "cf_rmse": 0.06995867342590813,
+        "nd_rmse": 0.06996209530930513,
+        "dt_rmse": 0.09333129976572717,
+        "dbl_dis": 2,
+        "tak_dis": 0,
+        "n_legal": 1108
+      }
+    },
+    "match_5_3": {
+      "Stage12_Janowski": {
+        "cf_rmse": 0.05903971752599507,
+        "nd_rmse": 0.061600431710938944,
+        "dt_rmse": 0.08097811112152035,
+        "dbl_dis": 257,
+        "tak_dis": 16,
+        "n_legal": 2555
+      },
+      "Stage12_Prod_2Nets": {
+        "cf_rmse": 0.04956649393471049,
+        "nd_rmse": 0.052508489420613265,
+        "dt_rmse": 0.07232404517107667,
+        "dbl_dis": 199,
+        "tak_dis": 14,
+        "n_legal": 2555
+      },
+      "PureDirectCF_v3_E2E": {
+        "cf_rmse": 0.05778254026373279,
+        "nd_rmse": 0.059570063378471726,
+        "dt_rmse": 0.0692905886544109,
+        "dbl_dis": 169,
+        "tak_dis": 13,
+        "n_legal": 2555
+      }
+    },
+    "match_3_7": {
+      "Stage12_Janowski": {
+        "cf_rmse": 0.07046776652080358,
+        "nd_rmse": 0.07049215489151432,
+        "dt_rmse": 0.2522651831174049,
+        "dbl_dis": 10,
+        "tak_dis": 3,
+        "n_legal": 2351
+      },
+      "Stage12_Prod_2Nets": {
+        "cf_rmse": 0.05048511307046156,
+        "nd_rmse": 0.050482540658324054,
+        "dt_rmse": 0.12286675483284272,
+        "dbl_dis": 7,
+        "tak_dis": 3,
+        "n_legal": 2351
+      },
+      "PureDirectCF_v3_E2E": {
+        "cf_rmse": 0.07667343347310339,
+        "nd_rmse": 0.07710128098230458,
+        "dt_rmse": 0.15934331509036306,
+        "dbl_dis": 15,
+        "tak_dis": 3,
+        "n_legal": 2351
+      }
+    }
+  },
+  "official_1p_pr": {
+    "money_17.5k": {
+      "Stage12_Janowski": {
+        "total_pr": 2.3373359536342693,
+        "pr_rollout_graded": 2.8272703384975215,
+        "rollout_grade_pct": 57.09521540869802,
+        "filter_graded_mass_pct": 22.525487104669747,
+        "checker_pr": 2.3102360527429093,
+        "checker_div_pr": 4.142798425603907,
+        "checker_aln_pr": 2.1766911642350384,
+        "cube_pr": 2.477441106272113,
+        "double_pr": 2.0475147548142285,
+        "take_pr": 3.9186490440076565,
+        "owned_double_pr": 4.391223849015459,
+        "blunders": 162,
+        "chk_blunders": 122,
+        "cub_blunders": 40,
+        "details": {
+          "false_double_err": 140,
+          "missed_double_err": 86,
+          "wrong_pass_blunder": 9,
+          "missed_double_blunder": 13,
+          "wrong_take_blunder": 15,
+          "wrong_take_err": 32,
+          "wrong_pass_err": 9,
+          "false_double_blunder": 3
+        },
+        "counts": {
+          "total": 17535,
+          "checker": 14693,
+          "div": 998,
+          "double": 2189,
+          "take": 653,
+          "owned": 363
+        },
+        "elapsed_s": 0.8387674999830779
+      },
+      "Stage12_Prod_2Nets": {
+        "total_pr": 2.121946571096105,
+        "pr_rollout_graded": 2.5972367490028496,
+        "rollout_grade_pct": 57.136051180834414,
+        "filter_graded_mass_pct": 21.562868051225287,
+        "checker_pr": 2.1665987597103715,
+        "checker_div_pr": 3.825488216213266,
+        "checker_aln_pr": 2.0457099917227937,
+        "cube_pr": 1.891096955575547,
+        "double_pr": 1.5488438556705124,
+        "take_pr": 3.0384048203414284,
+        "owned_double_pr": 3.0689858536418146,
+        "blunders": 140,
+        "chk_blunders": 107,
+        "cub_blunders": 33,
+        "details": {
+          "false_double_err": 94,
+          "missed_double_err": 88,
+          "wrong_pass_blunder": 12,
+          "false_double_blunder": 5,
+          "wrong_take_blunder": 7,
+          "wrong_take_err": 28,
+          "wrong_pass_err": 13,
+          "missed_double_blunder": 9
+        },
+        "counts": {
+          "total": 17535,
+          "checker": 14693,
+          "div": 998,
+          "double": 2189,
+          "take": 653,
+          "owned": 363
+        },
+        "elapsed_s": 1.0452545000007376
+      },
+      "PureDirectCF_v3_E2E": {
+        "level": "1P",
+        "total_pr": 2.3314,
+        "pr_rollout_graded": 2.8213,
+        "rollout_grade_pct": 56.49,
+        "filter_graded_mass_pct": 23.11,
+        "checker_pr": 2.4258,
+        "checker_contact_pr": 2.5208,
+        "checker_race_pr": 1.7522,
+        "checker_div_pr": 3.9423,
+        "checker_aln_pr": 2.3153,
+        "cube_pr": 1.843,
+        "double_pr": 1.4601,
+        "take_pr": 3.1263,
+        "owned_cube_pr": 3.0285,
+        "blunders": 148,
+        "n_decisions": 17535,
+        "cube_errors": {
+          "wrong_double": 143,
+          "wrong_pass": 27,
+          "missed_double": 55,
+          "wrong_take": 34
+        },
+        "max_outcome_sum_err": 1.1e-06,
+        "elapsed_s": 0.548
+      },
+      "PureDirectCF_v3_Parent1P": {
+        "level": "1P",
+        "total_pr": 2.3385,
+        "pr_rollout_graded": 2.8382,
+        "rollout_grade_pct": 56.45,
+        "filter_graded_mass_pct": 22.92,
+        "checker_pr": 2.4343,
+        "checker_contact_pr": 2.5305,
+        "checker_race_pr": 1.7522,
+        "checker_div_pr": 3.9868,
+        "checker_aln_pr": 2.3212,
+        "cube_pr": 1.843,
+        "double_pr": 1.4601,
+        "take_pr": 3.1263,
+        "owned_cube_pr": 3.0285,
+        "blunders": 149,
+        "n_decisions": 17535,
+        "cube_errors": {
+          "wrong_double": 143,
+          "wrong_pass": 27,
+          "missed_double": 55,
+          "wrong_take": 34
+        },
+        "max_outcome_sum_err": 1.1e-06,
+        "elapsed_s": 0.431
+      }
+    },
+    "match5pt_18.3k": {
+      "Stage12_Janowski": {
+        "total_pr": 2.211418237298967,
+        "pr_rollout_graded": 2.691871304021517,
+        "rollout_grade_pct": 60.19110256251163,
+        "filter_graded_mass_pct": 20.969923526566816,
+        "checker_pr": 2.169370866254455,
+        "checker_div_pr": 3.362675795815401,
+        "checker_aln_pr": 2.0155793785194867,
+        "cube_pr": 2.522994089769949,
+        "double_pr": 2.098577034827216,
+        "take_pr": 4.35005775312098,
+        "owned_double_pr": 1.5819949002591251,
+        "blunders": 143,
+        "chk_blunders": 108,
+        "cub_blunders": 35,
+        "details": {
+          "false_double_err": 132,
+          "missed_double_err": 29,
+          "missed_double_blunder": 7,
+          "false_double_blunder": 11,
+          "wrong_take_err": 16,
+          "wrong_pass_blunder": 7,
+          "wrong_pass_err": 8,
+          "wrong_take_blunder": 10
+        },
+        "counts": {
+          "total": 18292,
+          "checker": 16117,
+          "div": 1840,
+          "double": 1765,
+          "take": 410,
+          "owned": 580
+        },
+        "elapsed_s": 0.8323101999994833
+      },
+      "Stage12_Prod_2Nets": {
+        "total_pr": 2.1564196137569285,
+        "pr_rollout_graded": 2.6600883858144315,
+        "rollout_grade_pct": 60.116647018675934,
+        "filter_graded_mass_pct": 19.99212439724649,
+        "checker_pr": 2.074612763280524,
+        "checker_div_pr": 3.4885434647496263,
+        "checker_aln_pr": 1.8923873314178685,
+        "cube_pr": 2.7626177788733495,
+        "double_pr": 2.580543333122364,
+        "take_pr": 3.546426063630639,
+        "owned_double_pr": 1.460155375916029,
+        "blunders": 150,
+        "chk_blunders": 101,
+        "cub_blunders": 49,
+        "details": {
+          "missed_double_err": 95,
+          "false_double_err": 52,
+          "wrong_take_err": 21,
+          "missed_double_blunder": 32,
+          "false_double_blunder": 5,
+          "wrong_pass_blunder": 4,
+          "wrong_pass_err": 9,
+          "wrong_take_blunder": 8
+        },
+        "counts": {
+          "total": 18292,
+          "checker": 16117,
+          "div": 1840,
+          "double": 1765,
+          "take": 410,
+          "owned": 580
+        },
+        "elapsed_s": 1.2192113999917638
+      },
+      "PureDirectCF_v3_E2E": {
+        "level": "1P",
+        "total_pr": 2.2649,
+        "pr_rollout_graded": 2.6744,
+        "rollout_grade_pct": 59.37,
+        "filter_graded_mass_pct": 24.2,
+        "checker_pr": 2.313,
+        "checker_contact_pr": 2.3746,
+        "checker_race_pr": 1.7915,
+        "checker_div_pr": 3.4394,
+        "checker_aln_pr": 2.1679,
+        "cube_pr": 1.9082,
+        "double_pr": 1.4851,
+        "take_pr": 3.7297,
+        "owned_cube_pr": 1.0991,
+        "blunders": 156,
+        "n_decisions": 18292,
+        "cube_errors": {
+          "missed_double": 45,
+          "wrong_double": 95,
+          "wrong_take": 28,
+          "wrong_pass": 12
+        },
+        "max_outcome_sum_err": 5e-07,
+        "elapsed_s": 0.509
+      },
+      "PureDirectCF_v3_Parent1P": {
+        "level": "1P",
+        "total_pr": 2.2813,
+        "pr_rollout_graded": 2.7063,
+        "rollout_grade_pct": 59.35,
+        "filter_graded_mass_pct": 23.86,
+        "checker_pr": 2.3317,
+        "checker_contact_pr": 2.3954,
+        "checker_race_pr": 1.7915,
+        "checker_div_pr": 3.5858,
+        "checker_aln_pr": 2.17,
+        "cube_pr": 1.9082,
+        "double_pr": 1.4851,
+        "take_pr": 3.7297,
+        "owned_cube_pr": 1.0991,
+        "blunders": 156,
+        "n_decisions": 18292,
+        "cube_errors": {
+          "missed_double": 45,
+          "wrong_double": 95,
+          "wrong_take": 28,
+          "wrong_pass": 12
+        },
+        "max_outcome_sum_err": 5e-07,
+        "elapsed_s": 0.482
+      }
+    },
+    "pasko_2.6k": {
+      "Stage12_Janowski": {
+        "total_pr": 5.417146148236252,
+        "pr_rollout_graded": 5.529538383196291,
+        "rollout_grade_pct": 61.63831692032229,
+        "filter_graded_mass_pct": 32.083024658114006,
+        "checker_pr": 5.526037940415061,
+        "checker_div_pr": 9.240911970783781,
+        "checker_aln_pr": 5.220064788688957,
+        "cube_pr": 4.673218736225676,
+        "double_pr": 3.3520173165015876,
+        "take_pr": 9.436987235512532,
+        "owned_double_pr": 6.660196016419609,
+        "blunders": 76,
+        "chk_blunders": 64,
+        "cub_blunders": 12,
+        "details": {
+          "false_double_err": 24,
+          "false_double_blunder": 3,
+          "missed_double_blunder": 2,
+          "wrong_take_blunder": 5,
+          "missed_double_err": 5,
+          "wrong_pass_blunder": 2
+        },
+        "counts": {
+          "total": 2561,
+          "checker": 2234,
+          "div": 170,
+          "double": 256,
+          "take": 71,
+          "owned": 53
+        },
+        "elapsed_s": 0.13547549999202602
+      },
+      "Stage12_Prod_2Nets": {
+        "total_pr": 5.14969694338421,
+        "pr_rollout_graded": 5.195589340860881,
+        "rollout_grade_pct": 61.727842435094004,
+        "filter_graded_mass_pct": 32.7917489939962,
+        "checker_pr": 5.369132650181802,
+        "checker_div_pr": 9.010306638990974,
+        "checker_aln_pr": 5.069229753816708,
+        "cube_pr": 3.6505551422043316,
+        "double_pr": 2.045724366325885,
+        "take_pr": 9.436987235512532,
+        "owned_double_pr": 3.9936374380903423,
+        "blunders": 72,
+        "chk_blunders": 62,
+        "cub_blunders": 10,
+        "details": {
+          "false_double_err": 18,
+          "false_double_blunder": 2,
+          "wrong_take_blunder": 5,
+          "missed_double_err": 3,
+          "wrong_pass_blunder": 2,
+          "missed_double_blunder": 1
+        },
+        "counts": {
+          "total": 2561,
+          "checker": 2234,
+          "div": 170,
+          "double": 256,
+          "take": 71,
+          "owned": 53
+        },
+        "elapsed_s": 0.13358769999467768
+      },
+      "PureDirectCF_v3_E2E": {
+        "level": "1P",
+        "total_pr": 5.0967,
+        "pr_rollout_graded": 5.3697,
+        "rollout_grade_pct": 61.59,
+        "filter_graded_mass_pct": 29.94,
+        "checker_pr": 5.2833,
+        "checker_contact_pr": 5.4642,
+        "checker_race_pr": 1.7576,
+        "checker_div_pr": 9.043,
+        "checker_aln_pr": 4.9736,
+        "cube_pr": 3.8218,
+        "double_pr": 2.4849,
+        "take_pr": 8.642,
+        "owned_cube_pr": 3.4408,
+        "blunders": 68,
+        "n_decisions": 2561,
+        "cube_errors": {
+          "wrong_double": 24,
+          "wrong_take": 4,
+          "missed_double": 3,
+          "wrong_pass": 2
+        },
+        "max_outcome_sum_err": 1.2e-06,
+        "elapsed_s": 0.15
+      }
+    },
+    "snake": {
+      "Stage12_Janowski": {
+        "total_pr": 37.89715823413755,
+        "pr_rollout_graded": 21.403622314559865,
+        "rollout_grade_pct": 89.05660377358491,
+        "filter_graded_mass_pct": 48.54595961508452,
+        "checker_pr": 42.34751286895636,
+        "checker_div_pr": 36.348605215701134,
+        "checker_aln_pr": 44.43187908746029,
+        "cube_pr": 18.56365039435093,
+        "double_pr": 21.84409096427712,
+        "take_pr": 0.4040686679737909,
+        "owned_double_pr": 13.75029282644391,
+        "blunders": 215,
+        "chk_blunders": 189,
+        "cub_blunders": 26,
+        "details": {
+          "missed_double_blunder": 11,
+          "false_double_blunder": 15,
+          "false_double_err": 34,
+          "missed_double_err": 9,
+          "wrong_take_err": 2
+        },
+        "counts": {
+          "total": 978,
+          "checker": 795,
+          "div": 205,
+          "double": 155,
+          "take": 28,
+          "owned": 16
+        },
+        "elapsed_s": 0.13474559999303892
+      },
+      "Stage12_Prod_2Nets": {
+        "total_pr": 37.19638709386044,
+        "pr_rollout_graded": 21.24828775594843,
+        "rollout_grade_pct": 88.93081761006289,
+        "filter_graded_mass_pct": 48.01544479459224,
+        "checker_pr": 41.43361325430425,
+        "checker_div_pr": 37.35339969734953,
+        "checker_aln_pr": 42.85131457494106,
+        "cube_pr": 18.78876524930947,
+        "double_pr": 22.1098717285185,
+        "take_pr": 0.4040686679737909,
+        "owned_double_pr": 13.75029282644391,
+        "blunders": 218,
+        "chk_blunders": 191,
+        "cub_blunders": 27,
+        "details": {
+          "missed_double_blunder": 11,
+          "false_double_blunder": 16,
+          "false_double_err": 34,
+          "missed_double_err": 9,
+          "wrong_take_err": 2
+        },
+        "counts": {
+          "total": 978,
+          "checker": 795,
+          "div": 205,
+          "double": 155,
+          "take": 28,
+          "owned": 16
+        },
+        "elapsed_s": 0.1106320999970194
+      },
+      "PureDirectCF_v3_E2E": {
+        "level": "1P",
+        "total_pr": 28.1332,
+        "pr_rollout_graded": 16.2438,
+        "rollout_grade_pct": 91.32,
+        "filter_graded_mass_pct": 46.33,
+        "checker_pr": 31.8223,
+        "checker_contact_pr": 31.8223,
+        "checker_race_pr": null,
+        "checker_div_pr": 36.6393,
+        "checker_aln_pr": 30.1486,
+        "cube_pr": 12.1068,
+        "double_pr": 14.2209,
+        "take_pr": 0.4041,
+        "owned_cube_pr": 5.491,
+        "blunders": 169,
+        "n_decisions": 978,
+        "cube_errors": {
+          "missed_double": 24,
+          "wrong_double": 22,
+          "wrong_take": 2
+        },
+        "max_outcome_sum_err": 1.1e-06,
+        "elapsed_s": 0.14
+      }
+    },
+    "snake_broad": {
+      "Stage12_Janowski": {
+        "total_pr": 27.686660251898797,
+        "pr_rollout_graded": 14.831227391150868,
+        "rollout_grade_pct": 91.4802065404475,
+        "filter_graded_mass_pct": 50.08675548616135,
+        "checker_pr": 31.667976077624697,
+        "checker_div_pr": 27.056453251448968,
+        "checker_aln_pr": 32.68522375986936,
+        "cube_pr": 11.678739873028544,
+        "double_pr": 12.228964391504707,
+        "take_pr": 3.3948040670818753,
+        "owned_double_pr": 7.799142226576805,
+        "blunders": 254,
+        "chk_blunders": 222,
+        "cub_blunders": 32,
+        "details": {
+          "false_double_err": 66,
+          "false_double_blunder": 31,
+          "wrong_take_err": 4,
+          "missed_double_blunder": 1,
+          "missed_double_err": 2
+        },
+        "counts": {
+          "total": 1451,
+          "checker": 1162,
+          "div": 210,
+          "double": 271,
+          "take": 18,
+          "owned": 20
+        },
+        "elapsed_s": 0.15836190001573414
+      },
+      "Stage12_Prod_2Nets": {
+        "total_pr": 27.489169884331915,
+        "pr_rollout_graded": 14.651715991248649,
+        "rollout_grade_pct": 92.08261617900172,
+        "filter_graded_mass_pct": 50.07950181639525,
+        "checker_pr": 31.229190181825427,
+        "checker_div_pr": 27.892812053592674,
+        "checker_aln_pr": 31.9651559454062,
+        "cube_pr": 12.451441214133093,
+        "double_pr": 13.052989068918784,
+        "take_pr": 3.3948040670818753,
+        "owned_double_pr": 7.799142226576805,
+        "blunders": 256,
+        "chk_blunders": 221,
+        "cub_blunders": 35,
+        "details": {
+          "false_double_err": 70,
+          "false_double_blunder": 33,
+          "wrong_take_err": 4,
+          "missed_double_blunder": 2,
+          "missed_double_err": 2
+        },
+        "counts": {
+          "total": 1451,
+          "checker": 1162,
+          "div": 210,
+          "double": 271,
+          "take": 18,
+          "owned": 20
+        },
+        "elapsed_s": 0.15820410000742413
+      },
+      "PureDirectCF_v3_E2E": {
+        "level": "1P",
+        "total_pr": 21.7986,
+        "pr_rollout_graded": 13.9943,
+        "rollout_grade_pct": 94.66,
+        "filter_graded_mass_pct": 38.54,
+        "checker_pr": 25.7119,
+        "checker_contact_pr": 25.7119,
+        "checker_race_pr": null,
+        "checker_div_pr": 20.5144,
+        "checker_aln_pr": 26.8584,
+        "cube_pr": 6.0643,
+        "double_pr": 6.2417,
+        "take_pr": 3.3948,
+        "owned_cube_pr": 7.0787,
+        "blunders": 219,
+        "n_decisions": 1451,
+        "cube_errors": {
+          "wrong_double": 49,
+          "missed_double": 5,
+          "wrong_take": 4
+        },
+        "max_outcome_sum_err": 1.1e-06,
+        "elapsed_s": 0.16
+      }
+    },
+    "21_backgame": {
+      "Stage12_Janowski": {
+        "total_pr": 4.936787652268544,
+        "pr_rollout_graded": 3.3835452579590686,
+        "rollout_grade_pct": 96.09218436873748,
+        "filter_graded_mass_pct": 34.135571105544706,
+        "checker_pr": 4.946681014297138,
+        "checker_div_pr": 6.484615933168392,
+        "checker_aln_pr": 4.676772530302066,
+        "cube_pr": 0.0,
+        "double_pr": 0.0,
+        "take_pr": 0.0,
+        "owned_double_pr": 0.0,
+        "blunders": 24,
+        "chk_blunders": 24,
+        "cub_blunders": 0,
+        "details": {},
+        "counts": {
+          "total": 1000,
+          "checker": 998,
+          "div": 149,
+          "double": 2,
+          "take": 0,
+          "owned": 2
+        },
+        "elapsed_s": 0.07176920000347309
+      },
+      "Stage12_Prod_2Nets": {
+        "total_pr": 4.937998008940679,
+        "pr_rollout_graded": 3.420178286204025,
+        "rollout_grade_pct": 95.99198396793587,
+        "filter_graded_mass_pct": 33.50805025010071,
+        "checker_pr": 4.947893796533746,
+        "checker_div_pr": 7.18175456656922,
+        "checker_aln_pr": 4.555849915809029,
+        "cube_pr": 0.0,
+        "double_pr": 0.0,
+        "take_pr": 0.0,
+        "owned_double_pr": 0.0,
+        "blunders": 25,
+        "chk_blunders": 25,
+        "cub_blunders": 0,
+        "details": {},
+        "counts": {
+          "total": 1000,
+          "checker": 998,
+          "div": 149,
+          "double": 2,
+          "take": 0,
+          "owned": 2
+        },
+        "elapsed_s": 0.11031710001407191
+      },
+      "PureDirectCF_v3_E2E": {
+        "level": "1P",
+        "total_pr": 4.6928,
+        "pr_rollout_graded": 3.5387,
+        "rollout_grade_pct": 97.39,
+        "filter_graded_mass_pct": 26.55,
+        "checker_pr": 4.7022,
+        "checker_contact_pr": 4.7022,
+        "checker_race_pr": null,
+        "checker_div_pr": 6.2083,
+        "checker_aln_pr": 4.4378,
+        "cube_pr": 0.0,
+        "double_pr": 0.0,
+        "take_pr": null,
+        "owned_cube_pr": 0.0,
+        "blunders": 21,
+        "n_decisions": 1000,
+        "cube_errors": {},
+        "max_outcome_sum_err": 1e-06,
+        "elapsed_s": 0.086
+      }
+    },
+    "containment": {
+      "Stage12_Janowski": {
+        "total_pr": 7.52051985960994,
+        "pr_rollout_graded": 5.085386229588476,
+        "rollout_grade_pct": 94.11037891268533,
+        "filter_graded_mass_pct": 35.33694650671073,
+        "checker_pr": 8.664851509405386,
+        "checker_div_pr": 12.853563295308629,
+        "checker_aln_pr": 7.999056270882333,
+        "cube_pr": 4.22071315449908,
+        "double_pr": 4.304367222986813,
+        "take_pr": 4.022620320320129,
+        "owned_double_pr": 1.5267967438894856,
+        "blunders": 172,
+        "chk_blunders": 145,
+        "cub_blunders": 27,
+        "details": {
+          "false_double_err": 79,
+          "wrong_take_err": 21,
+          "false_double_blunder": 14,
+          "missed_double_err": 14,
+          "missed_double_blunder": 4,
+          "wrong_pass_blunder": 5,
+          "wrong_pass_err": 2,
+          "wrong_take_blunder": 4
+        },
+        "counts": {
+          "total": 3270,
+          "checker": 2428,
+          "div": 333,
+          "double": 592,
+          "take": 250,
+          "owned": 121
+        },
+        "elapsed_s": 0.24720640000305139
+      },
+      "Stage12_Prod_2Nets": {
+        "total_pr": 8.03559224737807,
+        "pr_rollout_graded": 5.538224002005485,
+        "rollout_grade_pct": 93.90444810543657,
+        "filter_graded_mass_pct": 34.19820021194712,
+        "checker_pr": 8.97532453684839,
+        "checker_div_pr": 12.848157740256806,
+        "checker_aln_pr": 8.35973816131855,
+        "cube_pr": 5.32577039603135,
+        "double_pr": 6.04864812260997,
+        "take_pr": 3.6139959394931793,
+        "owned_double_pr": 3.31356025431767,
+        "blunders": 189,
+        "chk_blunders": 151,
+        "cub_blunders": 38,
+        "details": {
+          "false_double_err": 91,
+          "wrong_take_err": 12,
+          "false_double_blunder": 27,
+          "missed_double_err": 11,
+          "wrong_pass_err": 6,
+          "missed_double_blunder": 3,
+          "wrong_take_blunder": 5,
+          "wrong_pass_blunder": 3
+        },
+        "counts": {
+          "total": 3270,
+          "checker": 2428,
+          "div": 333,
+          "double": 592,
+          "take": 250,
+          "owned": 121
+        },
+        "elapsed_s": 0.2506162000063341
+      },
+      "PureDirectCF_v3_E2E": {
+        "level": "1P",
+        "total_pr": 8.473,
+        "pr_rollout_graded": 5.7842,
+        "rollout_grade_pct": 93.66,
+        "filter_graded_mass_pct": 34.95,
+        "checker_pr": 8.9252,
+        "checker_contact_pr": 8.9252,
+        "checker_race_pr": null,
+        "checker_div_pr": 13.7524,
+        "checker_aln_pr": 8.1579,
+        "cube_pr": 7.1689,
+        "double_pr": 8.4006,
+        "take_pr": 4.2525,
+        "owned_cube_pr": 7.996,
+        "blunders": 212,
+        "n_decisions": 3270,
+        "cube_errors": {
+          "wrong_double": 147,
+          "wrong_take": 16,
+          "missed_double": 35,
+          "wrong_pass": 9
+        },
+        "max_outcome_sum_err": 8e-07,
+        "elapsed_s": 0.204
+      }
+    },
+    "massive_bg": {
+      "Stage12_Janowski": {
+        "total_pr": 6.415753279333315,
+        "pr_rollout_graded": 5.654567998538611,
+        "rollout_grade_pct": 97.61634506242906,
+        "filter_graded_mass_pct": 13.624515689607197,
+        "checker_pr": 6.9647700324463555,
+        "checker_div_pr": 8.275715871876557,
+        "checker_aln_pr": 6.754051465370618,
+        "cube_pr": 3.57889838494863,
+        "double_pr": 4.006203044863308,
+        "take_pr": 2.591534219320538,
+        "owned_double_pr": 15.594013035297394,
+        "blunders": 91,
+        "chk_blunders": 78,
+        "cub_blunders": 13,
+        "details": {
+          "false_double_err": 48,
+          "false_double_blunder": 9,
+          "wrong_take_err": 1,
+          "missed_double_err": 2,
+          "wrong_pass_err": 1,
+          "wrong_take_blunder": 3,
+          "wrong_pass_blunder": 1
+        },
+        "counts": {
+          "total": 2103,
+          "checker": 1762,
+          "div": 244,
+          "double": 238,
+          "take": 103,
+          "owned": 1
+        },
+        "elapsed_s": 0.08898619998944923
+      },
+      "Stage12_Prod_2Nets": {
+        "total_pr": 6.341004549153585,
+        "pr_rollout_graded": 5.535148465727173,
+        "rollout_grade_pct": 97.4460839954597,
+        "filter_graded_mass_pct": 14.576510692009657,
+        "checker_pr": 7.014352461249558,
+        "checker_div_pr": 8.985128948003904,
+        "checker_aln_pr": 6.697574159030809,
+        "cube_pr": 2.861711232106357,
+        "double_pr": 2.4991749997148998,
+        "take_pr": 3.6994163127778803,
+        "owned_double_pr": 15.594013035297394,
+        "blunders": 84,
+        "chk_blunders": 75,
+        "cub_blunders": 9,
+        "details": {
+          "missed_double_blunder": 1,
+          "false_double_err": 43,
+          "false_double_blunder": 3,
+          "wrong_take_err": 1,
+          "missed_double_err": 2,
+          "wrong_pass_err": 1,
+          "wrong_take_blunder": 5
+        },
+        "counts": {
+          "total": 2103,
+          "checker": 1762,
+          "div": 244,
+          "double": 238,
+          "take": 103,
+          "owned": 1
+        },
+        "elapsed_s": 0.10833459999412298
+      },
+      "PureDirectCF_v3_E2E": {
+        "level": "1P",
+        "total_pr": 6.178,
+        "pr_rollout_graded": 5.3011,
+        "rollout_grade_pct": 97.28,
+        "filter_graded_mass_pct": 16.15,
+        "checker_pr": 6.6542,
+        "checker_contact_pr": 6.6542,
+        "checker_race_pr": null,
+        "checker_div_pr": 7.5891,
+        "checker_aln_pr": 6.504,
+        "cube_pr": 3.7173,
+        "double_pr": 3.725,
+        "take_pr": 3.6994,
+        "owned_cube_pr": 15.594,
+        "blunders": 83,
+        "n_decisions": 2103,
+        "cube_errors": {
+          "wrong_double": 54,
+          "missed_double": 13,
+          "wrong_take": 6,
+          "wrong_pass": 1
+        },
+        "max_outcome_sum_err": 1e-06,
+        "elapsed_s": 0.144
+      }
+    }
+  },
+  "multiply_2p_pr": {
+    "match5pt_20pct": {
+      "Stage12_Janowski": {
+        "total_pr": 1.6061222365402974,
+        "pr_rollout_graded": 1.9096149996976464,
+        "rollout_grade_pct": 60.02490660024907,
+        "filter_graded_mass_pct": 22.894987670974267,
+        "checker_pr": 1.5025859198308096,
+        "checker_div_pr": 2.6552453826166063,
+        "checker_aln_pr": 1.3506850603939218,
+        "cube_pr": 2.360223482052485,
+        "double_pr": 1.957859843969345,
+        "take_pr": 4.232761951593252,
+        "owned_double_pr": 0.8689716395710697,
+        "blunders": 24,
+        "chk_blunders": 17,
+        "cub_blunders": 7,
+        "details": {
+          "false_double_err": 29,
+          "missed_double_err": 4,
+          "missed_double_blunder": 2,
+          "wrong_pass_err": 3,
+          "false_double_blunder": 2,
+          "wrong_pass_blunder": 2,
+          "wrong_take_blunder": 1
+        },
+        "counts": {
+          "total": 3653,
+          "checker": 3212,
+          "div": 374,
+          "double": 363,
+          "take": 78,
+          "owned": 119
+        },
+        "elapsed_s": 6.879974399984349
+      },
+      "Stage12_Prod_2Nets": {
+        "total_pr": 1.3329927559279997,
+        "pr_rollout_graded": 1.6827929273833466,
+        "rollout_grade_pct": 60.056039850560396,
+        "filter_graded_mass_pct": 18.09666942511963,
+        "checker_pr": 1.2831443571456393,
+        "checker_div_pr": 2.702127589138039,
+        "checker_aln_pr": 1.0961465668830759,
+        "cube_pr": 1.6960609121387507,
+        "double_pr": 1.4986655272071354,
+        "take_pr": 2.6147086650897298,
+        "owned_double_pr": 0.2849920958030124,
+        "blunders": 18,
+        "chk_blunders": 11,
+        "cub_blunders": 7,
+        "details": {
+          "wrong_take_blunder": 2,
+          "false_double_err": 12,
+          "missed_double_err": 11,
+          "missed_double_blunder": 3,
+          "wrong_pass_err": 1,
+          "wrong_take_err": 3,
+          "false_double_blunder": 2
+        },
+        "counts": {
+          "total": 3653,
+          "checker": 3212,
+          "div": 374,
+          "double": 363,
+          "take": 78,
+          "owned": 119
+        },
+        "elapsed_s": 11.917101700004423
+      },
+      "PureDirectCF_v3_BifTop": {
+        "level": "2P",
+        "total_pr": 1.448,
+        "pr_rollout_graded": 1.8299,
+        "rollout_grade_pct": 59.43,
+        "filter_graded_mass_pct": 18.7,
+        "checker_pr": 1.4685,
+        "checker_contact_pr": 1.3811,
+        "checker_race_pr": 2.2138,
+        "checker_div_pr": 2.6328,
+        "checker_aln_pr": 1.315,
+        "cube_pr": 1.2985,
+        "double_pr": 0.9943,
+        "take_pr": 2.7141,
+        "owned_cube_pr": 0.1774,
+        "blunders": 12,
+        "n_decisions": 3653,
+        "cube_errors": {
+          "missed_double": 22,
+          "wrong_pass": 2,
+          "wrong_double": 7,
+          "wrong_take": 4
+        },
+        "max_outcome_sum_err": 4e-07,
+        "elapsed_s": 2.97
+      },
+      "PureDirectCF_v3_Shared": {
+        "level": "2P",
+        "total_pr": 1.4522,
+        "pr_rollout_graded": 1.8365,
+        "rollout_grade_pct": 59.43,
+        "filter_graded_mass_pct": 18.64,
+        "checker_pr": 1.4685,
+        "checker_contact_pr": 1.3811,
+        "checker_race_pr": 2.2138,
+        "checker_div_pr": 2.6328,
+        "checker_aln_pr": 1.315,
+        "cube_pr": 1.3337,
+        "double_pr": 0.9943,
+        "take_pr": 2.9132,
+        "owned_cube_pr": 0.1774,
+        "blunders": 12,
+        "n_decisions": 3653,
+        "cube_errors": {
+          "missed_double": 22,
+          "wrong_pass": 2,
+          "wrong_double": 7,
+          "wrong_take": 5
+        },
+        "max_outcome_sum_err": 4e-07,
+        "elapsed_s": 2.773
+      }
+    },
+    "money_20pct": {
+      "Stage12_Janowski": {
+        "total_pr": 1.4432541058366275,
+        "pr_rollout_graded": 1.850583432201865,
+        "rollout_grade_pct": 57.69493844049248,
+        "filter_graded_mass_pct": 16.786050895942147,
+        "checker_pr": 1.415679428585048,
+        "checker_div_pr": 1.8473140375900465,
+        "checker_aln_pr": 1.3831361792852983,
+        "cube_pr": 1.5776346996426582,
+        "double_pr": 1.8640442665190424,
+        "take_pr": 0.6870186492188336,
+        "owned_double_pr": 2.772746495453708,
+        "blunders": 16,
+        "chk_blunders": 14,
+        "cub_blunders": 2,
+        "details": {
+          "false_double_err": 40,
+          "missed_double_err": 14,
+          "wrong_take_err": 5,
+          "missed_double_blunder": 1,
+          "wrong_take_blunder": 1,
+          "wrong_pass_err": 1
+        },
+        "counts": {
+          "total": 3524,
+          "checker": 2924,
+          "div": 205,
+          "double": 454,
+          "take": 146,
+          "owned": 83
+        },
+        "elapsed_s": 7.411897599988151
+      },
+      "Stage12_Prod_2Nets": {
+        "total_pr": 1.2099327362914105,
+        "pr_rollout_graded": 1.5708477162421894,
+        "rollout_grade_pct": 57.69493844049248,
+        "filter_graded_mass_pct": 15.743556668045342,
+        "checker_pr": 1.250634115887603,
+        "checker_div_pr": 1.62471770764652,
+        "checker_aln_pr": 1.222429946593533,
+        "cube_pr": 1.0115813463926315,
+        "double_pr": 1.140439201819214,
+        "take_pr": 0.6108863712990121,
+        "owned_double_pr": 1.2056946036327316,
+        "blunders": 14,
+        "chk_blunders": 13,
+        "cub_blunders": 1,
+        "details": {
+          "false_double_err": 32,
+          "missed_double_err": 9,
+          "wrong_take_blunder": 1,
+          "wrong_take_err": 3,
+          "wrong_pass_err": 1
+        },
+        "counts": {
+          "total": 3524,
+          "checker": 2924,
+          "div": 205,
+          "double": 454,
+          "take": 146,
+          "owned": 83
+        },
+        "elapsed_s": 9.133522299991455
+      },
+      "PureDirectCF_v3_BifTop": {
+        "level": "2P",
+        "total_pr": 1.4545,
+        "pr_rollout_graded": 1.8041,
+        "rollout_grade_pct": 56.81,
+        "filter_graded_mass_pct": 20.42,
+        "checker_pr": 1.6525,
+        "checker_contact_pr": 1.6702,
+        "checker_race_pr": 1.5285,
+        "checker_div_pr": 2.7844,
+        "checker_aln_pr": 1.5672,
+        "cube_pr": 0.4895,
+        "double_pr": 0.4739,
+        "take_pr": 0.5378,
+        "owned_cube_pr": 1.4316,
+        "blunders": 15,
+        "n_decisions": 3524,
+        "cube_errors": {
+          "missed_double": 16,
+          "wrong_double": 6,
+          "wrong_pass": 3,
+          "wrong_take": 4
+        },
+        "max_outcome_sum_err": 1.1e-06,
+        "elapsed_s": 2.879
+      },
+      "PureDirectCF_v3_Shared": {
+        "level": "2P",
+        "total_pr": 1.4623,
+        "pr_rollout_graded": 1.8162,
+        "rollout_grade_pct": 56.81,
+        "filter_graded_mass_pct": 20.31,
+        "checker_pr": 1.6327,
+        "checker_contact_pr": 1.6476,
+        "checker_race_pr": 1.5285,
+        "checker_div_pr": 2.7844,
+        "checker_aln_pr": 1.5459,
+        "cube_pr": 0.6319,
+        "double_pr": 0.4974,
+        "take_pr": 1.0502,
+        "owned_cube_pr": 1.4316,
+        "blunders": 15,
+        "n_decisions": 3524,
+        "cube_errors": {
+          "missed_double": 17,
+          "wrong_double": 6,
+          "wrong_pass": 3,
+          "wrong_take": 6
+        },
+        "max_outcome_sum_err": 1.1e-06,
+        "elapsed_s": 2.932
+      }
+    }
+  },
+  "multiply_3p_4p_pr": {
+    "match5pt_3ply": {
+      "Stage12_Janowski": {
+        "total_pr": 1.2977274261380494,
+        "pr_rollout_graded": 1.5144966777455962,
+        "rollout_grade_pct": 58.4,
+        "filter_graded_mass_pct": 0.8609174027139472,
+        "checker_pr": 0.5717179760152081,
+        "checker_div_pr": 0.9079384310199933,
+        "checker_aln_pr": 0.5376515863010668,
+        "cube_pr": 1.7092974092008846,
+        "double_pr": 1.5375679948934182,
+        "take_pr": 2.5084996834779396,
+        "owned_double_pr": 0.41728113003137735,
+        "blunders": 6,
+        "chk_blunders": 0,
+        "cub_blunders": 6,
+        "details": {
+          "false_double_err": 20,
+          "missed_double_err": 5,
+          "missed_double_blunder": 3,
+          "wrong_take_err": 5,
+          "false_double_blunder": 2,
+          "wrong_pass_blunder": 1
+        },
+        "counts": {
+          "total": 691,
+          "checker": 250,
+          "div": 23,
+          "double": 363,
+          "take": 78,
+          "owned": 119
+        },
+        "elapsed_s": 9.807752099994104
+      },
+      "Stage12_Prod_2Nets": {
+        "total_pr": 0.9436090399021543,
+        "pr_rollout_graded": 1.0976384070658625,
+        "rollout_grade_pct": 58.4,
+        "filter_graded_mass_pct": 1.1840032024886864,
+        "checker_pr": 0.7075210650577125,
+        "checker_div_pr": 0.9253493040910005,
+        "checker_aln_pr": 0.685450362424384,
+        "cube_pr": 1.0774457603355114,
+        "double_pr": 1.0082979093898428,
+        "take_pr": 1.399249220505739,
+        "owned_double_pr": 0.1729917125541623,
+        "blunders": 3,
+        "chk_blunders": 1,
+        "cub_blunders": 2,
+        "details": {
+          "false_double_err": 6,
+          "missed_double_err": 20,
+          "wrong_pass_err": 1,
+          "wrong_take_err": 6,
+          "missed_double_blunder": 2
+        },
+        "counts": {
+          "total": 691,
+          "checker": 250,
+          "div": 23,
+          "double": 363,
+          "take": 78,
+          "owned": 119
+        },
+        "elapsed_s": 17.6447552999889
+      },
+      "PureDirectCF_v3_E2E": {
+        "level": "3P",
+        "total_pr": 0.7799,
+        "pr_rollout_graded": 0.8944,
+        "rollout_grade_pct": 57.6,
+        "filter_graded_mass_pct": 2.91,
+        "checker_pr": 0.7614,
+        "checker_contact_pr": 0.7892,
+        "checker_race_pr": 0.3803,
+        "checker_div_pr": 1.9617,
+        "checker_aln_pr": 0.6398,
+        "cube_pr": 0.7903,
+        "double_pr": 0.5379,
+        "take_pr": 1.9653,
+        "owned_cube_pr": 0.0197,
+        "blunders": 1,
+        "n_decisions": 691,
+        "cube_errors": {
+          "wrong_double": 11,
+          "missed_double": 6,
+          "wrong_pass": 4,
+          "wrong_take": 3
+        },
+        "max_outcome_sum_err": 3e-07,
+        "elapsed_s": 1.322
+      }
+    },
+    "money_cube_3ply": {
+      "Stage12_Janowski": {
+        "total_pr": 1.873828449924288,
+        "pr_rollout_graded": null,
+        "rollout_grade_pct": null,
+        "filter_graded_mass_pct": null,
+        "checker_pr": 0.0,
+        "checker_div_pr": 0.0,
+        "checker_aln_pr": 0.0,
+        "cube_pr": 1.873828449924288,
+        "double_pr": 1.6715190352967186,
+        "take_pr": 2.529837676053922,
+        "owned_double_pr": 4.206322056730998,
+        "blunders": 7,
+        "chk_blunders": 0,
+        "cub_blunders": 7,
+        "details": {
+          "false_double_err": 27,
+          "missed_double_err": 17,
+          "wrong_take_err": 6,
+          "wrong_take_blunder": 4,
+          "missed_double_blunder": 2,
+          "wrong_pass_blunder": 1,
+          "wrong_pass_err": 1
+        },
+        "counts": {
+          "total": 717,
+          "checker": 0,
+          "div": 0,
+          "double": 548,
+          "take": 169,
+          "owned": 97
+        },
+        "elapsed_s": 1.0040221000090241
+      },
+      "Stage12_Prod_2Nets": {
+        "total_pr": 0.6488800422915854,
+        "pr_rollout_graded": null,
+        "rollout_grade_pct": null,
+        "filter_graded_mass_pct": null,
+        "checker_pr": 0.0,
+        "checker_div_pr": 0.0,
+        "checker_aln_pr": 0.0,
+        "cube_pr": 0.6488800422915854,
+        "double_pr": 0.41608297585570897,
+        "take_pr": 1.403748636415019,
+        "owned_double_pr": 0.15649260933866208,
+        "blunders": 1,
+        "chk_blunders": 0,
+        "cub_blunders": 1,
+        "details": {
+          "missed_double_err": 21,
+          "wrong_take_err": 8,
+          "wrong_pass_err": 2,
+          "false_double_err": 2,
+          "wrong_take_blunder": 1
+        },
+        "counts": {
+          "total": 717,
+          "checker": 0,
+          "div": 0,
+          "double": 548,
+          "take": 169,
+          "owned": 97
+        },
+        "elapsed_s": 0.8273508000129368
+      },
+      "PureDirectCF_v3_E2E": {
+        "level": "3P",
+        "total_pr": 0.5801,
+        "pr_rollout_graded": null,
+        "rollout_grade_pct": null,
+        "filter_graded_mass_pct": null,
+        "checker_pr": 0.0,
+        "checker_contact_pr": null,
+        "checker_race_pr": null,
+        "checker_div_pr": null,
+        "checker_aln_pr": null,
+        "cube_pr": 0.5801,
+        "double_pr": 0.1723,
+        "take_pr": 1.9026,
+        "owned_cube_pr": 0.0044,
+        "blunders": 2,
+        "n_decisions": 717,
+        "cube_errors": {
+          "missed_double": 7,
+          "wrong_pass": 9,
+          "wrong_take": 3,
+          "wrong_double": 12
+        },
+        "max_outcome_sum_err": 4e-07,
+        "elapsed_s": 0.713
+      }
+    },
+    "match_cube_4ply": {
+      "Stage12_Janowski": {
+        "total_pr": 1.7912898635126882,
+        "pr_rollout_graded": null,
+        "rollout_grade_pct": null,
+        "filter_graded_mass_pct": null,
+        "checker_pr": 0.0,
+        "checker_div_pr": 0.0,
+        "checker_aln_pr": 0.0,
+        "cube_pr": 1.7912898635126882,
+        "double_pr": 1.4631353035757813,
+        "take_pr": 3.2315237654580007,
+        "owned_double_pr": 1.8321704573747588,
+        "blunders": 3,
+        "chk_blunders": 0,
+        "cub_blunders": 3,
+        "details": {
+          "false_double_err": 10,
+          "missed_double_err": 1,
+          "missed_double_blunder": 2,
+          "wrong_pass_err": 2,
+          "wrong_take_err": 2,
+          "wrong_pass_blunder": 1
+        },
+        "counts": {
+          "total": 194,
+          "checker": 0,
+          "div": 0,
+          "double": 158,
+          "take": 36,
+          "owned": 41
+        },
+        "elapsed_s": 7.059064099972602
+      },
+      "Stage12_Prod_2Nets": {
+        "total_pr": 1.3225574776069406,
+        "pr_rollout_graded": null,
+        "rollout_grade_pct": null,
+        "filter_graded_mass_pct": null,
+        "checker_pr": 0.0,
+        "checker_div_pr": 0.0,
+        "checker_aln_pr": 0.0,
+        "cube_pr": 1.3225574776069406,
+        "double_pr": 0.8724743052373959,
+        "take_pr": 3.297922511895498,
+        "owned_double_pr": 0.29873411829878643,
+        "blunders": 2,
+        "chk_blunders": 0,
+        "cub_blunders": 2,
+        "details": {
+          "false_double_err": 4,
+          "wrong_take_blunder": 1,
+          "missed_double_err": 4,
+          "wrong_pass_err": 1,
+          "wrong_take_err": 3,
+          "missed_double_blunder": 1
+        },
+        "counts": {
+          "total": 194,
+          "checker": 0,
+          "div": 0,
+          "double": 158,
+          "take": 36,
+          "owned": 41
+        },
+        "elapsed_s": 7.618825400015339
+      },
+      "PureDirectCF_v3_E2E": {
+        "level": "4P",
+        "total_pr": 0.8109,
+        "pr_rollout_graded": null,
+        "rollout_grade_pct": null,
+        "filter_graded_mass_pct": null,
+        "checker_pr": 0.0,
+        "checker_contact_pr": null,
+        "checker_race_pr": null,
+        "checker_div_pr": null,
+        "checker_aln_pr": null,
+        "cube_pr": 0.8109,
+        "double_pr": 0.8797,
+        "take_pr": 0.5094,
+        "owned_cube_pr": 0.0,
+        "blunders": 1,
+        "n_decisions": 194,
+        "cube_errors": {
+          "missed_double": 6,
+          "wrong_double": 3,
+          "wrong_take": 2
+        },
+        "max_outcome_sum_err": 2e-07,
+        "elapsed_s": 2.877
+      }
+    }
+  },
+  "truncated_rollout_1t_2t": {
+    "match_2_4_1T": {
+      "Stage12_Prod_2Nets": {
+        "cf_rmse": 0.03891,
+        "nd_rmse": 0.03644,
+        "dt_rmse": 0.04131,
+        "dbl_dis": 0,
+        "tak_dis": 0,
+        "n": 5,
+        "elapsed_s": 0.127
+      },
+      "PureDirectCF_v3_E2E": {
+        "cf_rmse": 0.01565,
+        "nd_rmse": 0.01299,
+        "dt_rmse": 0.0465,
+        "dbl_dis": 0,
+        "tak_dis": 0,
+        "n": 5,
+        "elapsed_s": 0.501
+      }
+    },
+    "match_2_4_2T": {
+      "Stage12_Prod_2Nets": {
+        "cf_rmse": 0.02253,
+        "nd_rmse": 0.02106,
+        "dt_rmse": 0.05125,
+        "dbl_dis": 0,
+        "tak_dis": 0,
+        "n": 5,
+        "elapsed_s": 1.218
+      },
+      "PureDirectCF_v3_E2E": {
+        "cf_rmse": 0.03485,
+        "nd_rmse": 0.02812,
+        "dt_rmse": 0.05094,
+        "dbl_dis": 1,
+        "tak_dis": 1,
+        "n": 5,
+        "elapsed_s": 5.038
+      }
+    },
+    "match_5_3_1T": {
+      "Stage12_Prod_2Nets": {
+        "cf_rmse": 0.02298,
+        "nd_rmse": 0.02276,
+        "dt_rmse": 0.02299,
+        "dbl_dis": 24,
+        "tak_dis": 0,
+        "n": 60,
+        "elapsed_s": 0.544
+      },
+      "PureDirectCF_v3_E2E": {
+        "cf_rmse": 0.02037,
+        "nd_rmse": 0.02085,
+        "dt_rmse": 0.02022,
+        "dbl_dis": 24,
+        "tak_dis": 0,
+        "n": 60,
+        "elapsed_s": 1.456
+      }
+    },
+    "match_5_3_2T": {
+      "Stage12_Prod_2Nets": {
+        "cf_rmse": 0.01911,
+        "nd_rmse": 0.01911,
+        "dt_rmse": 0.01911,
+        "dbl_dis": 9,
+        "tak_dis": 0,
+        "n": 60,
+        "elapsed_s": 4.24
+      },
+      "PureDirectCF_v3_E2E": {
+        "cf_rmse": 0.01773,
+        "nd_rmse": 0.01792,
+        "dt_rmse": 0.01776,
+        "dbl_dis": 17,
+        "tak_dis": 0,
+        "n": 60,
+        "elapsed_s": 11.969
+      }
+    }
+  },
+  "long_match_met": {
+    "28a_28a_sym": {
+      "Legacy_Clamp25": {
+        "chk_agree_pct": 18.333333333333332,
+        "zero_spread_turns": 300,
+        "dbl_agree_pct": 79.0,
+        "tak_agree_pct": 92.0
+      },
+      "Analytic_Probit": {
+        "chk_agree_pct": 81.0,
+        "zero_spread_turns": 3,
+        "dbl_agree_pct": 92.0,
+        "tak_agree_pct": 98.5
+      }
+    },
+    "26a_20a_asym": {
+      "Legacy_Clamp25": {
+        "chk_agree_pct": 79.0,
+        "zero_spread_turns": 0,
+        "dbl_agree_pct": 80.5,
+        "tak_agree_pct": 88.0
+      },
+      "Analytic_Probit": {
+        "chk_agree_pct": 79.0,
+        "zero_spread_turns": 3,
+        "dbl_agree_pct": 91.5,
+        "tak_agree_pct": 97.0
+      }
+    },
+    "20a_26a_asym": {
+      "Legacy_Clamp25": {
+        "chk_agree_pct": 78.66666666666667,
+        "zero_spread_turns": 1,
+        "dbl_agree_pct": 62.0,
+        "tak_agree_pct": 82.5
+      },
+      "Analytic_Probit": {
+        "chk_agree_pct": 80.0,
+        "zero_spread_turns": 3,
+        "dbl_agree_pct": 90.5,
+        "tak_agree_pct": 99.5
+      }
+    },
+    "1a_28a_pcraw": {
+      "Legacy_Clamp25": {
+        "chk_agree_pct": 75.66666666666667,
+        "zero_spread_turns": 18,
+        "dbl_agree_pct": 100.0,
+        "tak_agree_pct": 100.0
+      },
+      "Analytic_Probit": {
+        "chk_agree_pct": 73.33333333333333,
+        "zero_spread_turns": 62,
+        "dbl_agree_pct": 100.0,
+        "tak_agree_pct": 100.0
+      }
+    }
+  },
+  "total_eval_wall_s": 143.33
+}

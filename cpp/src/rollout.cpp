@@ -456,8 +456,10 @@ static std::shared_ptr<Strategy> trial_base(std::shared_ptr<Strategy> base, cons
         return base;
     if (auto s11 = std::dynamic_pointer_cast<BackgameAwarePairStrategy>(base))
         return s11->with_janowski_vig();
-    if (auto hf = std::dynamic_pointer_cast<HybridFunnelStrategy>(base))
+    if (auto hf = std::dynamic_pointer_cast<HybridFunnelStrategy>(base)) {
+        if (hf->keep_cubeful_in_rollout_trials()) return base;
         return hf->with_janowski_vig();
+    }
     if (auto bearoff = std::dynamic_pointer_cast<BearoffStrategy>(base)) {
         return std::make_shared<BearoffStrategy>(trial_base(bearoff->shared_base(), config), &bearoff->db());
     }

@@ -33,6 +33,7 @@
 #include "bgbot/cube.h"
 #include "bgbot/cube_vig_ridge.h"
 #include "bgbot/bearoff.h"
+#include "bgbot/direct_cubeful.h"
 
 #include "bgbot/cuda_nn.h"
 
@@ -5484,7 +5485,52 @@ PYBIND11_MODULE(bgbot_cpp, m) {
         }, py::arg("root"))
         .def("select_head_idx", [](const HybridFunnelStrategy& self, const std::vector<int>& board) {
             return self.head_index_for(list_to_board(board));
-        }, py::arg("board"));
+        }, py::arg("board"))
+        .def("has_pc_dovn", &HybridFunnelStrategy::has_pc_dovn)
+        .def("set_keep_in_rollout_trials", &HybridFunnelStrategy::set_keep_in_rollout_trials, py::arg("enabled"))
+        .def("keep_cubeful_in_rollout_trials", &HybridFunnelStrategy::keep_cubeful_in_rollout_trials)
+        .def("set_score_film_enabled", &HybridFunnelStrategy::set_score_film_enabled, py::arg("enabled"))
+        .def("score_film_enabled", &HybridFunnelStrategy::score_film_enabled)
+        .def("set_canonical_1ply_checker", &HybridFunnelStrategy::set_canonical_1ply_checker, py::arg("enabled"))
+        .def("canonical_1ply_checker", &HybridFunnelStrategy::canonical_1ply_checker)
+        .def("set_routing_mode_override", &HybridFunnelStrategy::set_routing_mode_override, py::arg("mode"))
+        .def("extract_post_h0_g44", [](const HybridFunnelStrategy& self, py::array_t<int8_t, py::array::c_style | py::array::forcecast> boards_arr) {
+            auto buf = boards_arr.request();
+            if (buf.ndim != 2 || buf.shape[1] != 26)
+                throw std::invalid_argument("boards must have shape [N, 26]");
+            const py::ssize_t n = buf.shape[0];
+            const int sc = self.contact_net().stem_pairs();
+            const int sr = self.race_net().stem_pairs();
+            py::array_t<float> cont_feat({n, static_cast<py::ssize_t>(sc + 44)});
+            py::array_t<float> race_feat({n, static_cast<py::ssize_t>(sr + 6)});
+            py::array_t<bool> is_rc(n);
+            const int8_t* bp = static_cast<const int8_t*>(buf.ptr);
+            float* cp = cont_feat.mutable_data();
+            float* rp = race_feat.mutable_data();
+            bool* rcp = is_rc.mutable_data();
+            {
+                py::gil_scoped_release release;
+                for (py::ssize_t i = 0; i < n; ++i) {
+                    Board b;
+                    for (int k = 0; k < 26; ++k) b[k] = static_cast<int>(bp[i * 26 + k]);
+                    const bool rc = is_race(b);
+                    rcp[i] = rc;
+                    float* cdst = cp + i * (sc + 44);
+                    float* rdst = rp + i * (sr + 6);
+                    if (rc) {
+                        std::memset(cdst, 0, (sc + 44) * sizeof(float));
+                        alignas(32) float h0_r[256], g_r[48]{};
+                        self.race_net().compute_h0_and_g44(b, h0_r, g_r);
+                        std::memcpy(rdst, h0_r, sr * sizeof(float));
+                        std::memcpy(rdst + sr, g_r, 6 * sizeof(float));
+                    } else {
+                        std::memset(rdst, 0, (sr + 6) * sizeof(float));
+                        self.get_h0_and_g44(b, cdst, cdst + sc);
+                    }
+                }
+            }
+            return py::make_tuple(cont_feat, race_feat, is_rc);
+        }, py::arg("boards"));
 
     // --- Stage 9 scoring ---
     m.def("score_benchmarks_stage9", [](const ScenarioSet& ss,
@@ -5999,4 +6045,840 @@ PYBIND11_MODULE(bgbot_cpp, m) {
        py::arg("incl_2ply_details") = false,
        py::arg("loaded_strategy") = nullptr);
     m.attr("supports_loaded_cube_strategy") = true;
+
+    // --- PC-DOVN & Experimental Controls ---
+    m.def("set_analytic_long_met", &set_analytic_long_met, py::arg("enabled"),
+          "Enable/disable analytic Probit/geometric MET continuation beyond 25-away.");
+    m.def("get_analytic_long_met", &get_analytic_long_met);
+    m.def("set_nply_bifurcation_policy", &set_nply_bifurcation_policy,
+          py::arg("policy"), py::arg("margin") = 0.003f,
+          "Set N-ply ND/DT checker bifurcation policy (0=SharedND, 1=BifurcateTop, 2=BifurcateAll, 3=BifurcateMargin).");
+    m.def("get_nply_bifurcation_policy", &get_nply_bifurcation_policy);
+    m.def("get_nply_bifurcation_margin", &get_nply_bifurcation_margin);
+
+    // --- Probability-Free DirectCubefulEngine (.dcfn v3) + 78-Way CubefulOutcomes (Cube 1..32+) ---
+    py::class_<CubefulOutcomes>(m, "CubefulOutcomes")
+        .def(py::init<>())
+        .def_readonly("start_cube", &CubefulOutcomes::start_cube)
+        .def_readonly("start_owner", &CubefulOutcomes::start_owner)
+        .def_property_readonly("probs78", [](const CubefulOutcomes& o) {
+            return std::vector<float>(o.p.begin(), o.p.end());
+        })
+        .def_property_readonly("probs14", [](const CubefulOutcomes& o) {
+            const auto p14 = o.to_probs14();
+            return std::vector<float>(p14.begin(), p14.end());
+        })
+        .def_property_readonly("win", &CubefulOutcomes::win)
+        .def_property_readonly("loss", &CubefulOutcomes::loss)
+        .def_property_readonly("win_by_pass", &CubefulOutcomes::win_by_pass)
+        .def_property_readonly("win_at_bearoff", &CubefulOutcomes::win_at_bearoff)
+        .def_property_readonly("loss_by_pass", &CubefulOutcomes::loss_by_pass)
+        .def_property_readonly("loss_at_bearoff", &CubefulOutcomes::loss_at_bearoff)
+        .def_property_readonly("single_win", &CubefulOutcomes::single_win)
+        .def_property_readonly("gammon_only_win", &CubefulOutcomes::gammon_only_win)
+        .def_property_readonly("gammon_win", &CubefulOutcomes::gammon_win)
+        .def_property_readonly("bg_win", &CubefulOutcomes::bg_win)
+        .def_property_readonly("single_loss", &CubefulOutcomes::single_loss)
+        .def_property_readonly("gammon_only_loss", &CubefulOutcomes::gammon_only_loss)
+        .def_property_readonly("gammon_loss", &CubefulOutcomes::gammon_loss)
+        .def_property_readonly("bg_loss", &CubefulOutcomes::bg_loss)
+        .def_property_readonly("settled_by_pass", &CubefulOutcomes::settled_by_pass)
+        .def_property_readonly("cube_unturned", &CubefulOutcomes::cube_unturned)
+        .def_property_readonly("cube_escalated", &CubefulOutcomes::cube_escalated)
+        .def_property_readonly("final_owner_centered", &CubefulOutcomes::final_owner_centered)
+        .def_property_readonly("final_owner_player", &CubefulOutcomes::final_owner_player)
+        .def_property_readonly("final_owner_opponent", &CubefulOutcomes::final_owner_opponent)
+        .def_property_readonly("expected_final_cube", &CubefulOutcomes::expected_final_cube)
+        .def_property_readonly("expected_cube_turns", &CubefulOutcomes::expected_cube_turns)
+        .def_property_readonly("relative_tier_probs", [](const CubefulOutcomes& o) {
+            const auto a = o.relative_tier_probs();
+            return std::vector<float>(a.begin(), a.end());
+        })
+        .def_property_readonly("cube_probs", [](const CubefulOutcomes& o) {
+            const auto a = o.cube_probs();
+            return std::vector<float>(a.begin(), a.end());
+        })
+        .def_property_readonly("cube_at_least_probs", [](const CubefulOutcomes& o) {
+            const auto a = o.cube_at_least_probs();
+            return std::vector<float>(a.begin(), a.end());
+        })
+        .def_property_readonly("win_by_cube", [](const CubefulOutcomes& o) {
+            const auto a = o.win_by_cube();
+            return std::vector<float>(a.begin(), a.end());
+        })
+        .def_property_readonly("loss_by_cube", [](const CubefulOutcomes& o) {
+            const auto a = o.loss_by_cube();
+            return std::vector<float>(a.begin(), a.end());
+        })
+        .def_property_readonly("win_pass_by_cube", [](const CubefulOutcomes& o) {
+            const auto a = o.win_pass_by_cube();
+            return std::vector<float>(a.begin(), a.end());
+        })
+        .def_property_readonly("loss_pass_by_cube", [](const CubefulOutcomes& o) {
+            const auto a = o.loss_pass_by_cube();
+            return std::vector<float>(a.begin(), a.end());
+        })
+        .def_property_readonly("win_single_by_cube", [](const CubefulOutcomes& o) {
+            const auto a = o.win_single_by_cube();
+            return std::vector<float>(a.begin(), a.end());
+        })
+        .def_property_readonly("win_gammon_by_cube", [](const CubefulOutcomes& o) {
+            const auto a = o.win_gammon_by_cube();
+            return std::vector<float>(a.begin(), a.end());
+        })
+        .def_property_readonly("win_bg_by_cube", [](const CubefulOutcomes& o) {
+            const auto a = o.win_bg_by_cube();
+            return std::vector<float>(a.begin(), a.end());
+        })
+        .def_property_readonly("loss_single_by_cube", [](const CubefulOutcomes& o) {
+            const auto a = o.loss_single_by_cube();
+            return std::vector<float>(a.begin(), a.end());
+        })
+        .def_property_readonly("loss_gammon_by_cube", [](const CubefulOutcomes& o) {
+            const auto a = o.loss_gammon_by_cube();
+            return std::vector<float>(a.begin(), a.end());
+        })
+        .def_property_readonly("loss_bg_by_cube", [](const CubefulOutcomes& o) {
+            const auto a = o.loss_bg_by_cube();
+            return std::vector<float>(a.begin(), a.end());
+        })
+        .def_property_readonly("owner_centered_by_cube", [](const CubefulOutcomes& o) {
+            const auto a = o.owner_centered_by_cube();
+            return std::vector<float>(a.begin(), a.end());
+        })
+        .def_property_readonly("owner_player_by_cube", [](const CubefulOutcomes& o) {
+            const auto a = o.owner_player_by_cube();
+            return std::vector<float>(a.begin(), a.end());
+        })
+        .def_property_readonly("owner_opponent_by_cube", [](const CubefulOutcomes& o) {
+            const auto a = o.owner_opponent_by_cube();
+            return std::vector<float>(a.begin(), a.end());
+        })
+        .def("to_dict", [](const CubefulOutcomes& o) {
+            static const char* CUBE_KEYS[6] = {"1", "2", "4", "8", "16", "32+"};
+            py::dict d;
+            d["start_cube"] = o.start_cube;
+            d["start_owner"] = (o.start_owner == 1) ? "player" : ((o.start_owner == 2) ? "opponent" : "centered");
+            d["win"] = o.win();
+            d["loss"] = o.loss();
+            d["win_by_pass"] = o.win_by_pass();
+            d["win_at_bearoff"] = o.win_at_bearoff();
+            d["loss_by_pass"] = o.loss_by_pass();
+            d["loss_at_bearoff"] = o.loss_at_bearoff();
+            d["single_win"] = o.single_win();
+            d["gammon_only_win"] = o.gammon_only_win();
+            d["gammon_win"] = o.gammon_win();
+            d["bg_win"] = o.bg_win();
+            d["single_loss"] = o.single_loss();
+            d["gammon_only_loss"] = o.gammon_only_loss();
+            d["gammon_loss"] = o.gammon_loss();
+            d["bg_loss"] = o.bg_loss();
+            d["settled_by_pass"] = o.settled_by_pass();
+            d["cube_unturned"] = o.cube_unturned();
+            d["cube_escalated"] = o.cube_escalated();
+            d["expected_final_cube"] = o.expected_final_cube();
+            d["expected_cube_turns"] = o.expected_cube_turns();
+            d["final_owner_centered"] = o.final_owner_centered();
+            d["final_owner_player"] = o.final_owner_player();
+            d["final_owner_opponent"] = o.final_owner_opponent();
+
+            const auto cp = o.cube_probs();
+            const auto ge = o.cube_at_least_probs();
+            const auto wc = o.win_by_cube();
+            const auto lc = o.loss_by_cube();
+            const auto wp = o.win_pass_by_cube();
+            const auto lp = o.loss_pass_by_cube();
+            const auto ws = o.win_single_by_cube();
+            const auto wg = o.win_gammon_by_cube();
+            const auto wb = o.win_bg_by_cube();
+            const auto ls = o.loss_single_by_cube();
+            const auto lg = o.loss_gammon_by_cube();
+            const auto lb = o.loss_bg_by_cube();
+            const auto oc = o.owner_centered_by_cube();
+            const auto op = o.owner_player_by_cube();
+            const auto oo = o.owner_opponent_by_cube();
+
+            py::dict by_cube;
+            for (int a = 0; a < 6; ++a) {
+                py::dict row;
+                row["prob"] = cp[a];
+                row["prob_at_least"] = ge[a];
+                row["win"] = wc[a];
+                row["loss"] = lc[a];
+                row["win_pass"] = wp[a];
+                row["loss_pass"] = lp[a];
+                row["win_single"] = ws[a];
+                row["win_gammon"] = wg[a];
+                row["win_bg"] = wb[a];
+                row["loss_single"] = ls[a];
+                row["loss_gammon"] = lg[a];
+                row["loss_bg"] = lb[a];
+                row["owner_centered"] = oc[a];
+                row["owner_player"] = op[a];
+                row["owner_opponent"] = oo[a];
+                by_cube[CUBE_KEYS[a]] = row;
+            }
+            d["by_cube"] = by_cube;
+            return d;
+        });
+
+    py::class_<DirectCubeDecision>(m, "DirectCubeDecision")
+        .def_readonly("equity_nd", &DirectCubeDecision::equity_nd)
+        .def_readonly("equity_dt", &DirectCubeDecision::equity_dt)
+        .def_readonly("equity_dp", &DirectCubeDecision::equity_dp)
+        .def_readonly("optimal_equity", &DirectCubeDecision::optimal_equity)
+        .def_readonly("should_double", &DirectCubeDecision::should_double)
+        .def_readonly("should_take", &DirectCubeDecision::should_take)
+        .def_readonly("is_beaver", &DirectCubeDecision::is_beaver)
+        .def_readonly("outcomes_nd", &DirectCubeDecision::outcomes_nd)
+        .def_readonly("outcomes_dt", &DirectCubeDecision::outcomes_dt)
+        .def_readonly("outcomes_optimal", &DirectCubeDecision::outcomes_optimal)
+        .def_readonly("equity_nd_se", &DirectCubeDecision::equity_nd_se)
+        .def_readonly("equity_dt_se", &DirectCubeDecision::equity_dt_se);
+
+    py::class_<DirectMoveEval>(m, "DirectMoveEval")
+        .def_property_readonly("board", [](const DirectMoveEval& mv) { return board_to_list(mv.board); })
+        .def_readonly("equity", &DirectMoveEval::equity)
+        .def_readonly("equity_diff", &DirectMoveEval::equity_diff)
+        .def_readonly("outcomes", &DirectMoveEval::outcomes)
+        .def_readonly("eval_ply", &DirectMoveEval::eval_ply)
+        .def_readonly("std_error", &DirectMoveEval::std_error);
+
+    py::class_<DirectCubefulEngine, std::shared_ptr<DirectCubefulEngine>>(m, "DirectCubefulEngine")
+        .def(py::init<>())
+        .def(py::init<const std::string&, const std::string&, const std::string&>(),
+             py::arg("race_hnfl"), py::arg("cont_hnfl"), py::arg("dcfn_path"))
+        .def("load", &DirectCubefulEngine::load,
+             py::arg("race_hnfl"), py::arg("cont_hnfl"), py::arg("dcfn_path"))
+        .def("set_canonical_1ply", &DirectCubefulEngine::set_canonical_1ply)
+        .def("canonical_1ply", &DirectCubefulEngine::canonical_1ply)
+        .def("set_bifurcation_policy", &DirectCubefulEngine::set_bifurcation_policy,
+             py::arg("policy"), py::arg("margin") = 0.005f)
+        .def("bifurcation_policy", &DirectCubefulEngine::bifurcation_policy)
+        .def("clear_search_cache", &DirectCubefulEngine::clear_search_cache)
+        .def("cube_action", [](const DirectCubefulEngine& eng,
+                               const std::vector<int>& board,
+                               int cube_value,
+                               const std::string& cube_owner,
+                               int away1,
+                               int away2,
+                               bool is_crawford,
+                               bool jacoby,
+                               bool beaver,
+                               int max_cube_value,
+                               int n_plies) {
+            const Board b = list_to_board(board);
+            const CubeOwner ow = (cube_owner == "player") ? CubeOwner::PLAYER
+                               : ((cube_owner == "opponent") ? CubeOwner::OPPONENT : CubeOwner::CENTERED);
+            const bool is_m = (away1 > 0 || away2 > 0);
+            const CubeInfo ci{cube_value, ow, {away1, away2, is_crawford}, -1.0f,
+                              is_m ? false : jacoby, is_m ? false : beaver, max_cube_value};
+            py::gil_scoped_release release;
+            return (n_plies <= 1) ? eng.evaluate_cube_1ply(b, ci, true)
+                                  : eng.evaluate_cube_nply(b, ci, n_plies, true);
+        }, py::arg("board"), py::arg("cube_value") = 1, py::arg("cube_owner") = "centered",
+           py::arg("away1") = 0, py::arg("away2") = 0, py::arg("is_crawford") = false,
+           py::arg("jacoby") = true, py::arg("beaver") = true, py::arg("max_cube_value") = 0,
+           py::arg("n_plies") = 1)
+        .def("checker_play", [](const DirectCubefulEngine& eng,
+                                const std::vector<int>& board,
+                                int die1,
+                                int die2,
+                                int cube_value,
+                                const std::string& cube_owner,
+                                int away1,
+                                int away2,
+                                bool is_crawford,
+                                bool jacoby,
+                                bool beaver,
+                                int max_cube_value,
+                                int n_plies,
+                                int filter_max_moves,
+                                float filter_threshold,
+                                const py::object& force_boards_obj) {
+            const Board b = list_to_board(board);
+            const CubeOwner ow = (cube_owner == "player") ? CubeOwner::PLAYER
+                               : ((cube_owner == "opponent") ? CubeOwner::OPPONENT : CubeOwner::CENTERED);
+            const bool is_m = (away1 > 0 || away2 > 0);
+            const CubeInfo ci{cube_value, ow, {away1, away2, is_crawford}, -1.0f,
+                              is_m ? false : jacoby, is_m ? false : beaver, max_cube_value};
+            std::vector<Board> fb_vec;
+            if (!force_boards_obj.is_none()) {
+                for (auto item : py::cast<py::sequence>(force_boards_obj)) {
+                    fb_vec.push_back(list_to_board(py::cast<std::vector<int>>(item)));
+                }
+            }
+            py::gil_scoped_release release;
+            return (n_plies <= 1) ? eng.evaluate_checker_1ply(b, die1, die2, ci, true)
+                                  : eng.evaluate_checker_nply(
+                                        b, die1, die2, ci, n_plies, filter_max_moves, filter_threshold, true,
+                                        fb_vec.empty() ? nullptr : &fb_vec);
+        }, py::arg("board"), py::arg("die1"), py::arg("die2"),
+           py::arg("cube_value") = 1, py::arg("cube_owner") = "centered",
+           py::arg("away1") = 0, py::arg("away2") = 0, py::arg("is_crawford") = false,
+           py::arg("jacoby") = true, py::arg("beaver") = true, py::arg("max_cube_value") = 0,
+           py::arg("n_plies") = 1, py::arg("filter_max_moves") = 5, py::arg("filter_threshold") = 0.08f,
+           py::arg("force_boards") = py::none())
+        .def("batch_cube_action", [](const DirectCubefulEngine& eng,
+                                     const py::list& positions,
+                                     int n_plies,
+                                     int n_threads,
+                                     bool jacoby,
+                                     bool beaver,
+                                     int max_cube_value) {
+            struct Req { Board b; CubeInfo ci; };
+            const size_t n = py::len(positions);
+            std::vector<Req> reqs(n);
+            for (size_t i = 0; i < n; ++i) {
+                py::dict d = py::cast<py::dict>(positions[i]);
+                reqs[i].b = list_to_board(py::cast<std::vector<int>>(d["board"]));
+                const int cv = d.contains("cube_value") ? py::cast<int>(d["cube_value"]) : 1;
+                CubeOwner ow = CubeOwner::CENTERED;
+                if (d.contains("cube_owner")) {
+                    if (py::isinstance<py::str>(d["cube_owner"])) {
+                        const std::string s = py::cast<std::string>(d["cube_owner"]);
+                        ow = (s == "player") ? CubeOwner::PLAYER : ((s == "opponent") ? CubeOwner::OPPONENT : CubeOwner::CENTERED);
+                    } else {
+                        ow = py::cast<CubeOwner>(d["cube_owner"]);
+                    }
+                }
+                const int a1 = d.contains("away1") ? py::cast<int>(d["away1"]) : 0;
+                const int a2 = d.contains("away2") ? py::cast<int>(d["away2"]) : 0;
+                const bool cr = d.contains("is_crawford") ? py::cast<bool>(d["is_crawford"]) : false;
+                const int cap = d.contains("max_cube_value") ? py::cast<int>(d["max_cube_value"]) : max_cube_value;
+                const bool is_m = (a1 > 0 || a2 > 0);
+                const bool jac = d.contains("jacoby") ? py::cast<bool>(d["jacoby"]) : jacoby;
+                const bool bev = d.contains("beaver") ? py::cast<bool>(d["beaver"]) : beaver;
+                reqs[i].ci = CubeInfo{cv, ow, {a1, a2, cr}, -1.0f, is_m ? false : jac, is_m ? false : bev, cap};
+            }
+            std::vector<DirectCubeDecision> res(n);
+            {
+                py::gil_scoped_release release;
+                const int nw = std::max(1, std::min(static_cast<int>(n), n_threads <= 0 ? 6 : n_threads));
+                const size_t chunk_sz = (n_plies >= 3) ? 1 : ((n_plies == 2) ? 4 : 16);
+                if (nw <= 1) {
+                    for (size_t i = 0; i < n; ++i) {
+                        res[i] = (n_plies <= 1) ? eng.evaluate_cube_1ply(reqs[i].b, reqs[i].ci)
+                                                : eng.evaluate_cube_nply(reqs[i].b, reqs[i].ci, n_plies);
+                    }
+                } else {
+                    std::atomic<size_t> cursor{0};
+                    std::vector<std::thread> pool;
+                    pool.reserve(nw);
+                    for (int t = 0; t < nw; ++t) {
+                        pool.emplace_back([&]() {
+                            while (true) {
+                                const size_t i = cursor.fetch_add(chunk_sz, std::memory_order_relaxed);
+                                if (i >= n) break;
+                                const size_t end = std::min(n, i + chunk_sz);
+                                for (size_t k = i; k < end; ++k) {
+                                    res[k] = (n_plies <= 1) ? eng.evaluate_cube_1ply(reqs[k].b, reqs[k].ci)
+                                                            : eng.evaluate_cube_nply(reqs[k].b, reqs[k].ci, n_plies);
+                                }
+                            }
+                        });
+                    }
+                    for (auto& th : pool) th.join();
+                }
+            }
+            return res;
+        }, py::arg("positions"), py::arg("n_plies") = 1, py::arg("n_threads") = 6,
+           py::arg("jacoby") = true, py::arg("beaver") = true, py::arg("max_cube_value") = 0)
+        .def("batch_checker_play", [](const DirectCubefulEngine& eng,
+                                      const py::list& positions,
+                                      int n_plies,
+                                      int n_threads,
+                                      bool jacoby,
+                                      bool beaver,
+                                      int max_cube_value,
+                                      int filter_max_moves,
+                                      float filter_threshold) {
+            struct Req { Board b; int d1; int d2; CubeInfo ci; };
+            const size_t n = py::len(positions);
+            std::vector<Req> reqs(n);
+            for (size_t i = 0; i < n; ++i) {
+                py::dict d = py::cast<py::dict>(positions[i]);
+                reqs[i].b = list_to_board(py::cast<std::vector<int>>(d["board"]));
+                reqs[i].d1 = py::cast<int>(d["die1"]);
+                reqs[i].d2 = py::cast<int>(d["die2"]);
+                const int cv = d.contains("cube_value") ? py::cast<int>(d["cube_value"]) : 1;
+                CubeOwner ow = CubeOwner::CENTERED;
+                if (d.contains("cube_owner")) {
+                    if (py::isinstance<py::str>(d["cube_owner"])) {
+                        const std::string s = py::cast<std::string>(d["cube_owner"]);
+                        ow = (s == "player") ? CubeOwner::PLAYER : ((s == "opponent") ? CubeOwner::OPPONENT : CubeOwner::CENTERED);
+                    } else {
+                        ow = py::cast<CubeOwner>(d["cube_owner"]);
+                    }
+                }
+                const int a1 = d.contains("away1") ? py::cast<int>(d["away1"]) : 0;
+                const int a2 = d.contains("away2") ? py::cast<int>(d["away2"]) : 0;
+                const bool cr = d.contains("is_crawford") ? py::cast<bool>(d["is_crawford"]) : false;
+                const int cap = d.contains("max_cube_value") ? py::cast<int>(d["max_cube_value"]) : max_cube_value;
+                const bool is_m = (a1 > 0 || a2 > 0);
+                const bool jac = d.contains("jacoby") ? py::cast<bool>(d["jacoby"]) : jacoby;
+                const bool bev = d.contains("beaver") ? py::cast<bool>(d["beaver"]) : beaver;
+                reqs[i].ci = CubeInfo{cv, ow, {a1, a2, cr}, -1.0f, is_m ? false : jac, is_m ? false : bev, cap};
+            }
+            std::vector<std::vector<DirectMoveEval>> res(n);
+            {
+                py::gil_scoped_release release;
+                const int nw = std::max(1, std::min(static_cast<int>(n), n_threads <= 0 ? 6 : n_threads));
+                const size_t chunk_sz = (n_plies >= 3) ? 1 : ((n_plies == 2) ? 2 : 8);
+                if (nw <= 1) {
+                    for (size_t i = 0; i < n; ++i) {
+                        res[i] = (n_plies <= 1)
+                            ? eng.evaluate_checker_1ply(reqs[i].b, reqs[i].d1, reqs[i].d2, reqs[i].ci)
+                            : eng.evaluate_checker_nply(reqs[i].b, reqs[i].d1, reqs[i].d2, reqs[i].ci, n_plies, filter_max_moves, filter_threshold);
+                    }
+                } else {
+                    std::atomic<size_t> cursor{0};
+                    std::vector<std::thread> pool;
+                    pool.reserve(nw);
+                    for (int t = 0; t < nw; ++t) {
+                        pool.emplace_back([&]() {
+                            while (true) {
+                                const size_t i = cursor.fetch_add(chunk_sz, std::memory_order_relaxed);
+                                if (i >= n) break;
+                                const size_t end = std::min(n, i + chunk_sz);
+                                for (size_t k = i; k < end; ++k) {
+                                    res[k] = (n_plies <= 1)
+                                        ? eng.evaluate_checker_1ply(reqs[k].b, reqs[k].d1, reqs[k].d2, reqs[k].ci)
+                                        : eng.evaluate_checker_nply(reqs[k].b, reqs[k].d1, reqs[k].d2, reqs[k].ci, n_plies, filter_max_moves, filter_threshold);
+                                }
+                            }
+                        });
+                    }
+                    for (auto& th : pool) th.join();
+                }
+            }
+            return res;
+        }, py::arg("positions"), py::arg("n_plies") = 1, py::arg("n_threads") = 6,
+           py::arg("jacoby") = true, py::arg("beaver") = true, py::arg("max_cube_value") = 0,
+           py::arg("filter_max_moves") = 5, py::arg("filter_threshold") = 0.08f)
+        .def("batch_rollout_cube", [](const DirectCubefulEngine& eng,
+                                      const py::list& positions,
+                                      int level_code,
+                                      int n_trials_override,
+                                      int n_threads,
+                                      bool jacoby,
+                                      bool beaver,
+                                      uint32_t seed,
+                                      int max_cube_value,
+                                      int truncation_depth,
+                                      int decision_ply,
+                                      int late_ply,
+                                      int late_threshold,
+                                      int truncation_ply) {
+            struct Req { Board b; CubeInfo ci; };
+            const size_t n = py::len(positions);
+            std::vector<Req> reqs(n);
+            for (size_t i = 0; i < n; ++i) {
+                py::dict d = py::cast<py::dict>(positions[i]);
+                reqs[i].b = list_to_board(py::cast<std::vector<int>>(d["board"]));
+                const int cv = d.contains("cube_value") ? py::cast<int>(d["cube_value"]) : 1;
+                CubeOwner ow = CubeOwner::CENTERED;
+                if (d.contains("cube_owner")) {
+                    if (py::isinstance<py::str>(d["cube_owner"])) {
+                        const std::string s = py::cast<std::string>(d["cube_owner"]);
+                        ow = (s == "player") ? CubeOwner::PLAYER : ((s == "opponent") ? CubeOwner::OPPONENT : CubeOwner::CENTERED);
+                    } else {
+                        ow = py::cast<CubeOwner>(d["cube_owner"]);
+                    }
+                }
+                const int a1 = d.contains("away1") ? py::cast<int>(d["away1"]) : 0;
+                const int a2 = d.contains("away2") ? py::cast<int>(d["away2"]) : 0;
+                const bool cr = d.contains("is_crawford") ? py::cast<bool>(d["is_crawford"]) : false;
+                const int cap = d.contains("max_cube_value") ? py::cast<int>(d["max_cube_value"]) : max_cube_value;
+                const bool is_m = (a1 > 0 || a2 > 0);
+                const bool jac = d.contains("jacoby") ? py::cast<bool>(d["jacoby"]) : jacoby;
+                const bool bev = d.contains("beaver") ? py::cast<bool>(d["beaver"]) : beaver;
+                reqs[i].ci = CubeInfo{cv, ow, {a1, a2, cr}, -1.0f, is_m ? false : jac, is_m ? false : bev, cap};
+            }
+            std::vector<DirectCubeDecision> res(n);
+            {
+                py::gil_scoped_release release;
+                const int tot_t = std::max(1, n_threads <= 0 ? 6 : n_threads);
+                const int nw = std::max(1, std::min(static_cast<int>(n), tot_t));
+                const int inner_t = std::max(1, tot_t / nw);
+                std::atomic<size_t> cursor{0};
+                std::vector<std::thread> pool;
+                pool.reserve(nw);
+                for (int t = 0; t < nw; ++t) {
+                    pool.emplace_back([&]() {
+                        while (true) {
+                            const size_t i = cursor.fetch_add(1, std::memory_order_relaxed);
+                            if (i >= n) break;
+                            res[i] = eng.evaluate_cube_rollout(
+                                reqs[i].b, reqs[i].ci, level_code, n_trials_override, seed, inner_t,
+                                truncation_depth, decision_ply, late_ply, late_threshold, truncation_ply);
+                        }
+                    });
+                }
+                for (auto& th : pool) th.join();
+            }
+            return res;
+        }, py::arg("positions"), py::arg("level_code") = 1, py::arg("n_trials_override") = 0,
+           py::arg("n_threads") = 6, py::arg("jacoby") = true, py::arg("beaver") = true, py::arg("seed") = 42,
+           py::arg("max_cube_value") = 0, py::arg("truncation_depth") = -1, py::arg("decision_ply") = -1,
+           py::arg("late_ply") = -1, py::arg("late_threshold") = -1, py::arg("truncation_ply") = -1)
+        .def("batch_rollout_checker", [](const DirectCubefulEngine& eng,
+                                         const py::list& positions,
+                                         int level_code,
+                                         int n_trials_override,
+                                         int n_threads,
+                                         bool jacoby,
+                                         bool beaver,
+                                         uint32_t seed,
+                                         int max_cube_value,
+                                         int filter_max_moves,
+                                         float filter_threshold,
+                                         int truncation_depth,
+                                         int decision_ply,
+                                         int late_ply,
+                                         int late_threshold,
+                                         int truncation_ply,
+                                         const py::object& force_boards_obj) {
+            struct Req { Board b; int d1; int d2; CubeInfo ci; };
+            const size_t n = py::len(positions);
+            std::vector<Req> reqs(n);
+            for (size_t i = 0; i < n; ++i) {
+                py::dict d = py::cast<py::dict>(positions[i]);
+                reqs[i].b = list_to_board(py::cast<std::vector<int>>(d["board"]));
+                reqs[i].d1 = py::cast<int>(d["die1"]);
+                reqs[i].d2 = py::cast<int>(d["die2"]);
+                const int cv = d.contains("cube_value") ? py::cast<int>(d["cube_value"]) : 1;
+                CubeOwner ow = CubeOwner::CENTERED;
+                if (d.contains("cube_owner")) {
+                    if (py::isinstance<py::str>(d["cube_owner"])) {
+                        const std::string s = py::cast<std::string>(d["cube_owner"]);
+                        ow = (s == "player") ? CubeOwner::PLAYER : ((s == "opponent") ? CubeOwner::OPPONENT : CubeOwner::CENTERED);
+                    } else {
+                        ow = py::cast<CubeOwner>(d["cube_owner"]);
+                    }
+                }
+                const int a1 = d.contains("away1") ? py::cast<int>(d["away1"]) : 0;
+                const int a2 = d.contains("away2") ? py::cast<int>(d["away2"]) : 0;
+                const bool cr = d.contains("is_crawford") ? py::cast<bool>(d["is_crawford"]) : false;
+                const int cap = d.contains("max_cube_value") ? py::cast<int>(d["max_cube_value"]) : max_cube_value;
+                const bool is_m = (a1 > 0 || a2 > 0);
+                const bool jac = d.contains("jacoby") ? py::cast<bool>(d["jacoby"]) : jacoby;
+                const bool bev = d.contains("beaver") ? py::cast<bool>(d["beaver"]) : beaver;
+                reqs[i].ci = CubeInfo{cv, ow, {a1, a2, cr}, -1.0f, is_m ? false : jac, is_m ? false : bev, cap};
+            }
+            std::vector<Board> fb_vec;
+            if (!force_boards_obj.is_none()) {
+                for (auto item : py::cast<py::sequence>(force_boards_obj)) {
+                    fb_vec.push_back(list_to_board(py::cast<std::vector<int>>(item)));
+                }
+            }
+            std::vector<std::vector<DirectMoveEval>> res(n);
+            {
+                py::gil_scoped_release release;
+                const int tot_t = std::max(1, n_threads <= 0 ? 6 : n_threads);
+                const int nw = std::max(1, std::min(static_cast<int>(n), tot_t));
+                const int inner_t = std::max(1, tot_t / nw);
+                std::atomic<size_t> cursor{0};
+                std::vector<std::thread> pool;
+                pool.reserve(nw);
+                for (int t = 0; t < nw; ++t) {
+                    pool.emplace_back([&]() {
+                        while (true) {
+                            const size_t i = cursor.fetch_add(1, std::memory_order_relaxed);
+                            if (i >= n) break;
+                            res[i] = eng.evaluate_checker_rollout(
+                                reqs[i].b, reqs[i].d1, reqs[i].d2, reqs[i].ci, level_code, n_trials_override, seed,
+                                filter_max_moves, filter_threshold, inner_t,
+                                truncation_depth, decision_ply, late_ply, late_threshold, truncation_ply,
+                                fb_vec.empty() ? nullptr : &fb_vec);
+                        }
+                    });
+                }
+                for (auto& th : pool) th.join();
+            }
+            return res;
+        }, py::arg("positions"), py::arg("level_code") = 1, py::arg("n_trials_override") = 0,
+           py::arg("n_threads") = 6, py::arg("jacoby") = true, py::arg("beaver") = true, py::arg("seed") = 42,
+           py::arg("max_cube_value") = 0, py::arg("filter_max_moves") = 5, py::arg("filter_threshold") = 0.08f,
+           py::arg("truncation_depth") = -1, py::arg("decision_ply") = -1,
+           py::arg("late_ply") = -1, py::arg("late_threshold") = -1, py::arg("truncation_ply") = -1,
+           py::arg("force_boards") = py::none());
+
+    // Fast parallel C++ sparse NNUE + exact tactical globals encoder for End-to-End PyTorch GPU training!
+    // Takes roller_boards [N, 26] (int8), computes post_b = flip(roller_b), and extracts:
+    //   - emb_idx28 [N, 28] int16 (sparse 808-slot NNUE indices on post_b, padded with 808)
+    //   - g_cont56  [N, 56] float32 (EXT56_GLOBALS on post_b for contact positions)
+    //   - g_race14  [N, 14] float32 ([RACE6_GLOBALS (6), RACE_EXTRA_GEOM (8)] on post_b for race positions)
+    //   - geom4     [N, 4]  float32 ([0.5*(mw-1), 0.5*(ml-1), 0.01*(op-rp), 0.005*(op+rp-200)])
+    //   - limits2   [N, 2]  float32 ([max_win, max_loss])
+    //   - head20    [N]     uint8   (0..19 contact specialist head on post_b)
+    //   - is_race   [N]     uint8   (1 = pure race, 0 = contact)
+    m.def("encode_direct_nnue_inputs_batch", [](
+        py::array_t<int8_t, py::array::c_style | py::array::forcecast> roller_boards,
+        int n_threads)
+    {
+        init_escape_tables();
+        auto buf = roller_boards.request();
+        if (buf.ndim != 2 || buf.shape[1] != 26) {
+            throw std::invalid_argument("roller_boards must have shape [N, 26]");
+        }
+        const py::ssize_t n = buf.shape[0];
+        const int8_t* bp = static_cast<const int8_t*>(buf.ptr);
+
+        py::array_t<int16_t> emb_arr({n, py::ssize_t(28)});
+        py::array_t<float> gc_arr({n, py::ssize_t(56)});
+        py::array_t<float> gr_arr({n, py::ssize_t(14)});
+        py::array_t<float> gm_arr({n, py::ssize_t(4)});
+        py::array_t<float> lm_arr({n, py::ssize_t(2)});
+        py::array_t<uint8_t> hd_arr(n);
+        py::array_t<uint8_t> rc_arr(n);
+
+        int16_t* emb_p = emb_arr.mutable_data();
+        float* gc_p = gc_arr.mutable_data();
+        float* gr_p = gr_arr.mutable_data();
+        float* gm_p = gm_arr.mutable_data();
+        float* lm_p = lm_arr.mutable_data();
+        uint8_t* hd_p = hd_arr.mutable_data();
+        uint8_t* rc_p = rc_arr.mutable_data();
+
+        {
+            py::gil_scoped_release release;
+            std::memset(gc_p, 0, static_cast<size_t>(n) * 56 * sizeof(float));
+            std::memset(gr_p, 0, static_cast<size_t>(n) * 14 * sizeof(float));
+
+            const int nw = std::max(1, std::min(static_cast<int>(n), n_threads <= 0 ? 12 : n_threads));
+            std::atomic<py::ssize_t> cursor{0};
+            std::vector<std::thread> pool;
+            pool.reserve(nw);
+            for (int t = 0; t < nw; ++t) {
+                pool.emplace_back([&]() {
+                    alignas(32) float inp[160]{};
+                    while (true) {
+                        const py::ssize_t s = cursor.fetch_add(512, std::memory_order_relaxed);
+                        if (s >= n) break;
+                        const py::ssize_t e = std::min(n, s + 512);
+                        for (py::ssize_t i = s; i < e; ++i) {
+                            Board roller_b{};
+                            for (int k = 0; k < 26; ++k) roller_b[k] = static_cast<int>(bp[i * 26 + k]);
+                            const Board post_b = flip(roller_b);
+                            const bool race = is_race(roller_b);
+                            rc_p[i] = race ? 1 : 0;
+
+                            // 28 sparse NNUE embedding indices on post_b (padded with 808)
+                            int16_t* dst_e = emb_p + i * 28;
+                            for (int k = 0; k < 28; ++k) dst_e[k] = 808;
+                            int n_emb = 0;
+                            int p_on = post_b[25], o_on = post_b[0];
+                            for (int pt = 0; pt < 24; ++pt) {
+                                const int v = post_b[pt + 1];
+                                if (v != 0) {
+                                    dst_e[n_emb++] = static_cast<int16_t>(pt * 31 + (std::clamp(v, -15, 15) + 15));
+                                    if (v > 0) p_on += v;
+                                    else o_on -= v;
+                                }
+                            }
+                            const int p_bar = std::clamp(post_b[25], 0, 15);
+                            const int o_bar = std::clamp(post_b[0], 0, 15);
+                            const int p_off = std::clamp(15 - p_on, 0, 15);
+                            const int o_off = std::clamp(15 - o_on, 0, 15);
+                            if (p_bar != 0) dst_e[n_emb++] = static_cast<int16_t>(744 + p_bar);
+                            if (o_bar != 0) dst_e[n_emb++] = static_cast<int16_t>(760 + o_bar);
+                            if (p_off != 0) dst_e[n_emb++] = static_cast<int16_t>(776 + p_off);
+                            if (o_off != 0) dst_e[n_emb++] = static_cast<int16_t>(792 + o_off);
+
+                            const auto lim = ridge_detail::outcome_limits(roller_b, race);
+                            const auto [rp, op] = pip_counts(roller_b);
+                            lm_p[i * 2]     = lim.max_win;
+                            lm_p[i * 2 + 1] = lim.max_loss;
+                            gm_p[i * 4]     = 0.5f * (lim.max_win - 1.0f);
+                            gm_p[i * 4 + 1] = 0.5f * (lim.max_loss - 1.0f);
+                            gm_p[i * 4 + 2] = 0.01f * static_cast<float>(op - rp);
+                            gm_p[i * 4 + 3] = 0.005f * static_cast<float>(op + rp - 200);
+
+                            if (!race) {
+                                compute_contact_aux_56(post_b, inp, false);
+                                std::memcpy(gc_p + i * 56, inp, 56 * sizeof(float));
+                                hd_p[i] = static_cast<uint8_t>(hnfl_detail::classify_contact_regime20(post_b));
+                            } else {
+                                int pon_r = 0, oon_r = 0;
+                                float* dst_r = gr_p + i * 14;
+                                hnfl_detail::compute_race6_globals(post_b, pon_r, oon_r, dst_r);
+                                dcfn_detail::compute_race_extra8(post_b, dst_r + 6);
+                                hd_p[i] = 0;
+                            }
+                        }
+                    }
+                });
+            }
+            for (auto& th : pool) th.join();
+        }
+        return py::make_tuple(emb_arr, gc_arr, gr_arr, gm_arr, lm_arr, hd_arr, rc_arr);
+    }, py::arg("roller_boards"), py::arg("n_threads") = 12);
+
+    // Exact C++ batch encoder for 20-D Universal Payoff-Algebra psi20, structural bounds, and 14-way outcome mask!
+    // ctx_i16: [M, 6] = [cube_value, owner_code (0=centered,1=player,2=opponent), away1, away2, flags, max_cube_value]
+    // limits2: [M, 2] = [max_win, max_loss]
+    m.def("encode_direct_context_batch", [](
+        py::array_t<int16_t, py::array::c_style | py::array::forcecast> ctx_i16,
+        py::array_t<float, py::array::c_style | py::array::forcecast> limits2,
+        int n_threads)
+    {
+        auto cb = ctx_i16.request();
+        auto lb = limits2.request();
+        if (cb.ndim != 2 || cb.shape[1] != 6 || lb.ndim != 2 || lb.shape[1] != 2 || cb.shape[0] != lb.shape[0]) {
+            throw std::invalid_argument("ctx_i16 [M,6] and limits2 [M,2] shape mismatch");
+        }
+        const py::ssize_t m_sz = cb.shape[0];
+        const int16_t* cp = static_cast<const int16_t*>(cb.ptr);
+        const float* lp = static_cast<const float*>(lb.ptr);
+
+        py::array_t<float> psi_arr({m_sz, py::ssize_t(20)});
+        py::array_t<float> bnd_arr({m_sz, py::ssize_t(2)});
+        py::array_t<uint8_t> msk_arr({m_sz, py::ssize_t(dcfn_detail::OUT_CLASSES)});
+
+        float* psi_p = psi_arr.mutable_data();
+        float* bnd_p = bnd_arr.mutable_data();
+        uint8_t* msk_p = msk_arr.mutable_data();
+
+        {
+            py::gil_scoped_release release;
+            const int nw = std::max(1, std::min(static_cast<int>(m_sz), n_threads <= 0 ? 12 : n_threads));
+            std::atomic<py::ssize_t> cursor{0};
+            std::vector<std::thread> pool;
+            pool.reserve(nw);
+            for (int t = 0; t < nw; ++t) {
+                pool.emplace_back([&]() {
+                    while (true) {
+                        const py::ssize_t s = cursor.fetch_add(1024, std::memory_order_relaxed);
+                        if (s >= m_sz) break;
+                        const py::ssize_t e = std::min(m_sz, s + 1024);
+                        for (py::ssize_t i = s; i < e; ++i) {
+                            const int cv = cp[i * 6 + 0];
+                            const int ow_i = cp[i * 6 + 1];
+                            const int a1 = cp[i * 6 + 2];
+                            const int a2 = cp[i * 6 + 3];
+                            const int fl = cp[i * 6 + 4];
+                            const int cap = cp[i * 6 + 5];
+                            const CubeOwner ow = (ow_i == 1) ? CubeOwner::PLAYER
+                                               : ((ow_i == 2) ? CubeOwner::OPPONENT : CubeOwner::CENTERED);
+                            const bool craw = (fl & 1) != 0;
+                            const bool is_m = (a1 > 0 || a2 > 0);
+                            const bool jac = (!is_m) && ((fl & 2) != 0);
+                            const bool bev = (!is_m) && ((fl & 4) != 0);
+                            const CubeInfo ci{cv, ow, {a1, a2, craw}, -1.0f, jac, bev, cap};
+
+                            ridge_detail::OutcomeLimits lim{};
+                            lim.max_win = lp[i * 2];
+                            lim.max_loss = lp[i * 2 + 1];
+
+                            const auto psi = dcfn_detail::universal_payoff_psi20(ci, nullptr);
+                            std::memcpy(psi_p + i * 20, psi.data(), 20 * sizeof(float));
+
+                            const auto bnd = dcfn_detail::structural_bounds(lim, ci);
+                            bnd_p[i * 2]     = bnd.low;
+                            bnd_p[i * 2 + 1] = bnd.high;
+
+                            const auto msk = dcfn_detail::outcome_structural_mask78(lim, ci);
+                            for (int k = 0; k < dcfn_detail::OUT_CLASSES; ++k) msk_p[i * dcfn_detail::OUT_CLASSES + k] = msk[k] ? 1 : 0;
+                        }
+                    }
+                });
+            }
+            for (auto& th : pool) th.join();
+        }
+        return py::make_tuple(psi_arr, bnd_arr, msk_arr);
+    }, py::arg("ctx_i16"), py::arg("limits2"), py::arg("n_threads") = 12);
+
+    // Fast parallel probability-free latent extractor for PyTorch DirectCubeful training!
+    m.def("extract_direct_latents_batch", [](const std::string& race_hnfl,
+                                             const std::string& cont_hnfl,
+                                             py::array_t<int8_t, py::array::c_style | py::array::forcecast> boards_post,
+                                             int n_threads) {
+        init_escape_tables();
+        HybridNNUENet rnet, cnet;
+        rnet.load(race_hnfl);
+        cnet.load(cont_hnfl);
+        auto buf = boards_post.request();
+        if (buf.ndim != 2 || buf.shape[1] != 26) {
+            throw std::invalid_argument("boards_post must have shape [N, 26]");
+        }
+        const py::ssize_t n = buf.shape[0];
+        const int8_t* bp = static_cast<const int8_t*>(buf.ptr);
+
+        py::array_t<float> xc_arr({n, py::ssize_t(204)});
+        py::array_t<float> xr_arr({n, py::ssize_t(70)});
+        py::array_t<float> bc_arr({n, py::ssize_t(40)}); // phi_C[0..39]
+        py::array_t<float> br_arr({n, py::ssize_t(32)}); // phi_R base [c6, soft6, z16*0.25, geom4]
+        py::array_t<uint8_t> rc_arr(n);
+
+        float* xc_p = xc_arr.mutable_data();
+        float* xr_p = xr_arr.mutable_data();
+        float* bc_p = bc_arr.mutable_data();
+        float* br_p = br_arr.mutable_data();
+        uint8_t* rc_p = rc_arr.mutable_data();
+
+        {
+            py::gil_scoped_release release;
+            std::memset(xc_p, 0, static_cast<size_t>(n) * 204 * sizeof(float));
+            std::memset(xr_p, 0, static_cast<size_t>(n) * 70 * sizeof(float));
+            std::memset(bc_p, 0, static_cast<size_t>(n) * 40 * sizeof(float));
+            std::memset(br_p, 0, static_cast<size_t>(n) * 32 * sizeof(float));
+
+            const int nw = std::max(1, std::min(static_cast<int>(n), n_threads <= 0 ? 6 : n_threads));
+            std::atomic<py::ssize_t> cursor{0};
+            std::vector<std::thread> pool;
+            pool.reserve(nw);
+            for (int t = 0; t < nw; ++t) {
+                pool.emplace_back([&]() {
+                    alignas(32) float stem[1024], inp[160], h0[256], raw6[8], z_buf[32];
+                    while (true) {
+                        const py::ssize_t s = cursor.fetch_add(256, std::memory_order_relaxed);
+                        if (s >= n) break;
+                        const py::ssize_t e = std::min(n, s + 256);
+                        for (py::ssize_t i = s; i < e; ++i) {
+                            Board post_b{};
+                            for (int k = 0; k < 26; ++k) post_b[k] = static_cast<int>(bp[i * 26 + k]);
+                            const Board opp_b = flip(post_b);
+                            const bool race = is_race(post_b);
+                            rc_p[i] = race ? 1 : 0;
+                            const auto lim = ridge_detail::outcome_limits(opp_b, race);
+                            const auto [rp, op] = pip_counts(opp_b);
+                            const float geom4[4] = {
+                                0.5f * (lim.max_win - 1.0f),
+                                0.5f * (lim.max_loss - 1.0f),
+                                0.01f * static_cast<float>(op - rp),
+                                0.005f * static_cast<float>(op + rp - 200)
+                            };
+                            if (!race) {
+                                cnet.save_stem_base(post_b, stem, inp, false);
+                                cnet.stem_to_h0(stem, h0);
+                                float* dst_x = xc_p + i * 204;
+                                std::memcpy(dst_x, h0, 160 * sizeof(float));
+                                std::memcpy(dst_x + 160, inp, 44 * sizeof(float));
+                                const int h_idx = (cnet.n_heads() >= 20) ? hnfl_detail::classify_contact_regime20(post_b) : 0;
+                                cnet.eval_head_latents_no_prob(h0, h_idx, raw6, z_buf);
+                                float* dst_b = bc_p + i * 40;
+                                DirectCubefulEngine::pack_contrast12_no_prob(raw6, dst_b);
+                                for (int k = 0; k < 24; ++k) dst_b[12 + k] = std::clamp(0.25f * z_buf[k], -4.0f, 4.0f);
+                                std::memcpy(dst_b + 36, geom4, 4 * sizeof(float));
+                            } else {
+                                rnet.save_stem_base(post_b, stem, inp, false);
+                                rnet.stem_to_h0(stem, h0);
+                                float* dst_x = xr_p + i * 70;
+                                std::memcpy(dst_x, h0, 64 * sizeof(float));
+                                std::memcpy(dst_x + 64, inp, 6 * sizeof(float));
+                                rnet.eval_head_latents_no_prob(h0, 0, raw6, z_buf);
+                                float* dst_b = br_p + i * 32;
+                                DirectCubefulEngine::pack_contrast12_no_prob(raw6, dst_b);
+                                for (int k = 0; k < 16; ++k) dst_b[12 + k] = std::clamp(0.25f * z_buf[k], -4.0f, 4.0f);
+                                std::memcpy(dst_b + 28, geom4, 4 * sizeof(float));
+                            }
+                        }
+                    }
+                });
+            }
+            for (auto& th : pool) th.join();
+        }
+        return py::make_tuple(xc_arr, xr_arr, bc_arr, br_arr, rc_arr);
+    }, py::arg("race_hnfl"), py::arg("cont_hnfl"), py::arg("boards_post"), py::arg("n_threads") = 6);
 }

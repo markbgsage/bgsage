@@ -1119,8 +1119,23 @@ FittedCubeVig fitted_open_cube(const Board& board, const Probabilities& raw, con
     return fit;
 }
 
+const HybridFunnelStrategy* unwrap_pc_dovn_funnel(const Strategy& strategy) {
+    const Strategy* s = &strategy;
+    while (const auto* bs = dynamic_cast<const BearoffStrategy*>(s)) {
+        s = &bs->base();
+    }
+    if (s->is_stage12_funnel()) {
+        const auto* hf = static_cast<const HybridFunnelStrategy*>(s);
+        if (hf->has_pc_dovn()) return hf;
+    }
+    return nullptr;
+}
+
 FittedCubeVig fit_with_facts(const Board& board, const Probabilities& raw, const CubeInfo& cube,
                              const Strategy& strategy, bool need_take, ridge_detail::BoardFacts& facts) {
+    if (const auto* hf = unwrap_pc_dovn_funnel(strategy)) {
+        return hf->evaluate_pc_dovn_cube(board, raw, cube, need_take, facts);
+    }
     return cube.max_cube_value > 1 ? fitted_finite_cube(board, raw, cube, strategy, need_take, facts)
                                    : fitted_open_cube(board, raw, cube, strategy, need_take, facts);
 }
@@ -1138,7 +1153,8 @@ ridge_detail::OutcomeLimits flipped_limits(const ridge_detail::OutcomeLimits& li
 
 // With no future cube rights the checker anchor determines the value on
 // its own. A game ending on the next roll still settles at its exact award.
-float fixed_checker_value(const Board& endpoint, Probabilities& mover_probs, const CubeInfo& cube) {
+float fixed_checker_value(const Board& endpoint, Probabilities& mover_probs, const CubeInfo& cube,
+                          const Strategy* strategy = nullptr) {
     int award = -static_cast<int>(check_game_over(endpoint));
     if (!award) {
         const int other_off = opponent_borne_off(endpoint);
@@ -1147,6 +1163,11 @@ float fixed_checker_value(const Board& endpoint, Probabilities& mover_probs, con
     if (award) {
         mover_probs = terminal_probs(static_cast<GameResult>(-award));
         return -award_equity(award, flip_cube_perspective(cube));
+    }
+    if (strategy) {
+        if (const auto* hf = unwrap_pc_dovn_funnel(*strategy)) {
+            hf->apply_post_move_score_film(endpoint, mover_probs, cube);
+        }
     }
     const float cl = cube_vig_cubeless(mover_probs, cube);
     if (cube_is_dead(cube)) return cl;
@@ -1177,6 +1198,9 @@ float fitted_leaf_continuation(const Board& board, const Probabilities& canonica
     auto fit = fit_with_facts(board, canonical, cube, strategy, false, facts);
     exact_outcome = fit.exact_outcome;
     fit.decision.optimal_equity = fit.decision.equity_nd;
+    if (reported == canonical && unwrap_pc_dovn_funnel(strategy) != nullptr) {
+        return fit.decision.equity_nd;
+    }
     return -checker_from_fit(flip_cube_perspective(cube), -cube_vig_cubeless(reported, cube),
                              fit, flipped_limits(facts.limits));
 }
@@ -1187,6 +1211,13 @@ CubeDecision evaluate_cube_vig_1ply(
 {
     if (!fitted_cube_vig_supported(cube, strategy.cube_vig_model()))
         return cube_decision_1ply(roller_probs, cube, cube.cube_x_override >= 0.f ? cube.cube_x_override : cube_x);
+    if (const auto* hf = unwrap_pc_dovn_funnel(strategy)) {
+        if (hf->score_film_enabled() && !is_race(board)) {
+            auto mover_p = invert_probs(roller_probs);
+            hf->apply_post_move_score_film(flip(board), mover_p, flip_cube_perspective(cube));
+            roller_probs = invert_probs(mover_p);
+        }
+    }
     const auto fit = fitted_cube_vig(board, roller_probs, cube, strategy);
     if (fit.exact_outcome)
         roller_probs = terminal_probs(static_cast<GameResult>(fit.exact_outcome));
@@ -1200,14 +1231,17 @@ static float apply_checker_vig(const Board& endpoint, Probabilities& mover_probs
     ridge_detail::BoardFacts facts;
     auto fit = fit_with_facts(flip(endpoint), canonical, next, strategy, legal, facts);
     if (!legal) fit.decision.optimal_equity = fit.decision.equity_nd;
-    if (fit.exact_outcome)
+    if (fit.exact_outcome) {
         mover_probs = terminal_probs(static_cast<GameResult>(-fit.exact_outcome));
+    } else if (const auto* hf = unwrap_pc_dovn_funnel(strategy)) {
+        hf->apply_post_move_score_film(endpoint, mover_probs, cube);
+    }
     return checker_from_fit(cube, cube_vig_cubeless(mover_probs, cube), fit, flipped_limits(facts.limits));
 }
 
 float checker_vig_from_endpoint_probs(const Board& endpoint, Probabilities& mover_probs,
                                       const CubeInfo& cube, const Strategy& strategy) {
-    if (is_dead_cube(cube)) return fixed_checker_value(endpoint, mover_probs, cube);
+    if (is_dead_cube(cube)) return fixed_checker_value(endpoint, mover_probs, cube, &strategy);
     return apply_checker_vig(endpoint, mover_probs, invert_probs(mover_probs), cube, strategy);
 }
 
@@ -1215,7 +1249,12 @@ float evaluate_checker_vig_1ply(const Board& endpoint, Probabilities& mover_prob
                                 const CubeInfo& cube, const Strategy& strategy, float cube_x) {
     if (!fitted_cube_vig_supported(cube, strategy.cube_vig_model()))
         return post_move_cubeful_equity_1ply(endpoint, mover_probs, cube, cube_x, strategy.cube_vig_model());
-    if (is_dead_cube(cube)) return fixed_checker_value(endpoint, mover_probs, cube);
+    if (is_dead_cube(cube)) return fixed_checker_value(endpoint, mover_probs, cube, &strategy);
+    if (const auto* hf = unwrap_pc_dovn_funnel(strategy)) {
+        if (hf->canonical_1ply_checker() || hf->active_routing_mode() != PcRoutingMode::Hard20H) {
+            return apply_checker_vig(endpoint, mover_probs, invert_probs(mover_probs), cube, strategy);
+        }
+    }
     const auto canonical = invert_probs(strategy.evaluate_probs(endpoint, is_race(endpoint)));
     return apply_checker_vig(endpoint, mover_probs, canonical, cube, strategy);
 }

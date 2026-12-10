@@ -43,7 +43,9 @@ file(GLOB BGSAGE_MODEL_WEIGHTS
     "${CMAKE_CURRENT_SOURCE_DIR}/models/sl_s11_*.weights.best"
     "${CMAKE_CURRENT_SOURCE_DIR}/models/sl_s11r_*.weights.best"
     "${CMAKE_CURRENT_SOURCE_DIR}/models/sl_s11r3_*.weights.best"
-    "${CMAKE_CURRENT_SOURCE_DIR}/models/sl_s12_*.hnfl")
+    "${CMAKE_CURRENT_SOURCE_DIR}/models/sl_s12_*.hnfl"
+    "${CMAKE_CURRENT_SOURCE_DIR}/models/sl_s13_*.hnfl"
+    "${CMAKE_CURRENT_SOURCE_DIR}/models/sl_s13_*.dcfn")
 
 # Drop training artifacts the registry never loads (e.g. the TD-init variant
 # sl_s11_bg_deep_tdinit) — they'd be dead weight in every wheel.
@@ -78,6 +80,14 @@ foreach(BGSAGE_HNFL sl_s12_purerace sl_s12_contact_20h)
         message(FATAL_ERROR
             "models/${BGSAGE_HNFL}.hnfl is missing; the production model "
             "stage12 needs it for the wheel build.")
+    endif()
+endforeach()
+
+foreach(BGSAGE_S13_FILE sl_s13_purerace.hnfl sl_s13_contact_20h.hnfl sl_s13_cubeful.dcfn)
+    if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/models/${BGSAGE_S13_FILE}")
+        message(FATAL_ERROR
+            "models/${BGSAGE_S13_FILE} is missing; experimental model "
+            "stage13 needs it for the wheel build.")
     endif()
 endforeach()
 

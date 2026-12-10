@@ -34,21 +34,60 @@ Typical usage::
 from __future__ import annotations
 
 import os
+import threading
 from dataclasses import dataclass
+from typing import Any
 
 import bgbot_cpp
 
-from .analyzer import _cube_vig_kwargs, _load_bearoff_db, _validate_cube_limit, resolve_owner
+from .analyzer import (
+    _cube_vig_kwargs,
+    _load_bearoff_db,
+    _optimal_action,
+    _validate_cube_limit,
+    resolve_owner,
+)
+from .direct_cubeful import (
+    IntuitiveCubefulAnalytics,
+    _eval_ply_to_label,
+    _flip_owner_str,
+    resolve_direct_weights,
+)
 from .types import CheckerPlayResult, CubeActionResult, MoveAnalysis, PostMoveAnalysis, Probabilities
 from .weights import WeightConfig, WeightConfigPair, default_weights
+
+
+_DIRECT_ENGINE_CACHE: dict[tuple[str, str, str], Any] = {}
+_DIRECT_ENGINE_LOCK = threading.Lock()
+
+
+def _get_cached_direct_engine(weights: WeightConfig | WeightConfigPair) -> Any:
+    key = resolve_direct_weights(weights=weights)
+    with _DIRECT_ENGINE_LOCK:
+        eng = _DIRECT_ENGINE_CACHE.get(key)
+        if eng is None:
+            eng = bgbot_cpp.DirectCubefulEngine(*key)
+            eng.set_bifurcation_policy(1, 0.005)
+            _DIRECT_ENGINE_CACHE[key] = eng
+        return eng
+
+
+def _parse_batch_nplies(eval_level: str, *, for_checker: bool = False) -> int:
+    if eval_level in ("1ply", "2ply", "3ply", "4ply"):
+        return int(eval_level[0])
+    prefix = "Unsupported eval_level" if for_checker else "Unsupported eval_level for batch"
+    raise ValueError(
+        f"{prefix}: {eval_level!r}. "
+        f"Use '1ply', '2ply', '3ply', or '4ply'."
+    )
 
 
 @dataclass
 class PositionEval:
     """Result of evaluating a single pre-roll position."""
 
-    probs: Probabilities
-    cubeless_equity: float
+    probs: Probabilities | None
+    cubeless_equity: float | None
     cubeful_equity: float
     equity_nd: float
     equity_dt: float
@@ -57,6 +96,9 @@ class PositionEval:
     should_take: bool
     optimal_action: str
     is_beaver: bool = False
+    outcomes_nd: Any | None = None
+    outcomes_dt: Any | None = None
+    outcomes_optimal: Any | None = None
 
 
 def _batch_strategy_1ply(weights, vig_kwargs, db):
@@ -117,9 +159,57 @@ def batch_evaluate(
     if weights is None:
         weights = default_weights()
     vig_kwargs = _cube_vig_kwargs(weights, cube_vig)
+    _validate_cube_limit(1, max_cube_value)
+
+    if weights.strategy_type == "direct_cubeful":
+        n_plies = _parse_batch_nplies(eval_level)
+        eng = _get_cached_direct_engine(weights)
+        direct_reqs = []
+        for p in positions:
+            cv = p.get("cube_value", 1)
+            ow = resolve_owner(p.get("cube_owner", "centered"))
+            cap = p.get("max_cube_value", max_cube_value)
+            _validate_cube_limit(cv, cap)
+            direct_reqs.append({
+                "board": list(p["board"]),
+                "cube_value": cv,
+                "cube_owner": ow,
+                "away1": p.get("away1", 0),
+                "away2": p.get("away2", 0),
+                "is_crawford": p.get("is_crawford", False),
+                "max_cube_value": cap,
+            })
+        raw_cds = eng.batch_cube_action(
+            direct_reqs,
+            n_plies=n_plies,
+            n_threads=n_threads,
+            jacoby=jacoby,
+            beaver=beaver,
+            max_cube_value=max_cube_value,
+        )
+        return [
+            PositionEval(
+                probs=None,
+                cubeless_equity=None,
+                cubeful_equity=float(cd.equity_nd),
+                equity_nd=float(cd.equity_nd),
+                equity_dt=float(cd.equity_dt),
+                equity_dp=float(cd.equity_dp),
+                should_double=bool(cd.should_double),
+                should_take=bool(cd.should_take),
+                optimal_action=_optimal_action(
+                    bool(cd.should_double), bool(cd.should_take), bool(cd.is_beaver)
+                ),
+                is_beaver=bool(cd.is_beaver),
+                outcomes_nd=IntuitiveCubefulAnalytics.from_cpp(cd.outcomes_nd),
+                outcomes_dt=IntuitiveCubefulAnalytics.from_cpp(cd.outcomes_dt),
+                outcomes_optimal=IntuitiveCubefulAnalytics.from_cpp(cd.outcomes_optimal),
+            )
+            for cd in raw_cds
+        ]
+
     db = _load_bearoff_db(vig_kwargs.get("cube_vig") == "branch_net")
     is_pair = isinstance(weights, WeightConfigPair)
-    _validate_cube_limit(1, max_cube_value)
     cap_kwargs = {"max_cube_value": max_cube_value} if max_cube_value else {}
 
     # Build (board, cube_value, CubeOwner[, away1, away2, is_crawford]) tuples for C++
@@ -258,9 +348,52 @@ def batch_post_move_evaluate(
     if weights is None:
         weights = default_weights()
     vig_kwargs = _cube_vig_kwargs(weights, cube_vig)
+    _validate_cube_limit(1, max_cube_value)
+
+    if weights.strategy_type == "direct_cubeful":
+        n_plies = _parse_batch_nplies(eval_level)
+        level_label = f"{n_plies}-ply"
+        eng = _get_cached_direct_engine(weights)
+        direct_reqs = []
+        for p in positions:
+            board = list(p["board"])
+            ow_raw = p.get("cube_owner", "centered")
+            resolve_owner(ow_raw)
+            opp_owner_str = _flip_owner_str(ow_raw)
+            cv = p.get("cube_value", 1)
+            cap = p.get("max_cube_value", max_cube_value)
+            _validate_cube_limit(cv, cap)
+            away1 = p.get("away1", 0)
+            away2 = p.get("away2", 0)
+            direct_reqs.append({
+                "board": list(bgbot_cpp.flip_board(board)),
+                "cube_value": cv,
+                "cube_owner": opp_owner_str,
+                "away1": away2,
+                "away2": away1,
+                "is_crawford": p.get("is_crawford", False),
+                "max_cube_value": cap,
+            })
+        raw_cds = eng.batch_cube_action(
+            direct_reqs,
+            n_plies=n_plies,
+            n_threads=n_threads,
+            jacoby=jacoby,
+            beaver=beaver,
+            max_cube_value=max_cube_value,
+        )
+        return [
+            PostMoveAnalysis(
+                probs=None,
+                cubeless_equity=None,
+                cubeful_equity=-float(cd.optimal_equity),
+                eval_level=level_label,
+                outcomes=IntuitiveCubefulAnalytics.from_cpp(cd.outcomes_optimal).flip_perspective(),
+            )
+            for cd in raw_cds
+        ]
 
     db = _load_bearoff_db(vig_kwargs.get("cube_vig") == "branch_net")
-    _validate_cube_limit(1, max_cube_value)
     cpp_positions = []
     for p in positions:
         board = list(p["board"])
@@ -405,6 +538,9 @@ def batch_cube_action(
             optimal_action=e.optimal_action,
             eval_level=level_label,
             is_beaver=e.is_beaver,
+            outcomes_nd=e.outcomes_nd,
+            outcomes_dt=e.outcomes_dt,
+            outcomes_optimal=e.outcomes_optimal,
         )
         for e in evals
     ]
@@ -463,11 +599,69 @@ def batch_checker_play(
     if weights is None:
         weights = default_weights()
     vig_kwargs = _cube_vig_kwargs(weights, cube_vig)
+    _validate_cube_limit(1, max_cube_value)
+
+    if weights.strategy_type == "direct_cubeful":
+        n_plies = _parse_batch_nplies(eval_level, for_checker=True)
+        level_label = f"{n_plies}-ply"
+        eng = _get_cached_direct_engine(weights)
+        direct_reqs = []
+        for p in positions:
+            cv = p.get("cube_value", 1)
+            ow = resolve_owner(p.get("cube_owner", "centered"))
+            cap = p.get("max_cube_value", max_cube_value)
+            _validate_cube_limit(cv, cap)
+            direct_reqs.append({
+                "board": list(p["board"]),
+                "die1": p["die1"],
+                "die2": p["die2"],
+                "cube_value": cv,
+                "cube_owner": ow,
+                "away1": p.get("away1", 0),
+                "away2": p.get("away2", 0),
+                "is_crawford": p.get("is_crawford", False),
+                "max_cube_value": cap,
+            })
+        raw_moves_batch = eng.batch_checker_play(
+            direct_reqs,
+            n_plies=n_plies,
+            n_threads=n_threads,
+            jacoby=jacoby,
+            beaver=beaver,
+            max_cube_value=max_cube_value,
+            filter_max_moves=filter_max_moves,
+            filter_threshold=filter_threshold,
+        )
+        results = []
+        for i, raw_mvs in enumerate(raw_moves_batch):
+            p = positions[i]
+            moves = [
+                MoveAnalysis(
+                    board=list(m.board),
+                    equity=float(m.equity),
+                    cubeless_equity=None,
+                    probs=None,
+                    equity_diff=float(m.equity_diff),
+                    eval_level=_eval_ply_to_label(int(m.eval_ply)),
+                    outcomes=IntuitiveCubefulAnalytics.from_cpp(m.outcomes),
+                )
+                for m in raw_mvs
+            ]
+            results.append(
+                CheckerPlayResult(
+                    moves=moves,
+                    board=list(p["board"]),
+                    die1=p["die1"],
+                    die2=p["die2"],
+                    eval_level=moves[0].eval_level if moves else level_label,
+                )
+            )
+        return results
+
     db = _load_bearoff_db(vig_kwargs.get("cube_vig") == "branch_net")
     is_pair = isinstance(weights, WeightConfigPair)
 
     # Build input dicts with CubeOwner enum for C++
-    _validate_cube_limit(1, max_cube_value)
     cpp_inputs = []
     for p in positions:
         d = {

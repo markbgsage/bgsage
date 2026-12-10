@@ -1,0 +1,22 @@
+{
+  "created_at": "2026-12-10T19:41:58Z",
+  "ecs_task_definition": "parallelizor-worker:2",
+  "max_workers": 195,
+  "total_vcpus_requested": 3120,
+  "n_shards_total": 780,
+  "n_shards_succeeded": 780,
+  "wall_clock_s": 119.22,
+  "mean_shard_compute_s": 9.1,
+  "p95_shard_compute_s": 21.12,
+  "rollout_rp_train_decisions": 13824,
+  "rollout_rp_calib_val_decisions": 1536,
+  "rollout_rp_total_branches": 27684,
+  "rollout_rp_simulated_games": 996624,
+  "bellman_2p3p_decisions": 704000,
+  "bellman_3p_decisions": 35200,
+  "bellman_total_branches": 1268868,
+  "sibling_2p_turns": 34320,
+  "sibling_2p_candidate_moves": 285432,
+  "post_run_running_ecs_tasks": 0,
+  "output_dir": "D:\\BGBotData\\cubeful_direct_corpus"
+}

@@ -1,5 +1,6 @@
 # C++ build artifacts
 build/
+build_*/
 cmake-build-*/
 *.o
 *.obj

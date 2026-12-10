@@ -1,0 +1,8 @@
+{
+  "tag": "cubeful-20261210",
+  "pinned_image": "767828769860.dkr.ecr.us-east-1.amazonaws.com/parallelizor-worker@sha256:65f3e94905e7ae7ce0013760590617fb4229c863b59c545b859ae6a4e08d09d2",
+  "digest": "sha256:65f3e94905e7ae7ce0013760590617fb4229c863b59c545b859ae6a4e08d09d2",
+  "ecs_task_definition": "parallelizor-worker:2",
+  "batch_job_definition": "parallelizor-worker-batch:2",
+  "created_at": "2026-12-10T19:30:07Z"
+}

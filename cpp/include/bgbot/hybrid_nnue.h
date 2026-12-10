@@ -778,6 +778,56 @@ inline int classify_contact_regime20(const Board& b) {
     return classify_contact_regime20_from_masks(b, p_on, o_on, p_pips, o_pips, p_made, o_made);
 }
 
+// Smooth Top-2 boundary interpolation across continuous pip-lead / pip-ratio
+// phase boundaries in classify_contact_regime20 (for Experiment 1 MarginBlend20H).
+inline void classify_contact_regime20_margin_blend(
+    const Board& b, int& h1_out, int& h2_out, float& alpha_out)
+{
+    int p_on = b[25], o_on = b[0];
+    int p_pips = p_on * 25, o_pips = o_on * 25;
+    uint32_t p_made = 0, o_made = 0;
+    for (int i = 0; i < 24; ++i) {
+        const int v = b[i + 1];
+        if (v > 0) {
+            p_on += v;
+            p_pips += v * (i + 1);
+            if (v >= 2) p_made |= (1u << i);
+        } else if (v < 0) {
+            const int av = -v;
+            o_on += av;
+            o_pips += av * (24 - i);
+            if (av >= 2) o_made |= (1u << i);
+        }
+    }
+    h1_out = classify_contact_regime20_from_masks(b, p_on, o_on, p_pips, o_pips, p_made, o_made);
+    h2_out = h1_out;
+    alpha_out = 0.0f;
+    // Specialist structural categories (13..19) stay crisp; blend standard game-plan pip boundaries (0..12)
+    if (h1_out >= 13) return;
+    constexpr int kPipMargin = 8;
+    const int diff = p_pips - o_pips;
+    if (std::abs(diff) < kPipMargin) {
+        const int pert_p = (diff < 0) ? (o_pips + 1) : (o_pips - 1);
+        const int h_alt = classify_contact_regime20_from_masks(b, p_on, o_on, pert_p, o_pips, p_made, o_made);
+        if (h_alt != h1_out && h_alt < 13) {
+            h2_out = h_alt;
+            alpha_out = 0.5f * (1.0f - static_cast<float>(std::abs(diff)) / static_cast<float>(kPipMargin));
+            return;
+        }
+    }
+    const float sum_p = static_cast<float>((std::max)(1, p_pips + o_pips));
+    const float ratio = 2.0f * static_cast<float>(diff) / sum_p;
+    if (std::abs(ratio - 0.10f) < 0.06f) {
+        const int target_diff = static_cast<int>((ratio <= 0.10f ? 0.13f : 0.07f) * 0.5f * sum_p);
+        const int pert_p = o_pips + target_diff;
+        const int h_alt = classify_contact_regime20_from_masks(b, p_on, o_on, pert_p, o_pips, p_made, o_made);
+        if (h_alt != h1_out && h_alt < 13) {
+            h2_out = h_alt;
+            alpha_out = 0.5f * (1.0f - std::abs(ratio - 0.10f) / 0.06f);
+        }
+    }
+}
+
 #if defined(BGBOT_HNFL_AVX2)
 inline int extract_nonzero_indices_avx2(const float* __restrict x, int n, uint16_t* __restrict out_idx) {
     const __m256 zero = _mm256_setzero_ps();
@@ -1268,7 +1318,7 @@ public:
     struct CachedH0Entry {
         const HybridNNUENet* net = nullptr;
         Board board{};
-        alignas(32) float g44[48]{};
+        alignas(32) float g44[64]{};
         alignas(32) float h0[256]{};
     };
 
@@ -1295,7 +1345,8 @@ public:
                                                 const float* __restrict g44_in,
                                                 const float* __restrict h0_in) const
     {
-        if (n_globals_ != hnfl_detail::CONTACT44_GLOBALS || stem_pairs_ > 256) return nullptr;
+        const int g_copy = (std::min)(n_globals_, 56);
+        if (g_copy <= 0 || stem_pairs_ > 256) return nullptr;
         auto& tbl = tls_h0_table();
         const uint32_t s = hash_board_h0(b);
         auto& ways = tbl.sets[s];
@@ -1310,13 +1361,13 @@ public:
             ways[w].net = this;
             ways[w].board = b;
         }
-        std::memcpy(ways[w].g44, g44_in, 44 * sizeof(float));
+        std::memcpy(ways[w].g44, g44_in, static_cast<size_t>(g_copy) * sizeof(float));
         std::memcpy(ways[w].h0, h0_in, stem_pairs_ * sizeof(float));
         return &ways[w];
     }
 
     inline const CachedH0Entry* lookup_h0_cache(const Board& b) const {
-        if (n_globals_ != hnfl_detail::CONTACT44_GLOBALS || stem_pairs_ > 256) return nullptr;
+        if (n_globals_ <= 0 || stem_pairs_ > 256) return nullptr;
         const auto& tbl = tls_h0_table();
         const uint32_t s = hash_board_h0(b);
         const auto& ways = tbl.sets[s];
@@ -1353,7 +1404,8 @@ public:
         alignas(32) float stem[1024];
         alignas(32) float inp[160];
         save_stem_base(b, stem, inp);
-        std::memcpy(g44_out, inp, hnfl_detail::CONTACT44_GLOBALS * sizeof(float));
+        const int g_copy = (std::min)(n_globals_, 56);
+        if (g_copy > 0) std::memcpy(g44_out, inp, static_cast<size_t>(g_copy) * sizeof(float));
         stem_to_h0(stem, h0_out);
     }
 
@@ -2360,6 +2412,58 @@ public:
             q4 + q5,      // Gl
             q5            // Bl
         };
+    }
+
+    // Probability-free raw head latent extractor for DirectCubefulEngine:
+    // computes raw6[6] (skip + ResReGLU out, NO exp/softmax!) and z_out[B] (final ResReGLU hidden state).
+    inline void eval_head_latents_no_prob(
+        const float* __restrict h0,
+        int head_idx,
+        float* __restrict out_raw6,
+        float* __restrict out_zB) const
+    {
+        const auto& hd = heads_[(head_idx >= 0 && head_idx < n_heads_) ? head_idx : 0];
+        const int S = stem_pairs_;
+        const int B = bottleneck_;
+        alignas(32) float logits8[8];
+#if defined(BGBOT_HNFL_AVX2)
+        const float* ws = hd.w_skip_T8.data();
+        __m256 sk0 = _mm256_loadu_ps(hd.b_out8.data());
+        for (int s = 0; s < S; ++s) {
+            sk0 = _mm256_fmadd_ps(_mm256_broadcast_ss(h0 + s), _mm256_loadu_ps(ws + s * 8), sk0);
+        }
+        if (B > 0) {
+            gemv_colmajor_reg_simd(hd.w_down_T.data(), hd.b_down.data(), h0, S, B, out_zB, true, false);
+            for (int b = 0; b < n_blocks_; ++b) {
+                run_block_fp32_reg_simd(hd.blocks[b], B, out_zB);
+            }
+            const float* wo = hd.w_out_T8.data();
+            for (int k = 0; k < B; ++k) {
+                sk0 = _mm256_fmadd_ps(_mm256_broadcast_ss(out_zB + k), _mm256_loadu_ps(wo + k * 8), sk0);
+            }
+        }
+        _mm256_store_ps(logits8, sk0);
+        std::memcpy(out_raw6, logits8, 6 * sizeof(float));
+#else
+        for (int o = 0; o < 6; ++o) logits8[o] = hd.b_out8[o];
+        for (int s = 0; s < S; ++s) {
+            const float hs = h0[s];
+            const float* ws = hd.w_skip_T8.data() + s * 8;
+            for (int o = 0; o < 6; ++o) logits8[o] += hs * ws[o];
+        }
+        if (B > 0) {
+            gemv_colmajor_reg_simd(hd.w_down_T.data(), hd.b_down.data(), h0, S, B, out_zB, true, false);
+            for (int b = 0; b < n_blocks_; ++b) {
+                run_block_fp32_reg_simd(hd.blocks[b], B, out_zB);
+            }
+            for (int k = 0; k < B; ++k) {
+                const float zk = out_zB[k];
+                const float* wo = hd.w_out_T8.data() + k * 8;
+                for (int o = 0; o < 6; ++o) logits8[o] += zk * wo[o];
+            }
+        }
+        std::memcpy(out_raw6, logits8, 6 * sizeof(float));
+#endif
     }
 
 #if defined(BGBOT_HNFL_AVX2)
@@ -3674,17 +3778,24 @@ private:
     }
 };
 
+} // namespace bgbot
+
+#include "bgbot/cubeful_nnue.h"
+
+namespace bgbot {
+
 // ============================================================================
-// Stage 12 Production Strategy: HybridNNUE-Funnel (PureRace + Shared-Stem 6H Contact)
+// Stage 12 / PC-DOVN Strategy: HybridNNUE-Funnel (+ optional .pcfn Direct Cubeful Net)
 // ============================================================================
 class HybridFunnelStrategy : public Strategy {
 public:
     HybridFunnelStrategy(const std::string& race_path,
                          const std::string& contact_path,
-                         CubeVigModel cube_vig = CubeVigModel::BranchNet)
+                         CubeVigModel cube_vig = CubeVigModel::BranchNet,
+                         const std::string& pcfn_path = "")
         : cube_vig_(cube_vig)
     {
-        init_from_paths(race_path, contact_path);
+        init_from_paths(race_path, contact_path, pcfn_path);
     }
 
     HybridFunnelStrategy(const std::vector<std::string>& weight_paths,
@@ -3692,18 +3803,48 @@ public:
                          CubeVigModel cube_vig = CubeVigModel::BranchNet)
         : cube_vig_(cube_vig)
     {
-        if (weight_paths.size() != 2) {
+        if (weight_paths.size() != 2 && weight_paths.size() != 3) {
             throw std::invalid_argument(
-                "HybridFunnelStrategy expects exactly 2 .hnfl weight paths ([purerace, contact]), got " +
+                "HybridFunnelStrategy expects 2 or 3 weight paths ([purerace.hnfl, contact.hnfl, optional cubeful.pcfn]), got " +
                 std::to_string(weight_paths.size()));
         }
-        init_from_paths(weight_paths[0], weight_paths[1]);
+        init_from_paths(weight_paths[0], weight_paths[1],
+                        weight_paths.size() == 3 ? weight_paths[2] : std::string());
     }
 
     CubeVigModel cube_vig_model() const override { return cube_vig_; }
     bool is_stage12_funnel() const override { return true; }
+    uint64_t eval_identity() const override {
+        return Strategy::eval_identity() ^ (cfg_epoch_ * 0x9e3779b97f4a7c15ULL);
+    }
 
-    // Clone only the evaluator policy (shares race_net_ & contact_net_ with zero weight copy).
+    bool has_pc_dovn() const { return pc_dovn_ != nullptr && cube_vig_ == CubeVigModel::BranchNet; }
+    bool has_pc_dovn_weights() const { return pc_dovn_ != nullptr; }
+    const PcDovnModel* pc_dovn() const { return pc_dovn_.get(); }
+
+    bool keep_cubeful_in_rollout_trials() const { return has_pc_dovn() && keep_in_rollout_trials_; }
+    void set_keep_in_rollout_trials(bool v) { keep_in_rollout_trials_ = v; ++cfg_epoch_; }
+
+    bool score_film_enabled() const {
+        if (!pc_dovn_) return false;
+        return (score_film_override_ >= 0) ? (score_film_override_ != 0) : pc_dovn_->has_score_film_weights();
+    }
+    void set_score_film_enabled(bool v) { score_film_override_ = v ? 1 : 0; ++cfg_epoch_; }
+
+    bool canonical_1ply_checker() const {
+        return (canonical_1ply_override_ >= 0)
+            ? (canonical_1ply_override_ != 0)
+            : (pc_dovn_ ? pc_dovn_->default_canonical_1ply_checker() : false);
+    }
+    void set_canonical_1ply_checker(bool v) { canonical_1ply_override_ = v ? 1 : 0; ++cfg_epoch_; }
+
+    PcRoutingMode active_routing_mode() const {
+        if (routing_mode_override_ >= 0) return static_cast<PcRoutingMode>(routing_mode_override_);
+        return pc_dovn_ ? pc_dovn_->routing_mode() : PcRoutingMode::Hard20H;
+    }
+    void set_routing_mode_override(int mode) { routing_mode_override_ = mode; ++cfg_epoch_; }
+
+    // Clone only the evaluator policy (shares race_net_, contact_net_, pc_dovn_ with zero weight copy).
     std::shared_ptr<HybridFunnelStrategy> with_janowski_vig() const {
         auto sibling = std::make_shared<HybridFunnelStrategy>(*this);
         sibling->cube_vig_ = CubeVigModel::Janowski;
@@ -3792,8 +3933,11 @@ public:
         if (n <= 0) return;
 
         const bool pre_race = is_race(pre_move_board);
-        const int parent_cont_head = pre_race ? -1 : head_for_contact(pre_move_board);
+        const bool canon_only = canonical_1ply_checker() || (active_routing_mode() != PcRoutingMode::Hard20H);
+        const int parent_cont_head = (pre_race || canon_only) ? -1 : head_for_contact(pre_move_board);
         const bool cache_vig = (cube_vig_ == CubeVigModel::BranchNet);
+        const bool cache_race_vig = cache_vig && has_pc_dovn() && pc_dovn_->has_race_spline();
+        const PcRoutingMode rmode = active_routing_mode();
 
         bool has_race_base = false;
         bool has_cont_base = false;
@@ -3820,7 +3964,7 @@ public:
                     race_net_->save_stem_base(pre_move_board, race_stem, race_inp, false);
                     has_race_base = true;
                 }
-                auto p = race_net_->forward_board_delta(ep, pre_move_board, race_stem, race_inp, 0, false);
+                auto p = race_net_->forward_board_delta(ep, pre_move_board, race_stem, race_inp, 0, cache_race_vig);
                 bound_nn_probs(p, ep);
                 mover_probs_out[i] = p;
                 canonical_probs_out[i] = p;
@@ -3829,14 +3973,31 @@ public:
                     contact_net_->save_stem_base(pre_move_board, cont_stem, cont_inp, false);
                     has_cont_base = true;
                 }
-                std::array<float, NUM_OUTPUTS> canon{};
-                auto p = contact_net_->forward_board_delta(
-                    ep, pre_move_board, cont_stem, cont_inp,
-                    parent_cont_head, cache_vig, nullptr, &canon);
-                bound_nn_probs(p, ep);
-                bound_nn_probs(canon, ep);
-                mover_probs_out[i] = p;
-                canonical_probs_out[i] = canon;
+                if (rmode != PcRoutingMode::Hard20H) {
+                    alignas(32) float h0_ep[256];
+                    contact_net_->forward_board_delta(
+                        ep, pre_move_board, cont_stem, cont_inp, -1, true, nullptr, nullptr, h0_ep);
+                    const float* h0_p = nullptr;
+                    const float* g44_p = nullptr;
+                    get_post_move_h0_and_g44_ptrs(ep, h0_p, g44_p);
+                    auto p = eval_contact_smooth_h0(ep, h0_p, g44_p, -1);
+                    bound_nn_probs(p, ep);
+                    mover_probs_out[i] = p;
+                    canonical_probs_out[i] = p;
+                } else {
+                    std::array<float, NUM_OUTPUTS> canon{};
+                    auto p = contact_net_->forward_board_delta(
+                        ep, pre_move_board, cont_stem, cont_inp,
+                        parent_cont_head, cache_vig, nullptr, canon_only ? nullptr : &canon);
+                    bound_nn_probs(p, ep);
+                    if (canon_only) {
+                        canon = p;
+                    } else {
+                        bound_nn_probs(canon, ep);
+                    }
+                    mover_probs_out[i] = p;
+                    canonical_probs_out[i] = canon;
+                }
             }
         }
     }
@@ -3862,8 +4023,8 @@ public:
             g44_ptr = saved->g44;
             return;
         }
-        static thread_local alignas(32) float h0_fb[256];
-        static thread_local alignas(32) float g44_fb[48];
+        alignas(32) static thread_local float h0_fb[256];
+        alignas(32) static thread_local float g44_fb[48];
         std::memcpy(h0_fb, h0_tmp, cnet->stem_pairs() * sizeof(float));
         std::memcpy(g44_fb, g44_tmp, hnfl_detail::CONTACT44_GLOBALS * sizeof(float));
         h0_ptr = h0_fb;
@@ -3878,6 +4039,134 @@ public:
         get_post_move_h0_and_g44_ptrs(post_move_board, h0_p, g44_p);
         std::memcpy(h0_out, h0_p, contact_net_->stem_pairs() * sizeof(float));
         std::memcpy(g44_out, g44_p, hnfl_detail::CONTACT44_GLOBALS * sizeof(float));
+    }
+
+    inline void get_post_move_race_h0_and_g6_ptrs(
+        const Board& post_move_board,
+        const float*& h0_ptr,
+        const float*& g6_ptr) const
+    {
+        const HybridNNUENet* rnet = race_net_.get();
+        if (const auto* hit = rnet->lookup_h0_cache(post_move_board)) {
+            h0_ptr = hit->h0;
+            g6_ptr = hit->g44;
+            return;
+        }
+        alignas(32) float h0_tmp[256];
+        alignas(32) float g6_tmp[48]{};
+        rnet->compute_h0_and_g44(post_move_board, h0_tmp, g6_tmp);
+        if (const auto* saved = rnet->record_h0_cache(post_move_board, g6_tmp, h0_tmp)) {
+            h0_ptr = saved->h0;
+            g6_ptr = saved->g44;
+            return;
+        }
+        alignas(32) static thread_local float r_h0_fb[256];
+        alignas(32) static thread_local float r_g6_fb[16];
+        std::memcpy(r_h0_fb, h0_tmp, rnet->stem_pairs() * sizeof(float));
+        std::memcpy(r_g6_fb, g6_tmp, hnfl_detail::RACE6_GLOBALS * sizeof(float));
+        h0_ptr = r_h0_fb;
+        g6_ptr = r_g6_fb;
+    }
+
+    // Apply Score-FiLM tilt to post-move mover probabilities when nonstandard score/Jacoby incentives apply.
+    inline void apply_post_move_score_film(
+        const Board& post_move_board,
+        std::array<float, NUM_OUTPUTS>& mover_probs,
+        const CubeInfo& mover_ci) const
+    {
+        if (!score_film_enabled() || is_race(post_move_board)) return;
+        if (check_game_over(post_move_board) != GameResult::NOT_OVER) return;
+        if (certain_opp_award_post_move(post_move_board) != 0) return;
+        const auto& film = pc_dovn_->get_compiled_score_film(mover_ci);
+        if (!film.active) return;
+        const float* h0_p = nullptr;
+        const float* g44_p = nullptr;
+        get_post_move_h0_and_g44_ptrs(post_move_board, h0_p, g44_p);
+        pc_dovn_->apply_score_film_tilt(mover_probs, h0_p, g44_p, film);
+        clamp_probs_to_board(mover_probs, post_move_board);
+    }
+
+    // Direct PC-DOVN pre-roll cubeful evaluation (~25 ns total from cached h0 + ~6 ns/branch OptionSpline16)
+    inline FittedCubeVig evaluate_pc_dovn_cube(
+        const Board& roller_board,
+        const std::array<float, NUM_OUTPUTS>& raw_roller_probs,
+        const CubeInfo& roller_ci,
+        bool need_take,
+        ridge_detail::BoardFacts& facts) const
+    {
+        const GameResult over = check_game_over(roller_board);
+        if (over != GameResult::NOT_OVER ||
+            ridge_detail::certain_next_award(roller_board, player_borne_off(roller_board)) != 0)
+        {
+            alignas(32) float dummy_ub[16]{};
+            return pc_dovn_->evaluate_cube_vig(roller_board, raw_roller_probs, roller_ci, need_take, dummy_ub, facts);
+        }
+
+        const Board post_b = flip(roller_board);
+        const bool race = is_race(roller_board);
+        alignas(32) float u_B[16];
+        std::array<float, NUM_OUTPUTS> eff_roller_probs = raw_roller_probs;
+
+        if (!race) {
+            const float* h0_p = nullptr;
+            const float* g44_p = nullptr;
+            get_post_move_h0_and_g44_ptrs(post_b, h0_p, g44_p);
+            pc_dovn_->compute_u_board_contact(h0_p, g44_p, u_B);
+            if (score_film_enabled()) {
+                const auto& film = pc_dovn_->get_compiled_score_film(flip_cube_perspective(roller_ci));
+                if (film.active) {
+                    auto mover_p = invert_probs(raw_roller_probs);
+                    pc_dovn_->apply_score_film_tilt(mover_p, h0_p, g44_p, film);
+                    clamp_probs_to_board(mover_p, post_b);
+                    eff_roller_probs = invert_probs(mover_p);
+                }
+            }
+        } else {
+            const float* h0_r = nullptr;
+            const float* g6_p = nullptr;
+            get_post_move_race_h0_and_g6_ptrs(post_b, h0_r, g6_p);
+            pc_dovn_->compute_u_board_race(h0_r, g6_p, u_B);
+        }
+        return pc_dovn_->evaluate_cube_vig(roller_board, eff_roller_probs, roller_ci, need_take, u_B, facts);
+    }
+
+    inline std::array<float, NUM_OUTPUTS> eval_contact_smooth_h0(
+        const Board& b, const float* __restrict h0, const float* __restrict g44, int explicit_head_idx) const
+    {
+        if (explicit_head_idx >= 0) {
+            return contact_net_->eval_from_h0_raw(h0, explicit_head_idx);
+        }
+        const PcRoutingMode rmode = active_routing_mode();
+        if (rmode == PcRoutingMode::MarginBlend20H && contact_net_->n_heads() >= 20) {
+            int h1 = 0, h2 = 0;
+            float alpha = 0.0f;
+            hnfl_detail::classify_contact_regime20_margin_blend(b, h1, h2, alpha);
+            auto p1 = contact_net_->eval_from_h0_raw(h0, h1);
+            if (alpha <= 1e-5f || h1 == h2) return p1;
+            auto p2 = contact_net_->eval_from_h0_raw(h0, h2);
+            const float w1 = 1.0f - alpha;
+            for (int k = 0; k < NUM_OUTPUTS; ++k) p1[k] = w1 * p1[k] + alpha * p2[k];
+            return p1;
+        }
+        if (rmode == PcRoutingMode::SoftExpertsNH && pc_dovn_) {
+            const int nh = (std::min)(contact_net_->n_heads(), static_cast<int>(pc_dovn_->header().n_contact_heads));
+            float weights[32];
+            pc_dovn_->compute_soft_expert_weights(h0, g44, weights);
+            std::array<float, NUM_OUTPUTS> acc{};
+            float w_sum = 0.f;
+            for (int h = 0; h < nh; ++h) {
+                if (weights[h] < 0.015f) continue;
+                auto ph = contact_net_->eval_from_h0_raw(h0, h);
+                for (int k = 0; k < NUM_OUTPUTS; ++k) acc[k] += weights[h] * ph[k];
+                w_sum += weights[h];
+            }
+            if (w_sum > 1e-6f) {
+                const float inv = 1.0f / w_sum;
+                for (int k = 0; k < NUM_OUTPUTS; ++k) acc[k] *= inv;
+                return acc;
+            }
+        }
+        return contact_net_->eval_from_h0_raw(h0, head_for_contact(b));
     }
 
     double evaluate(const Board& board, bool pre_move_is_race) const override {
@@ -3896,6 +4185,9 @@ public:
     {
         if (is_race(board)) {
             return evaluate_probs_routed(board, true, 0);
+        }
+        if (canonical_1ply_checker() || active_routing_mode() != PcRoutingMode::Hard20H) {
+            return evaluate_probs_routed(board, false, -1);
         }
         const int h_idx = is_race(pre_move_board)
                         ? head_for_contact(board)
@@ -3994,8 +4286,11 @@ public:
         }
 
         const bool save_vig = (cube_vig_ == CubeVigModel::BranchNet);
+        const bool save_race_vig = save_vig && has_pc_dovn() && pc_dovn_->has_race_spline();
+        const PcRoutingMode rmode = active_routing_mode();
         if (n >= 4 && !race_net_->is_quantized() && !contact_net_->is_quantized() &&
-            race_net_->stem_pairs() <= 256 && contact_net_->stem_pairs() <= 256)
+            race_net_->stem_pairs() <= 256 && contact_net_->stem_pairs() <= 256 &&
+            (rmode == PcRoutingMode::Hard20H || pinned >= 0))
         {
             alignas(32) float h0_tile[16][256];
             int race_slots[16], race_cidx[16];
@@ -4016,7 +4311,7 @@ public:
                             slot.race_node_id = node_id;
                         }
                         race_net_->forward_board_delta(
-                            c, node_board, slot.race_stem, slot.race_inp, 0, false, nullptr, nullptr, h0_tile[slot_k]);
+                            c, node_board, slot.race_stem, slot.race_inp, 0, save_race_vig, nullptr, nullptr, h0_tile[slot_k]);
                         race_slots[n_race] = slot_k;
                         race_cidx[n_race++] = idx;
                     } else {
@@ -4107,15 +4402,24 @@ public:
                     slot.race_node_id = node_id;
                 }
                 out[idx] = race_net_->forward_board_delta(
-                    c, node_board, slot.race_stem, slot.race_inp, 0);
+                    c, node_board, slot.race_stem, slot.race_inp, 0, save_race_vig);
             } else {
                 if (slot.cont_node_id != node_id) {
                     contact_net_->save_stem_base(node_board, slot.cont_stem, slot.cont_inp);
                     slot.cont_node_id = node_id;
                 }
-                // Pass pinned (or -1) so forward_board_delta fuses contact-regime routing into compute_contact_globals!
-                out[idx] = contact_net_->forward_board_delta(
-                    c, node_board, slot.cont_stem, slot.cont_inp, pinned, save_vig);
+                if (pinned < 0 && rmode != PcRoutingMode::Hard20H) {
+                    alignas(32) float h0_c[256];
+                    contact_net_->forward_board_delta(
+                        c, node_board, slot.cont_stem, slot.cont_inp, -1, true, nullptr, nullptr, h0_c);
+                    const float* h0_p = nullptr;
+                    const float* g44_p = nullptr;
+                    get_post_move_h0_and_g44_ptrs(c, h0_p, g44_p);
+                    out[idx] = eval_contact_smooth_h0(c, h0_p, g44_p, -1);
+                } else {
+                    out[idx] = contact_net_->forward_board_delta(
+                        c, node_board, slot.cont_stem, slot.cont_inp, pinned, save_vig);
+                }
             }
             bound_nn_probs(out[idx], c);
         }
@@ -4124,10 +4428,17 @@ public:
 private:
     std::shared_ptr<const HybridNNUENet> race_net_;
     std::shared_ptr<const HybridNNUENet> contact_net_;
+    std::shared_ptr<const PcDovnModel> pc_dovn_;
     CubeVigModel cube_vig_ = CubeVigModel::BranchNet;
     std::vector<int> root_pinned_;
+    bool keep_in_rollout_trials_ = true;
+    int score_film_override_ = -1;
+    int canonical_1ply_override_ = -1;
+    int routing_mode_override_ = -1;
+    uint64_t cfg_epoch_ = 0;
 
-    void init_from_paths(const std::string& race_path, const std::string& contact_path) {
+    void init_from_paths(const std::string& race_path, const std::string& contact_path,
+                         const std::string& pcfn_path = "") {
         init_escape_tables();
         auto r = std::make_shared<HybridNNUENet>();
         auto c = std::make_shared<HybridNNUENet>();
@@ -4136,8 +4447,19 @@ private:
         race_net_ = std::move(r);
         contact_net_ = std::move(c);
 
+        if (!pcfn_path.empty()) {
+            auto p = std::make_shared<PcDovnModel>();
+            p->load(pcfn_path);
+            if (static_cast<int>(p->header().cont_stem_pairs) != contact_net_->stem_pairs()) {
+                throw std::runtime_error("PCFN cont_stem_pairs mismatch with contact .hnfl");
+            }
+            pc_dovn_ = std::move(p);
+        }
+
         if (contact_net_->n_heads() >= 6 && !std::getenv("BGSAGE_NO_ROOT_ROUTING")) {
-            root_pinned_ = {(contact_net_->n_heads() >= 20) ? 18 : 5};
+            if (!pc_dovn_ || pc_dovn_->routing_mode() != PcRoutingMode::SoftExpertsNH) {
+                root_pinned_ = {(contact_net_->n_heads() >= 20) ? 18 : 5};
+            }
         }
     }
 
@@ -4186,7 +4508,10 @@ private:
 
         const HybridNNUENet* net_p = route_race ? race_net_.get() : contact_net_.get();
         const HybridNNUENet& net = *net_p;
-        const bool cache_h0 = (!route_race && cube_vig_ == CubeVigModel::BranchNet);
+        const bool cache_h0 = (cube_vig_ == CubeVigModel::BranchNet) &&
+                              (!route_race || (has_pc_dovn() && pc_dovn_->has_race_spline()));
+        const PcRoutingMode rmode = active_routing_mode();
+        const bool smooth_cont = (!route_race && explicit_head_idx < 0 && rmode != PcRoutingMode::Hard20H);
         std::array<float, NUM_OUTPUTS> probs;
 
         // 1. Exact-board hit only in 4-slot ThreadSlot cache (pure function of (board, head),
@@ -4195,6 +4520,14 @@ private:
             auto& tls = tls_slots[s];
             if (tls.net_ptr != net_p || tls.base != board) continue;
             tls.stamp = ++tls_clock;
+            if (smooth_cont) {
+                alignas(32) float h0_loc[256];
+                net.stem_to_h0(tls.stem, h0_loc);
+                if (cache_h0) net.record_h0_cache(board, tls.inp, h0_loc);
+                probs = eval_contact_smooth_h0(board, h0_loc, tls.inp, -1);
+                bound_nn_probs(probs, board);
+                return probs;
+            }
             int h = 0;
             if (!route_race) {
                 if (explicit_head_idx >= 0) {
@@ -4216,14 +4549,21 @@ private:
             if (tls_slots[s].stamp < min_st) { min_st = tls_slots[s].stamp; victim = s; }
         }
         auto& tls = tls_slots[victim];
-        const int canon_h = route_race ? 0 : ((explicit_head_idx >= 0) ? -1 : head_for_contact(board));
+        const int canon_h = (route_race || smooth_cont) ? 0 : ((explicit_head_idx >= 0) ? -1 : head_for_contact(board));
         const int h_idx = route_race ? 0 : ((explicit_head_idx >= 0) ? explicit_head_idx : canon_h);
         tls.net_ptr = net_p;
-        tls.canon_head = canon_h;
+        tls.canon_head = smooth_cont ? -1 : canon_h;
         tls.stamp = ++tls_clock;
         tls.base = board;
         net.save_stem_base(board, tls.stem, tls.inp, cache_h0);
-        probs = net.eval_from_stem_raw(tls.stem, h_idx, cache_h0 ? &board : nullptr, tls.inp);
+        if (smooth_cont) {
+            alignas(32) float h0_loc[256];
+            net.stem_to_h0(tls.stem, h0_loc);
+            if (cache_h0) net.record_h0_cache(board, tls.inp, h0_loc);
+            probs = eval_contact_smooth_h0(board, h0_loc, tls.inp, -1);
+        } else {
+            probs = net.eval_from_stem_raw(tls.stem, h_idx, cache_h0 ? &board : nullptr, tls.inp);
+        }
         bound_nn_probs(probs, board);
         return probs;
     }
@@ -4278,8 +4618,12 @@ private:
         std::array<float, NUM_OUTPUTS> best_p{};
 
         const bool save_vig = (probs_out != nullptr && cube_vig_ == CubeVigModel::BranchNet);
+        const bool save_race_vig = save_vig && has_pc_dovn() && pc_dovn_->has_race_spline();
+        const PcRoutingMode rmode = active_routing_mode();
+        const int eff_shared_h = (canonical_1ply_checker() || rmode != PcRoutingMode::Hard20H) ? -1 : pm.shared_h_idx;
         if (n >= 4 && !race_net_->is_quantized() && !contact_net_->is_quantized() &&
-            race_net_->stem_pairs() <= 256 && contact_net_->stem_pairs() <= 256)
+            race_net_->stem_pairs() <= 256 && contact_net_->stem_pairs() <= 256 &&
+            rmode == PcRoutingMode::Hard20H)
         {
             alignas(32) float h0_tile[16][256];
             std::array<float, NUM_OUTPUTS> tile_p[16];
@@ -4302,17 +4646,17 @@ private:
                             pm.has_race = true;
                         }
                         race_net_->forward_board_delta(
-                            c, pm.board, pm.race_stem, pm.race_inp, 0, false, nullptr, nullptr, h0_tile[slot_k]);
+                            c, pm.board, pm.race_stem, pm.race_inp, 0, save_race_vig, nullptr, nullptr, h0_tile[slot_k]);
                         race_slots[n_race++] = slot_k;
                     } else {
                         if (!pm.has_cont) {
                             contact_net_->save_stem_base(pm.board, pm.cont_stem, pm.cont_inp);
                             pm.has_cont = true;
                         }
-                        int h_res = pm.shared_h_idx;
+                        int h_res = eff_shared_h;
                         contact_net_->forward_board_delta(
-                            c, pm.board, pm.cont_stem, pm.cont_inp, pm.shared_h_idx, save_vig,
-                            (pm.shared_h_idx < 0) ? &h_res : nullptr, nullptr, h0_tile[slot_k]);
+                            c, pm.board, pm.cont_stem, pm.cont_inp, eff_shared_h, save_vig,
+                            (eff_shared_h < 0) ? &h_res : nullptr, nullptr, h0_tile[slot_k]);
                         cont_slots[n_cont] = slot_k;
                         cont_heads[n_cont++] = h_res;
                     }
@@ -4336,7 +4680,7 @@ private:
                 }
 
                 if (n_cont > 0) {
-                    if (pm.shared_h_idx < 0) {
+                    if (eff_shared_h < 0) {
                         for (int a = 1; a < n_cont; ++a) {
                             const int kh = cont_heads[a], ks = cont_slots[a];
                             int b = a - 1;
@@ -4399,15 +4743,25 @@ private:
                     race_net_->save_stem_base(pm.board, pm.race_stem, pm.race_inp);
                     pm.has_race = true;
                 }
-                p = race_net_->forward_board_delta(c, pm.board, pm.race_stem, pm.race_inp, 0);
+                p = race_net_->forward_board_delta(c, pm.board, pm.race_stem, pm.race_inp, 0, save_race_vig);
                 bound_nn_probs(p, c);
             } else {
                 if (!pm.has_cont) {
                     contact_net_->save_stem_base(pm.board, pm.cont_stem, pm.cont_inp);
                     pm.has_cont = true;
                 }
-                p = contact_net_->forward_board_delta(
-                    c, pm.board, pm.cont_stem, pm.cont_inp, pm.shared_h_idx, save_vig);
+                if (rmode != PcRoutingMode::Hard20H) {
+                    alignas(32) float h0_c[256];
+                    contact_net_->forward_board_delta(
+                        c, pm.board, pm.cont_stem, pm.cont_inp, -1, true, nullptr, nullptr, h0_c);
+                    const float* h0_p = nullptr;
+                    const float* g44_p = nullptr;
+                    get_post_move_h0_and_g44_ptrs(c, h0_p, g44_p);
+                    p = eval_contact_smooth_h0(c, h0_p, g44_p, -1);
+                } else {
+                    p = contact_net_->forward_board_delta(
+                        c, pm.board, pm.cont_stem, pm.cont_inp, eff_shared_h, save_vig);
+                }
                 bound_nn_probs(p, c);
             }
             if (probs_out) probs_out[i] = p;

@@ -1,0 +1,292 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (C) 2026 Mark Higgins
+"""Tests for experimental Stage 13 (Pure-Neural Direct Cubeful Engine, 78-way 1..32+ outcomes)."""
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "python"), str(ROOT / "build")]
+if os.name == "nt" and os.environ.get("CUDA_PATH"):
+    _dll_paths = [
+        os.add_dll_directory(str(p))
+        for p in (
+            Path(os.environ["CUDA_PATH"]) / "bin",
+            Path(os.environ["CUDA_PATH"]) / "bin" / "x64",
+        )
+        if p.is_dir()
+    ]
+
+from bgsage import (
+    CUBE_LABELS,
+    MODELS,
+    PRODUCTION_MODEL,
+    STARTING_BOARD,
+    BgBotAnalyzer,
+    DirectCubefulAnalyzer,
+    IntuitiveCubefulAnalytics,
+    WeightConfig,
+    WeightConfigPair,
+    batch_checker_play,
+    batch_cube_action,
+    batch_evaluate,
+    batch_post_move_evaluate,
+    flip_board,
+    is_direct_cubeful_model,
+    simulate_game,
+    simulate_match,
+)
+from bgsage.h2h import run_head_to_head
+
+CONTACT = [0, -1, 0, 0, 3, -2, 3, 3, 2, 0, 2, 0, 0, 0, 0, 0, 2, -1, -1, -2, -2, -3, -2, 0, -1, 0]
+RACE = [0, 6, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, -2, 0, -2, 0, 0, 0, -1, -5, -5, 0, 0, 0, 0, 0]
+SNAKE = [0, 0, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 2, 3, 3, 2, 2, 1, -7, -7, 0]
+BEAROFF = [0, 1, 0, 2, 3, 4, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -6, -3, -2, -2, 0, 0, 0]
+
+
+def _assert_valid_outcomes78(out: IntuitiveCubefulAnalytics) -> None:
+    assert isinstance(out, IntuitiveCubefulAnalytics)
+    assert len(out.probs78) == 78
+    assert len(out.probs14) == 14
+    assert len(out.cube_probs) == 6
+    assert tuple(out.by_cube.keys()) == CUBE_LABELS
+    assert all(p >= -1e-6 for p in out.probs78)
+    assert sum(out.probs78) == pytest.approx(1.0, abs=1e-4)
+    assert sum(out.probs14) == pytest.approx(1.0, abs=1e-4)
+    assert sum(out.cube_probs) == pytest.approx(1.0, abs=1e-4)
+    assert out.win + out.loss == pytest.approx(1.0, abs=1e-4)
+    assert (
+        out.win_by_pass + out.single_win + out.gammon_only_win + out.bg_win
+    ) == pytest.approx(out.win, abs=1e-4)
+    assert (
+        out.loss_by_pass + out.single_loss + out.gammon_only_loss + out.bg_loss
+    ) == pytest.approx(out.loss, abs=1e-4)
+    assert out.gammon_win == pytest.approx(out.gammon_only_win + out.bg_win, abs=1e-5)
+    assert out.gammon_loss == pytest.approx(out.gammon_only_loss + out.bg_loss, abs=1e-5)
+    assert (
+        out.final_owner_centered + out.final_owner_player + out.final_owner_opponent
+    ) == pytest.approx(1.0, abs=1e-4)
+    assert out.expected_final_cube >= float(min(out.start_cube, 32)) - 1e-4
+    summary = out.format_summary()
+    assert "Settled Cube" in summary
+
+
+def test_stage13_registered_as_experimental_and_stage12_stays_production():
+    assert PRODUCTION_MODEL == "stage12"
+    assert "stage13" in MODELS
+    assert is_direct_cubeful_model("stage13") is True
+    assert is_direct_cubeful_model("stage12") is False
+
+    w = WeightConfig.from_model("stage13")
+    assert isinstance(w, WeightConfigPair)
+    w.validate()
+    assert w.strategy_type == "direct_cubeful"
+    assert w.plan_names == ("purerace", "contact_20h", "cubeful_dcfn")
+    assert len(w.weight_paths_list) == 3
+    assert w.hidden_sizes_list == [128, 160, 128]
+    total_bytes = sum(Path(p).stat().st_size for p in w.weight_paths_list)
+    assert 8_000_000 < total_bytes < 12_500_000
+
+
+def test_stage13_invariants_no_cubeless_no_bearoff_db_and_direct_parity():
+    w13 = WeightConfig.from_model("stage13")
+
+    with pytest.raises(ValueError, match="cubeful=False"):
+        BgBotAnalyzer(weights=w13, cubeful=False)
+
+    with pytest.raises(ValueError, match="cube_vig"):
+        BgBotAnalyzer(weights=w13, cube_vig="janowski")
+
+    az = BgBotAnalyzer(weights=w13, eval_level="1ply")
+    daz = DirectCubefulAnalyzer(eval_level="1ply")
+
+    assert az._bearoff_db is None
+    assert az.epc(BEAROFF) is None
+    assert az.cube_vig == "direct"
+
+    for b in (STARTING_BOARD, CONTACT, RACE, SNAKE, BEAROFF):
+        ca = az.cube_action(b)
+        dca = daz.cube_action(b)
+        assert ca.probs is None
+        assert ca.cubeless_equity is None
+        assert ca.equity_nd == pytest.approx(dca.equity_nd, abs=1e-6)
+        assert ca.equity_dt == pytest.approx(dca.equity_dt, abs=1e-6)
+        assert ca.optimal_equity == pytest.approx(dca.optimal_equity, abs=1e-6)
+        _assert_valid_outcomes78(ca.outcomes_nd)
+        _assert_valid_outcomes78(ca.outcomes_dt)
+        _assert_valid_outcomes78(ca.outcomes_optimal)
+
+        chk = az.checker_play(b, 5, 3, include_game_plans=True)
+        dchk = daz.checker_play(b, 5, 3)
+        assert len(chk.moves) == len(dchk)
+        for m, dm in zip(chk.moves, dchk):
+            assert m.probs is None
+            assert m.cubeless_equity is None
+            assert m.player_game_plan is not None
+            assert m.opponent_game_plan is not None
+            assert m.equity == pytest.approx(dm.equity, abs=1e-6)
+            _assert_valid_outcomes78(m.outcomes)
+
+
+@pytest.mark.parametrize(
+    "rules",
+    [
+        dict(),
+        dict(jacoby=False, beaver=False),
+        dict(cube_value=2, cube_owner="player"),
+        dict(cube_value=2, cube_owner="opponent", max_cube_value=4),
+        dict(away1=1, away2=3, is_crawford=True),
+        dict(away1=2, away2=4, cube_value=1, cube_owner="centered"),
+        dict(away1=5, away2=3, cube_value=2, cube_owner="player"),
+        dict(away1=3, away2=7, cube_value=2, cube_owner="opponent", max_cube_value=4),
+        dict(away1=28, away2=26, cube_value=1, cube_owner="centered"),
+    ],
+)
+@pytest.mark.parametrize("board", [STARTING_BOARD, CONTACT, RACE, SNAKE, BEAROFF])
+def test_stage13_1ply_scalar_batch_and_post_move_parity(board, rules):
+    w13 = WeightConfig.from_model("stage13")
+    az = BgBotAnalyzer(weights=w13, eval_level="1ply")
+    batch_kw = {k: rules[k] for k in ("jacoby", "beaver") if k in rules}
+    pos_rules = {k: v for k, v in rules.items() if k not in ("jacoby", "beaver")}
+
+    ca = az.cube_action(board, **rules)
+    bca = batch_cube_action([dict(board=list(board), **pos_rules)], weights=w13, **batch_kw)[0]
+    assert bca.probs is None
+    assert bca.cubeless_equity is None
+    assert ca.optimal_action == bca.optimal_action
+    assert ca.equity_nd == pytest.approx(bca.equity_nd, abs=2e-6)
+    assert ca.equity_dt == pytest.approx(bca.equity_dt, abs=2e-6)
+    assert ca.optimal_equity == pytest.approx(bca.optimal_equity, abs=2e-6)
+    assert ca.outcomes_optimal.probs78 == pytest.approx(bca.outcomes_optimal.probs78, abs=2e-6)
+
+    ev = batch_evaluate([dict(board=list(board), **pos_rules)], weights=w13, **batch_kw)[0]
+    assert ev.probs is None
+    assert ev.cubeless_equity is None
+    assert ev.cubeful_equity == pytest.approx(ca.equity_nd, abs=2e-6)
+    _assert_valid_outcomes78(ev.outcomes_optimal)
+
+    flipped_owner = {"centered": "centered", "player": "opponent", "opponent": "player"}[
+        rules.get("cube_owner", "centered")
+    ]
+    post_rules = dict(rules)
+    post_rules["cube_owner"] = flipped_owner
+    if "away1" in post_rules:
+        post_rules["away1"], post_rules["away2"] = rules["away2"], rules["away1"]
+    post_pos_rules = {k: v for k, v in post_rules.items() if k not in ("jacoby", "beaver")}
+
+    pm = az.post_move_analytics(flip_board(list(board)), **post_rules)
+    bpm = batch_post_move_evaluate(
+        [dict(board=flip_board(list(board)), **post_pos_rules)], weights=w13, **batch_kw
+    )[0]
+    assert pm.probs is None and pm.cubeless_equity is None
+    assert bpm.probs is None and bpm.cubeless_equity is None
+    assert pm.cubeful_equity == pytest.approx(-ca.optimal_equity, abs=2e-6)
+    assert bpm.cubeful_equity == pytest.approx(pm.cubeful_equity, abs=2e-6)
+    assert pm.outcomes.probs78 == pytest.approx(
+        ca.outcomes_optimal.flip_perspective().probs78, abs=2e-6
+    )
+    assert bpm.outcomes.probs78 == pytest.approx(pm.outcomes.probs78, abs=2e-6)
+
+    chk = az.checker_play(board, 3, 1, **rules)
+    bchk = batch_checker_play(
+        [dict(board=list(board), die1=3, die2=1, **pos_rules)], weights=w13, **batch_kw
+    )[0]
+    assert len(chk.moves) == len(bchk.moves)
+    if chk.moves:
+        assert chk.moves[0].board == bchk.moves[0].board
+        for m_s, m_b in zip(chk.moves, bchk.moves):
+            assert m_s.probs is None and m_b.probs is None
+            assert m_s.cubeless_equity is None and m_b.cubeless_equity is None
+            assert m_s.equity == pytest.approx(m_b.equity, abs=1e-5)
+            assert m_s.outcomes.probs78 == pytest.approx(m_b.outcomes.probs78, abs=1e-5)
+
+
+def test_stage13_structural_cube_state_masks_out_to_32():
+    w13 = WeightConfig.from_model("stage13")
+    az = BgBotAnalyzer(weights=w13, eval_level="1ply")
+
+    # 1. Jacoby centered 1-cube: unturned 1-cube gammon/BG buckets must be strictly 0
+    ca_jac = az.cube_action(CONTACT, cube_value=1, cube_owner="centered", jacoby=True, beaver=True)
+    p78_jac = ca_jac.outcomes_nd.probs78
+    assert p78_jac[2] == 0.0 and p78_jac[3] == 0.0
+    assert p78_jac[6] == 0.0 and p78_jac[7] == 0.0
+
+    # 2. Capped cube max_cube_value=4: settled cubes 8, 16, 32+ must be strictly 0
+    ca_cap = az.cube_action(CONTACT, cube_value=1, cube_owner="centered", max_cube_value=4)
+    for high_lbl in ("8", "16", "32+"):
+        assert ca_cap.outcomes_optimal.by_cube[high_lbl].prob == 0.0
+
+    # 3. Crawford game: cube stays strictly at 1, zero passes
+    ca_craw = az.cube_action(CONTACT, away1=1, away2=3, is_crawford=True)
+    assert ca_craw.outcomes_optimal.by_cube["1"].prob == pytest.approx(1.0, abs=1e-6)
+    assert ca_craw.outcomes_optimal.settled_by_pass == 0.0
+
+    # 4. Player owns 2-cube with beaver=False: cube=1 impossible, alternating cube ownership
+    ca_alt = az.cube_action(CONTACT, cube_value=2, cube_owner="player", beaver=False)
+    out_nd = ca_alt.outcomes_nd
+    assert out_nd.by_cube["1"].prob == 0.0
+    assert out_nd.by_cube["2"].owner_opponent == 0.0
+    assert out_nd.by_cube["4"].owner_player == 0.0
+    assert out_nd.by_cube["8"].owner_opponent == 0.0
+
+
+@pytest.mark.parametrize("level", ["2ply", "3ply", "4ply", "truncated1", "rollout"])
+def test_stage13_multipy_rollout_and_force_boards(level):
+    w13 = WeightConfig.from_model("stage13")
+    extra_kw = dict(n_trials=36, truncation_depth=5) if level == "rollout" else {}
+    az = BgBotAnalyzer(weights=w13, eval_level=level, parallel_threads=4, **extra_kw)
+
+    ca = az.cube_action(SNAKE, away1=3, away2=5)
+    assert -3.0 <= ca.optimal_equity <= 3.0
+    _assert_valid_outcomes78(ca.outcomes_optimal)
+    if level in ("truncated1", "rollout"):
+        assert ca.eval_level == "Rollout"
+        assert ca.equity_nd_se is not None
+    else:
+        assert ca.eval_level == f"{level[0]}-ply"
+
+    # Force the worst 1-ply candidate so force_boards promotion is exercised
+    az1 = BgBotAnalyzer(weights=w13, eval_level="1ply")
+    mvs1 = az1.checker_play(CONTACT, 4, 2).moves
+    worst_board = mvs1[-1].board
+    chk = az.checker_play(CONTACT, 4, 2, force_boards=[worst_board])
+    assert len(chk.moves) == len(mvs1)
+    forced_entry = next(m for m in chk.moves if m.board == worst_board)
+    expected_lvl = "Rollout" if level in ("truncated1", "rollout") else f"{level[0]}-ply"
+    assert forced_entry.eval_level == expected_lvl
+    _assert_valid_outcomes78(forced_entry.outcomes)
+
+
+def test_stage13_roll_luck_simulation_and_h2h_end_to_end():
+    w13 = WeightConfig.from_model("stage13")
+    az2 = BgBotAnalyzer(weights=w13, eval_level="2ply", parallel_threads=4)
+    luck = az2.roll_luck(CONTACT, 6, 6)
+    assert luck is not None
+    assert len(luck.per_roll) == 21
+    assert -3.0 <= luck.luck <= 3.0
+
+    az1 = BgBotAnalyzer(weights=w13, eval_level="1ply")
+    g_res = simulate_game(seed=101, players=(az1, az1))
+    assert g_res["winner"] in (1, 2)
+    assert g_res["points"] >= 1
+
+    m_res = simulate_match(match_length=3, seed=202, players=(az1, az1))
+    assert m_res["winner"] in (1, 2)
+    assert max(m_res["final_scores"]) >= 3
+
+    h2h_res = run_head_to_head(
+        player_a="1P",
+        player_b="1P",
+        games=4,
+        seed=77,
+        workers=1,
+        model_a="stage13",
+        model_b="stage12",
+        reference_model="stage13",
+    )
+    assert len(h2h_res["games"]) == 4
+    assert "adjusted" in h2h_res["summary"]

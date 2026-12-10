@@ -25,6 +25,7 @@ from typing import Any
 
 import bgbot_cpp
 
+from .direct_cubeful import DirectCubefulAnalyzer
 from .luck import roll_luck as _roll_luck
 from .types import (
     CheckerPlayResult,
@@ -89,10 +90,13 @@ DEFAULT_CUBE_VIG = "branch_net"
 def resolve_cube_vig(weights, cube_vig: str | None) -> str:
     """The estimator a call uses: ``None`` means the default for the model.
 
-    S11 models default to ``DEFAULT_CUBE_VIG``. Older models support only
+    Stage 13 (``direct_cubeful``) models cubeful equity directly (``"direct"``).
+    S11/S12 models default to ``DEFAULT_CUBE_VIG``. Older models support only
     Janowski, so their default stays ``"janowski"``.
     """
     if cube_vig is None:
+        if weights.strategy_type == "direct_cubeful":
+            return "direct"
         return (
             DEFAULT_CUBE_VIG
             if weights.strategy_type in ("backgame_pair_phased", "hybrid_funnel")
@@ -104,6 +108,12 @@ def resolve_cube_vig(weights, cube_vig: str | None) -> str:
 def _cube_vig_kwargs(weights, cube_vig: str | None) -> dict:
     """Keep the native default call compatible with existing Janowski builds."""
     cube_vig = resolve_cube_vig(weights, cube_vig)
+    if weights.strategy_type == "direct_cubeful":
+        if cube_vig != "direct":
+            raise ValueError(
+                f"cube_vig={cube_vig!r} is incompatible with direct_cubeful models (only None or 'direct')"
+            )
+        return {}
     if cube_vig == "janowski":
         return {}
     if cube_vig not in ("ridge", "branch_net"):
@@ -1099,17 +1109,21 @@ class _CubefulAnalyzer:
 # ---------------------------------------------------------------------------
 
 
+def _classify_move_game_plans(b: list[int]) -> tuple[str, str]:
+    gp = bgbot_cpp.classify_game_plan(b)
+    player_gp = gp.name.lower() if hasattr(gp, "name") else str(gp).lower()
+    flipped = bgbot_cpp.flip_board(b)
+    gp2 = bgbot_cpp.classify_game_plan(flipped)
+    opponent_gp = gp2.name.lower() if hasattr(gp2, "name") else str(gp2).lower()
+    return player_gp, opponent_gp
+
+
 def _dict_to_move_analysis(d: dict, include_game_plans: bool = False) -> MoveAnalysis:
     """Convert an internal result dict to a :class:`MoveAnalysis`."""
     player_gp = None
     opponent_gp = None
     if include_game_plans:
-        b = d["board"]
-        gp = bgbot_cpp.classify_game_plan(b)
-        player_gp = gp.name.lower() if hasattr(gp, "name") else str(gp).lower()
-        flipped = bgbot_cpp.flip_board(b)
-        gp2 = bgbot_cpp.classify_game_plan(flipped)
-        opponent_gp = gp2.name.lower() if hasattr(gp2, "name") else str(gp2).lower()
+        player_gp, opponent_gp = _classify_move_game_plans(d["board"])
 
     return MoveAnalysis(
         board=d["board"],
@@ -1232,7 +1246,36 @@ class BgBotAnalyzer:
             weights = default_weights()
         self._weights = weights
         self._cube_vig = cube_vig = resolve_cube_vig(weights, cube_vig)
+        _cube_vig_kwargs(weights, cube_vig)
         self._eval_level = eval_level
+        self._direct_analyzer: DirectCubefulAnalyzer | None = None
+
+        if weights.strategy_type == "direct_cubeful":
+            if not cubeful:
+                raise ValueError(
+                    "direct_cubeful models (stage13) model cubeful equity directly and do not support cubeful=False"
+                )
+            self._prefilter_threshold = 0.0
+            self._cubeful_trial_moves = True
+            self._cubeful_late_threshold = 0
+            self._bearoff_db = None
+            self._analyzer = None
+            self._scalar_cube_strategy = None
+            self._direct_analyzer = DirectCubefulAnalyzer(
+                weights=weights,
+                eval_level=eval_level,
+                filter_max_moves=filter_max_moves,
+                filter_threshold=filter_threshold,
+                parallel_threads=parallel_threads,
+                n_trials=n_trials,
+                truncation_depth=truncation_depth,
+                decision_ply=decision_ply,
+                truncation_ply=truncation_ply,
+                late_ply=late_ply,
+                late_threshold=late_threshold,
+                seed=seed,
+            )
+            return
         # Two-stage checker_play filter: 1-ply loose cull (prefilter_threshold)
         # then 2-ply TINY. Defaults to 0.15 for truncated2, truncated3, and
         # any non-truncated rollout (eval_level="rollout" with
@@ -1446,6 +1489,9 @@ class BgBotAnalyzer:
         keeping the rollout SharedPosCache warm (e.g. lockstep target-SE checker
         rollouts). No-op for non-rollout eval levels.
         """
+        if self._direct_analyzer is not None:
+            self._direct_analyzer.set_seed(seed)
+            return
         inner = getattr(self, "_analyzer", None)
         if inner is not None and hasattr(inner, "set_seed"):
             inner.set_seed(seed)
@@ -1508,6 +1554,47 @@ class BgBotAnalyzer:
         if away1 > 0 or away2 > 0:
             jacoby = False
             beaver = False
+        if self._direct_analyzer is not None:
+            dmoves = self._direct_analyzer.checker_play(
+                board,
+                die1,
+                die2,
+                cube_value=cube_value,
+                cube_owner=cube_owner,
+                away1=away1,
+                away2=away2,
+                is_crawford=is_crawford,
+                jacoby=jacoby,
+                beaver=beaver,
+                max_cube_value=max_cube_value,
+                force_boards=force_boards,
+            )
+            moves = []
+            for m in dmoves:
+                pgp, ogp = _classify_move_game_plans(m.board) if include_game_plans else (None, None)
+                moves.append(
+                    MoveAnalysis(
+                        board=m.board,
+                        equity=m.equity,
+                        cubeless_equity=None,
+                        probs=None,
+                        equity_diff=m.equity_diff,
+                        eval_level=m.eval_level,
+                        player_game_plan=pgp,
+                        opponent_game_plan=ogp,
+                        std_error=m.std_error,
+                        prob_std_errors=None,
+                        outcomes=m.outcomes,
+                    )
+                )
+            eval_level = moves[0].eval_level if moves else self._direct_analyzer.level_label
+            return CheckerPlayResult(
+                moves=moves,
+                board=list(board),
+                die1=die1,
+                die2=die2,
+                eval_level=eval_level,
+            )
         raw = self._analyzer.checker_play_analytics(
             board, die1, die2, cube_value, cube_owner, progress_callback,
             away1=away1, away2=away2, is_crawford=is_crawford, jacoby=jacoby,
@@ -1560,6 +1647,27 @@ class BgBotAnalyzer:
         if away1 > 0 or away2 > 0:
             jacoby = False
             beaver = False
+        if self._direct_analyzer is not None:
+            dpm = self._direct_analyzer.post_move_analytics(
+                board,
+                cube_owner=cube_owner,
+                cube_value=cube_value,
+                away1=away1,
+                away2=away2,
+                is_crawford=is_crawford,
+                jacoby=jacoby,
+                beaver=beaver,
+                max_cube_value=max_cube_value,
+            )
+            return PostMoveAnalysis(
+                probs=None,
+                cubeless_equity=None,
+                cubeful_equity=dpm.cubeful_equity,
+                eval_level=dpm.eval_level,
+                cubeless_se=None,
+                cubeful_se=dpm.cubeful_se,
+                outcomes=dpm.outcomes,
+            )
 
         inner = self._analyzer
         if isinstance(inner, _CubefulAnalyzer):
@@ -1723,6 +1831,41 @@ class BgBotAnalyzer:
         if away1 > 0 or away2 > 0:
             jacoby = False
             beaver = False
+        if self._direct_analyzer is not None:
+            dca = self._direct_analyzer.cube_action(
+                board,
+                cube_value=cube_value,
+                cube_owner=cube_owner,
+                away1=away1,
+                away2=away2,
+                is_crawford=is_crawford,
+                jacoby=jacoby,
+                beaver=beaver,
+                max_cube_value=max_cube_value,
+                incl_2ply_details=incl_2ply_details,
+            )
+            return CubeActionResult(
+                probs=None,
+                cubeless_equity=None,
+                equity_nd=dca.equity_nd,
+                equity_dt=dca.equity_dt,
+                equity_dp=dca.equity_dp,
+                should_double=dca.should_double,
+                should_take=dca.should_take,
+                optimal_equity=dca.optimal_equity,
+                optimal_action=_optimal_action(
+                    dca.should_double, dca.should_take, dca.is_beaver
+                ),
+                eval_level=dca.eval_level,
+                is_beaver=dca.is_beaver,
+                cubeless_se=None,
+                equity_nd_se=dca.equity_nd_se,
+                equity_dt_se=dca.equity_dt_se,
+                details=dca.details,
+                outcomes_nd=dca.outcomes_nd,
+                outcomes_dt=dca.outcomes_dt,
+                outcomes_optimal=dca.outcomes_optimal,
+            )
         if self._scalar_cube_strategy is not None:
             if incl_2ply_details:
                 raise ValueError("incl_2ply_details requires at least 2-ply evaluation")
@@ -1900,6 +2043,8 @@ class BgBotAnalyzer:
             selection's 1-ply screen), N = rescored at N-ply, 255 = exact
             probabilities (terminal or bearoff database).
         """
+        if self._direct_analyzer is not None:
+            raise ValueError("record_paths is not supported for direct_cubeful models")
         inner = self._analyzer
         if isinstance(inner, _CubefulAnalyzer):
             inner = inner._inner
