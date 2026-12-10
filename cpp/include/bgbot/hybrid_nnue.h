@@ -4061,8 +4061,8 @@ public:
             g44_ptr = saved->g44;
             return;
         }
-        static thread_local alignas(32) float h0_fb[256];
-        static thread_local alignas(32) float g44_fb[48];
+        alignas(32) static thread_local float h0_fb[256];
+        alignas(32) static thread_local float g44_fb[48];
         std::memcpy(h0_fb, h0_tmp, cnet->stem_pairs() * sizeof(float));
         std::memcpy(g44_fb, g44_tmp, hnfl_detail::CONTACT44_GLOBALS * sizeof(float));
         h0_ptr = h0_fb;
