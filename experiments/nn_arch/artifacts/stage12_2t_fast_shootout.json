@@ -1,0 +1,150 @@
+{
+  "n_total_boards": 4700801,
+  "n_sage_2t_crn_boards": 101773,
+  "n_hard_turns": 34000,
+  "ref_s11r3_2p_janowski_s": 16.747,
+  "candidates": {
+    "s12_2t_e56_s160_b16": {
+      "file": "s12_2t_e56_s160_b16.hnfl",
+      "kb": 1493.0,
+      "n_globals": 56,
+      "stem_pairs": 160,
+      "bottleneck": 16,
+      "train_s": 611.5,
+      "rollouts": {
+        "att_race": 18.82,
+        "bg_deep": 37.9,
+        "bg_middle": 34.58,
+        "bg_double": 34.83,
+        "pasko_bg": 43.37
+      },
+      "money_1ply_janowski": {
+        "total_pr": 2.316,
+        "checker_pr": 2.359,
+        "cube_pr": 2.094,
+        "blunders": 163,
+        "elapsed_16t_s": 2.341,
+        "by_plan": {
+          "purerace": 0.44,
+          "racing": 2.67,
+          "attacking": 2.24,
+          "priming": 2.8,
+          "anchoring": 2.7
+        }
+      },
+      "money_2ply_janowski": {
+        "total_pr": 1.458,
+        "checker_pr": 1.462,
+        "cube_pr": 1.437,
+        "blunders": 65,
+        "elapsed_16t_s": 16.263,
+        "by_plan": {
+          "purerace": 0.44,
+          "racing": 1.91,
+          "attacking": 1.41,
+          "priming": 1.52,
+          "anchoring": 1.6
+        }
+      },
+      "speedup_2p_vs_s11r3": 1.03,
+      "higher_speeds": {
+        "3P": {
+          "s11r3_s": 3.491,
+          "cand_s": 3.244,
+          "speedup": 1.08
+        },
+        "4P": {
+          "s11r3_s": 6.352,
+          "cand_s": 5.748,
+          "speedup": 1.11
+        },
+        "1T": {
+          "s11r3_s": 3.664,
+          "cand_s": 1.267,
+          "speedup": 2.89
+        },
+        "2T_c": {
+          "s11r3_s": 3.582,
+          "cand_s": 3.58,
+          "speedup": 1.0
+        },
+        "3T_c": {
+          "s11r3_s": 6.9,
+          "cand_s": 7.07,
+          "speedup": 0.98
+        }
+      }
+    },
+    "s12_2t_e88_s128_b16": {
+      "file": "s12_2t_e88_s128_b16.hnfl",
+      "kb": 1253.7,
+      "n_globals": 88,
+      "stem_pairs": 128,
+      "bottleneck": 16,
+      "train_s": 703.1,
+      "rollouts": {
+        "att_race": 19.01,
+        "bg_deep": 38.51,
+        "bg_middle": 34.94,
+        "bg_double": 35.75,
+        "pasko_bg": 44.13
+      },
+      "money_1ply_janowski": {
+        "total_pr": 2.376,
+        "checker_pr": 2.427,
+        "cube_pr": 2.113,
+        "blunders": 158,
+        "elapsed_16t_s": 2.366,
+        "by_plan": {
+          "purerace": 0.44,
+          "racing": 2.8,
+          "attacking": 2.22,
+          "priming": 3.0,
+          "anchoring": 2.73
+        }
+      },
+      "money_2ply_janowski": {
+        "total_pr": 1.436,
+        "checker_pr": 1.422,
+        "cube_pr": 1.507,
+        "blunders": 64,
+        "elapsed_16t_s": 26.272,
+        "by_plan": {
+          "purerace": 0.44,
+          "racing": 1.77,
+          "attacking": 1.37,
+          "priming": 1.64,
+          "anchoring": 1.58
+        }
+      },
+      "speedup_2p_vs_s11r3": 0.64,
+      "higher_speeds": {
+        "3P": {
+          "s11r3_s": 4.912,
+          "cand_s": 5.459,
+          "speedup": 0.9
+        },
+        "4P": {
+          "s11r3_s": 8.431,
+          "cand_s": 8.65,
+          "speedup": 0.97
+        },
+        "1T": {
+          "s11r3_s": 5.04,
+          "cand_s": 1.686,
+          "speedup": 2.99
+        },
+        "2T_c": {
+          "s11r3_s": 4.203,
+          "cand_s": 5.041,
+          "speedup": 0.83
+        },
+        "3T_c": {
+          "s11r3_s": 7.647,
+          "cand_s": 8.459,
+          "speedup": 0.9
+        }
+      }
+    }
+  }
+}

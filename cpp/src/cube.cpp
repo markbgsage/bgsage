@@ -3,13 +3,18 @@
 #include "bgbot/cube.h"
 #include "bgbot/cube_vig_ridge.h"
 #include "bgbot/cube_vig_match_fast.h"
+#include "bgbot/stage12_cube_vig_weights.h"
 #include "bgbot/cube_vig_math.h"
 #if defined(__AVX2__) && (defined(__FMA__) || defined(_MSC_VER))
 #include <immintrin.h>
+#elif defined(__ARM_NEON) || defined(__aarch64__) || defined(_M_ARM64)
+#include <arm_neon.h>
 #endif
+#include "bgbot/bearoff.h"
 #include "bgbot/board.h"
 #include "bgbot/moves.h"
 #include "bgbot/neural_net.h"
+#include "bgbot/hybrid_nnue.h"
 #include "bgbot/multipy.h"
 #include <algorithm>
 #include <cmath>
@@ -926,6 +931,7 @@ CubeDecision transferred_decision(float nd, float take, const CubeInfo& cube,
 
 #include "cube_vig_match_scores.inc"
 #include "cube_vig_match_fast.inc"
+#include "cube_vig_stage12.inc"
 
 // Truncate the live-cube recursion at the last permitted double. Its take
 // buys no recube, so its cash point is the dead doubled game's break-even
@@ -1027,6 +1033,10 @@ FittedCubeVig fitted_open_cube(const Board& board, const Probabilities& raw, con
     reference.match = {};
     reference.jacoby = reference.beaver = true;
     CubeVigTactics match_inputs;
+    stage12_vig::BoardFeatures s12_feats{};
+    const bool use_s12_vig =
+        (strategy.cube_vig_model() == CubeVigModel::BranchNet && strategy.is_stage12_funnel());
+    const uint64_t s12_id = use_s12_vig ? strategy.eval_identity() : 0;
     const CubeInfo taken = accepted_cube(cube);
     FittedCubeVig fit{};
     // Each score-dead branch has singleton bounds below. Its learned
@@ -1044,6 +1054,11 @@ FittedCubeVig fitted_open_cube(const Board& board, const Probabilities& raw, con
         }
         fit.decision.equity_dp = 1.f;
         fit.decision.should_take = true;
+    } else if (use_s12_vig) {
+        fit = stage12_vig::reference_cube_vig(board, raw, reference, s12_id,
+                                              cube.is_money() ? nullptr : &s12_feats,
+                                              need_take, &facts);
+        if (ridge_cube_vig_supported(cube)) return fit;
     } else {
         fit = reference_cube_vig(board, raw, reference, strategy.cube_vig_model(),
                                  cube.is_money() ? nullptr : &match_inputs, need_take, &facts);
@@ -1081,13 +1096,23 @@ FittedCubeVig fitted_open_cube(const Board& board, const Probabilities& raw, con
                                       : ridge_detail::EquityBounds{0.f, 0.f};
     float nd = fit.decision.equity_nd;
     if (nd_range.low < nd_range.high || (need_take && take_range.low < take_range.high)) {
-        match_fast::BoardInputs local;
-        const auto& inputs = match_fast::get_board_inputs(board, raw, match_inputs, facts,
-                                                         !need_take, local);
-        if (nd_range.low < nd_range.high)
-            nd = match_fast::branch(inputs, limits, cube, nd, nd_range);
-        if (need_take && take_range.low < take_range.high)
-            fit.take = match_fast::branch(inputs, limits, taken, fit.take, take_range);
+        if (use_s12_vig) {
+            stage12_vig::MatchBoardInputs local;
+            const auto& inputs = stage12_vig::get_match_board_inputs(
+                s12_id, board, raw, s12_feats, facts, !need_take, local);
+            if (nd_range.low < nd_range.high)
+                nd = stage12_vig::match_branch(inputs, limits, cube, nd, nd_range);
+            if (need_take && take_range.low < take_range.high)
+                fit.take = stage12_vig::match_branch(inputs, limits, taken, fit.take, take_range);
+        } else {
+            match_fast::BoardInputs local;
+            const auto& inputs = match_fast::get_board_inputs(board, raw, match_inputs, facts,
+                                                             !need_take, local);
+            if (nd_range.low < nd_range.high)
+                nd = match_fast::branch(inputs, limits, cube, nd, nd_range);
+            if (need_take && take_range.low < take_range.high)
+                fit.take = match_fast::branch(inputs, limits, taken, fit.take, take_range);
+        }
     }
     fit.take = take_range.apply(fit.take);
     fit.decision = transferred_decision(nd_range.apply(nd), fit.take, cube);

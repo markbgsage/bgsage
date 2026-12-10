@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (C) 2026 Mark Higgins
 #include "bgbot/neural_net.h"
+#include "bgbot/hybrid_nnue.h"
 #include "bgbot/board.h"
 #include "bgbot/encoding.h"
 #include <cstdlib>
@@ -2719,6 +2720,12 @@ BackgameAwarePairStrategy::BackgameAwarePairStrategy(
     categorized_backgame_ = phase_containment || (n == NUM_BACKGAME_PAIR_NNS_CATEGORIZED);
     nns_.resize(n);
     for (int i = 0; i < n; ++i) {
+        if (i == 0 && weight_paths[0].size() >= 5 &&
+            weight_paths[0].compare(weight_paths[0].size() - 5, 5, ".hnfl") == 0) {
+            hybrid_race_ = std::make_shared<HybridNNUENet>();
+            hybrid_race_->load(weight_paths[0]);
+            continue;
+        }
         int n_inputs = (i == 0) ? TESAURO_INPUTS : EXTENDED_CONTACT_INPUTS;
         nns_[i] = std::make_shared<NeuralNetwork>(hidden_sizes[i], n_inputs);
         if (!nns_[i]->load_weights(weight_paths[i]))
@@ -2833,6 +2840,11 @@ std::array<float, NN_OUTPUTS> BackgameAwarePairStrategy::probs_with_nn(
 {
     if (nn_idx >= BLENDED_SENTINEL_BASE)
         return blended_backgame_probs(board, nn_idx == BLENDED_PLAYER_BG_IDX);
+    if (nn_idx == 0 && hybrid_race_) {
+        auto probs = hybrid_race_->forward_board(board);
+        bound_nn_probs(probs, board);
+        return probs;
+    }
     const auto& nn = *nns_[nn_idx];
     std::array<float, NN_OUTPUTS> probs;
     if (nn_idx == 0) {
@@ -2874,7 +2886,13 @@ int BackgameAwarePairStrategy::best_move_index(const std::vector<Board>& candida
                                                 bool pre_move_is_race) const {
     int nn_idx = pre_move_is_race ? 0 : 6;  // fallback: purerace or att_att
     const int n = static_cast<int>(candidates.size());
-    if (n == 1) return 0;
+    if (n <= 1) return 0;
+    if (nn_idx == 0 && hybrid_race_) {
+        double eqs_stack[128];
+        std::vector<double> eqs_heap;
+        double* eqs = (n <= 128) ? eqs_stack : (eqs_heap.resize(n), eqs_heap.data());
+        return batch_evaluate_candidates_equity(candidates, candidates[0], eqs);
+    }
 
     double best_val = -1e30;
     int best_idx = 0;
@@ -2890,8 +2908,14 @@ int BackgameAwarePairStrategy::best_move_index(const std::vector<Board>& candida
 int BackgameAwarePairStrategy::best_move_index(const std::vector<Board>& candidates,
                                                 const Board& pre_move_board) const {
     const int n = static_cast<int>(candidates.size());
-    if (n == 1) return 0;
+    if (n <= 1) return 0;
     int nn_idx = select_nn_idx(pre_move_board);
+    if (nn_idx == 0 && hybrid_race_) {
+        double eqs_stack[128];
+        std::vector<double> eqs_heap;
+        double* eqs = (n <= 128) ? eqs_stack : (eqs_heap.resize(n), eqs_heap.data());
+        return batch_evaluate_candidates_equity(candidates, pre_move_board, eqs);
+    }
 
     double best_val = -1e30;
     int best_idx = 0;
@@ -2945,6 +2969,37 @@ int BackgameAwarePairStrategy::batch_evaluate_candidates_equity(
         // Blended backgame: candidates cannot share a delta-eval base (each
         // gets its own pip-ramped mix), so use the plain per-candidate loop.
         return evaluate_candidates_equity(candidates, pre_move_board, equities);
+    }
+    if (nn_idx == 0 && hybrid_race_) {
+        struct HybridTls {
+            const HybridNNUENet* net = nullptr;
+            Board base{};
+            alignas(32) float stem[512];
+            alignas(32) float inp[16];
+        };
+        static thread_local HybridTls htls;
+        if (htls.net != hybrid_race_.get() || htls.base != pre_move_board) {
+            hybrid_race_->save_stem_base(pre_move_board, htls.stem, htls.inp);
+            htls.base = pre_move_board;
+            htls.net = hybrid_race_.get();
+        }
+        double best_val = -1e30;
+        int best_idx = 0;
+        for (int i = 0; i < n; ++i) {
+            GameResult result = check_game_over(candidates[i]);
+            double val;
+            if (result != GameResult::NOT_OVER) {
+                val = terminal_equity(result);
+            } else {
+                auto out = hybrid_race_->forward_board_delta(
+                    candidates[i], htls.base, htls.stem, htls.inp);
+                bound_nn_probs(out, candidates[i]);
+                val = NeuralNetwork::compute_equity(out);
+            }
+            equities[i] = val;
+            if (val > best_val) { best_val = val; best_idx = i; }
+        }
+        return best_idx;
     }
     const auto& nn = *nns_[nn_idx];
     const int ni = nn.n_inputs();
@@ -3038,6 +3093,37 @@ int BackgameAwarePairStrategy::batch_evaluate_candidates_equity_probs(
             if (equities[i] > bv) { bv = equities[i]; bi = i; }
         }
         return bi;
+    }
+    if (nn_idx == 0 && hybrid_race_) {
+        struct HybridTls {
+            const HybridNNUENet* net = nullptr;
+            Board base{};
+            alignas(32) float stem[512];
+            alignas(32) float inp[16];
+        };
+        static thread_local HybridTls htls;
+        if (htls.net != hybrid_race_.get() || htls.base != pre_move_board) {
+            hybrid_race_->save_stem_base(pre_move_board, htls.stem, htls.inp);
+            htls.base = pre_move_board;
+            htls.net = hybrid_race_.get();
+        }
+        double best_val = -1e30;
+        int best_idx = 0;
+        for (int i = 0; i < n; ++i) {
+            GameResult result = check_game_over(candidates[i]);
+            if (result != GameResult::NOT_OVER) {
+                probs_out[i] = terminal_probs(result);
+                equities[i] = terminal_equity(result);
+            } else {
+                auto out = hybrid_race_->forward_board_delta(
+                    candidates[i], htls.base, htls.stem, htls.inp);
+                bound_nn_probs(out, candidates[i]);
+                probs_out[i] = out;
+                equities[i] = NeuralNetwork::compute_equity(out);
+            }
+            if (equities[i] > best_val) { best_val = equities[i]; best_idx = i; }
+        }
+        return best_idx;
     }
     const auto& nn = *nns_[nn_idx];
     const int ni = nn.n_inputs();
@@ -3142,6 +3228,45 @@ int BackgameAwarePairStrategy::batch_evaluate_candidates_best_prob(
         }
         if (best_probs_out) *best_probs_out = bp;
         return bi;
+    }
+    if (nn_idx == 0 && hybrid_race_) {
+        struct HybridTls {
+            const HybridNNUENet* net = nullptr;
+            Board base{};
+            alignas(32) float stem[512];
+            alignas(32) float inp[16];
+        };
+        static thread_local HybridTls htls;
+        if (htls.net != hybrid_race_.get() || htls.base != pre_move_board) {
+            hybrid_race_->save_stem_base(pre_move_board, htls.stem, htls.inp);
+            htls.base = pre_move_board;
+            htls.net = hybrid_race_.get();
+        }
+        double best_val = -1e30;
+        int best_idx = 0;
+        std::array<float, NUM_OUTPUTS> best_probs{};
+        for (int i = 0; i < n; ++i) {
+            GameResult result = check_game_over(candidates[i]);
+            std::array<float, NUM_OUTPUTS> out;
+            double val;
+            if (result != GameResult::NOT_OVER) {
+                out = terminal_probs(result);
+                val = terminal_equity(result);
+            } else {
+                out = hybrid_race_->forward_board_delta(
+                    candidates[i], htls.base, htls.stem, htls.inp);
+                bound_nn_probs(out, candidates[i]);
+                val = NeuralNetwork::compute_equity(out);
+            }
+            if (equities) equities[i] = val;
+            if (val > best_val) {
+                best_val = val;
+                best_idx = i;
+                if (best_probs_out) best_probs = out;
+            }
+        }
+        if (best_probs_out) *best_probs_out = best_probs;
+        return best_idx;
     }
     const auto& nn = *nns_[nn_idx];
     const int ni = nn.n_inputs();

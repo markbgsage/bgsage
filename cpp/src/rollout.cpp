@@ -11,6 +11,7 @@
 #include "bgbot/encoding.h"
 #include "bgbot/bearoff.h"
 #include "bgbot/neural_net.h"
+#include "bgbot/hybrid_nnue.h"
 #include <algorithm>
 #include <numeric>
 #include <random>
@@ -455,6 +456,8 @@ static std::shared_ptr<Strategy> trial_base(std::shared_ptr<Strategy> base, cons
         return base;
     if (auto s11 = std::dynamic_pointer_cast<BackgameAwarePairStrategy>(base))
         return s11->with_janowski_vig();
+    if (auto hf = std::dynamic_pointer_cast<HybridFunnelStrategy>(base))
+        return hf->with_janowski_vig();
     if (auto bearoff = std::dynamic_pointer_cast<BearoffStrategy>(base)) {
         return std::make_shared<BearoffStrategy>(trial_base(bearoff->shared_base(), config), &bearoff->db());
     }
@@ -607,7 +610,8 @@ static int shared_board_move(const Strategy& strat, const std::vector<Board>& ca
     if (count > 1 && fitted_cube_vig_supported(cubes[0], strat.cube_vig_model())) {
         const Strategy& checker = typeid(strat) == typeid(BearoffStrategy)
             ? static_cast<const BearoffStrategy&>(strat).base() : strat;
-        if (typeid(checker) == typeid(BackgameAwarePairStrategy)) count = 1;
+        if (typeid(checker) == typeid(BackgameAwarePairStrategy) ||
+            typeid(checker) == typeid(HybridFunnelStrategy)) count = 1;
     }
     std::array<int, 4> picks{};
     strat.best_move_index_cubeful_multi(candidates, board, cubes, count, cube_x, picks.data());
@@ -2955,6 +2959,10 @@ static void bound_rollout_probs(RolloutResult& result, const Board& board, const
     if (const auto* model = dynamic_cast<const BackgameAwarePairStrategy*>(&base)) {
         const auto raw = result.mean_probs;
         model->bound_nn_probs(result.mean_probs, board);
+        if (result.mean_probs != raw) result.equity = compute_equity(result.mean_probs);
+    } else if (const auto* hf = dynamic_cast<const HybridFunnelStrategy*>(&base)) {
+        const auto raw = result.mean_probs;
+        hf->bound_nn_probs(result.mean_probs, board);
         if (result.mean_probs != raw) result.equity = compute_equity(result.mean_probs);
     }
 }

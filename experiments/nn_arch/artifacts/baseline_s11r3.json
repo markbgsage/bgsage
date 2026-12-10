@@ -1,0 +1,173 @@
+{
+  "model": "stage11r3",
+  "micro_timings_ns": {
+    "n_contact_decisions": 2000,
+    "n_contact_candidates": 47263,
+    "n_race_decisions": 2000,
+    "n_race_candidates": 30859,
+    "encode_tesauro_196_ns": 48.494,
+    "encode_extended_244_ns": 470.19,
+    "nn_forward_196x100_ns": 259.786,
+    "nn_forward_244x400_ns": 946.64,
+    "sibling_delta_196x100_per_cand_ns": 152.1712304352053,
+    "sibling_delta_244x400_per_cand_ns": 852.3334532297993,
+    "s11r3_contact_bmi_per_cand_ns": 1422.9464909125531,
+    "s11r3_race_bmi_per_cand_ns": 329.0361968955572
+  },
+  "bm_benchmarks": {
+    "contact": {
+      "er_1ply": 9.349,
+      "n_scenarios": 107484,
+      "time_1t_s": 3.6941,
+      "time_16t_s": 0.3949
+    },
+    "crashed": {
+      "er_1ply": 5.876,
+      "n_scenarios": 100000,
+      "time_1t_s": 2.752,
+      "time_16t_s": 0.2788
+    },
+    "purerace": {
+      "er_1ply": 1.027,
+      "n_scenarios": 111008,
+      "time_1t_s": 0.8337,
+      "time_16t_s": 0.0836
+    },
+    "racing": {
+      "er_1ply": 5.139,
+      "n_scenarios": 72488,
+      "time_1t_s": 1.0817,
+      "time_16t_s": 0.1837
+    },
+    "attacking": {
+      "er_1ply": 7.977,
+      "n_scenarios": 45727,
+      "time_1t_s": 1.3213,
+      "time_16t_s": 0.1709
+    },
+    "priming": {
+      "er_1ply": 8.376,
+      "n_scenarios": 39630,
+      "time_1t_s": 1.823,
+      "time_16t_s": 0.2357
+    },
+    "anchoring": {
+      "er_1ply": 10.539,
+      "n_scenarios": 49639,
+      "time_1t_s": 1.8488,
+      "time_16t_s": 0.2072
+    },
+    "contact_sub10": {
+      "n": 10749,
+      "er_1ply": 9.201,
+      "time_1ply_16t_s": 0.0453,
+      "er_2ply": 7.49,
+      "time_2ply_16t_s": 0.9026
+    },
+    "purerace_sub10": {
+      "n": 11101,
+      "er_1ply": 0.967,
+      "time_1ply_16t_s": 0.0087,
+      "er_2ply": 1.079,
+      "time_2ply_16t_s": 0.3684
+    }
+  },
+  "money_benchmark": {
+    "1ply": {
+      "total_pr": 2.3814,
+      "checker_pr": 2.4795,
+      "cube_pr": 1.8741,
+      "by_game_plan": {
+        "purerace": {
+          "pr": 0.4687900273037972,
+          "n": 1990,
+          "checker_n": 1816,
+          "cube_n": 174,
+          "error": 1.8657843086691128,
+          "blunders": 1
+        },
+        "racing": {
+          "pr": 2.8052901987262007,
+          "n": 3629,
+          "checker_n": 3120,
+          "cube_n": 509,
+          "error": 20.360796262354764,
+          "blunders": 42
+        },
+        "attacking": {
+          "pr": 2.3075284623708585,
+          "n": 5457,
+          "checker_n": 4111,
+          "cube_n": 1346,
+          "error": 25.18436563831555,
+          "blunders": 49
+        },
+        "priming": {
+          "pr": 2.9819810128156523,
+          "n": 3192,
+          "checker_n": 2453,
+          "cube_n": 739,
+          "error": 19.036966785815125,
+          "blunders": 45
+        },
+        "anchoring": {
+          "pr": 2.6121868679724787,
+          "n": 3267,
+          "checker_n": 3193,
+          "cube_n": 74,
+          "error": 17.068028995332174,
+          "blunders": 23
+        }
+      },
+      "time_16t_s": 4.345
+    },
+    "2ply": {
+      "total_pr": 1.46,
+      "checker_pr": 1.499,
+      "cube_pr": 1.2583,
+      "by_game_plan": {
+        "purerace": {
+          "pr": 0.3978675655629007,
+          "n": 1990,
+          "checker_n": 1816,
+          "cube_n": 174,
+          "error": 1.5835129109403447,
+          "blunders": 1
+        },
+        "racing": {
+          "pr": 1.7236751672816715,
+          "n": 3629,
+          "checker_n": 3120,
+          "cube_n": 509,
+          "error": 12.51043436413037,
+          "blunders": 14
+        },
+        "attacking": {
+          "pr": 1.3447671174605178,
+          "n": 5457,
+          "checker_n": 4111,
+          "cube_n": 1346,
+          "error": 14.676788319964093,
+          "blunders": 15
+        },
+        "priming": {
+          "pr": 1.6131716039336972,
+          "n": 3192,
+          "checker_n": 2453,
+          "cube_n": 739,
+          "error": 10.298487519512722,
+          "blunders": 15
+        },
+        "anchoring": {
+          "pr": 1.8569727735357922,
+          "n": 3267,
+          "checker_n": 3193,
+          "cube_n": 74,
+          "error": 12.133460102282866,
+          "blunders": 11
+        }
+      },
+      "time_16t_s": 30.147
+    }
+  }
+}

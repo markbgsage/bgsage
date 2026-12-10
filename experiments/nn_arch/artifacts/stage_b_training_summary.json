@@ -1,0 +1,103 @@
+{
+  "models": {
+    "race_fast_s96_b32_1b": {
+      "params": 163276,
+      "kb": 634.3,
+      "train_s": 40.7,
+      "er": 7.04,
+      "decision_loss_x1000": 0.682,
+      "wrong_pct": 20.0,
+      "prob_mae_W": 0.0017,
+      "prob_mae_Gw": 0.0012,
+      "prob_mae_Gl": 0.0025
+    },
+    "race_acc_s128_b32_1b": {
+      "params": 218060,
+      "kb": 847.3,
+      "train_s": 43.4,
+      "er": 6.83,
+      "decision_loss_x1000": 0.765,
+      "wrong_pct": 21.16,
+      "prob_mae_W": 0.0017,
+      "prob_mae_Gw": 0.0011,
+      "prob_mae_Gl": 0.0021
+    },
+    "cont_turbo_1h_s96_b32_1b": {
+      "params": 169420,
+      "kb": 658.3,
+      "train_s": 145.9,
+      "er": 30.17,
+      "decision_loss_x1000": 5.821,
+      "wrong_pct": 33.72,
+      "prob_mae_W": 0.0106,
+      "prob_mae_Gw": 0.0067,
+      "prob_mae_Gl": 0.0101
+    },
+    "cont_turbo_6h_s96_b32_1b": {
+      "params": 207240,
+      "kb": 795.9,
+      "train_s": 257.7,
+      "er": 28.51,
+      "decision_loss_x1000": 5.5,
+      "wrong_pct": 33.69,
+      "prob_mae_W": 0.01,
+      "prob_mae_Gw": 0.0063,
+      "prob_mae_Gl": 0.0097
+    },
+    "cont_fast_1h_s128_b32_2b": {
+      "params": 227948,
+      "kb": 885.7,
+      "train_s": 167.0,
+      "er": 26.65,
+      "decision_loss_x1000": 4.859,
+      "wrong_pct": 31.23,
+      "prob_mae_W": 0.0087,
+      "prob_mae_Gw": 0.0061,
+      "prob_mae_Gl": 0.0099
+    },
+    "cont_fast_6h_s128_b32_2b": {
+      "params": 288648,
+      "kb": 1108.9,
+      "train_s": 298.9,
+      "er": 24.93,
+      "decision_loss_x1000": 4.593,
+      "wrong_pct": 31.09,
+      "prob_mae_W": 0.008,
+      "prob_mae_Gw": 0.0057,
+      "prob_mae_Gl": 0.0094
+    },
+    "cont_strong_1h_s160_b64_2b": {
+      "params": 307404,
+      "kb": 1194.3,
+      "train_s": 162.8,
+      "er": 23.09,
+      "decision_loss_x1000": 3.821,
+      "wrong_pct": 28.62,
+      "prob_mae_W": 0.0079,
+      "prob_mae_Gw": 0.0054,
+      "prob_mae_Gl": 0.0082
+    },
+    "cont_strong_6h_s160_b64_2b": {
+      "params": 495624,
+      "kb": 1909.4,
+      "train_s": 298.1,
+      "er": 22.27,
+      "decision_loss_x1000": 3.827,
+      "wrong_pct": 28.67,
+      "prob_mae_W": 0.0074,
+      "prob_mae_Gw": 0.005,
+      "prob_mae_Gl": 0.008
+    },
+    "cont_fast228_6h_s128_b32_2b": {
+      "params": 131976,
+      "kb": 496.9,
+      "train_s": 307.1,
+      "er": 27.52,
+      "decision_loss_x1000": 4.645,
+      "wrong_pct": 30.58,
+      "prob_mae_W": 0.0087,
+      "prob_mae_Gw": 0.0061,
+      "prob_mae_Gl": 0.0103
+    }
+  }
+}

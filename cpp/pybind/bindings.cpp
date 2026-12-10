@@ -26,6 +26,7 @@
 #include "bgbot/game.h"
 #include "bgbot/encoding.h"
 #include "bgbot/neural_net.h"
+#include "bgbot/hybrid_nnue.h"
 #include "bgbot/training.h"
 #include "bgbot/multipy.h"
 #include "bgbot/rollout.h"
@@ -454,8 +455,10 @@ static std::shared_ptr<Strategy> make_strategy_from_type(
         return std::make_shared<BackgameAwarePairStrategy>(weight_paths, hidden_sizes);
     if (strategy_type == "backgame_pair_phased")
         return std::make_shared<BackgameAwarePairStrategy>(weight_paths, hidden_sizes, true, mode);
+    if (strategy_type == "hybrid_funnel")
+        return std::make_shared<HybridFunnelStrategy>(weight_paths, hidden_sizes, mode);
     throw std::invalid_argument("Unknown strategy type: " + strategy_type +
-        ". Valid types: 5nn, pair, backgame_pair, backgame_pair_phased");
+        ". Valid types: 5nn, pair, backgame_pair, backgame_pair_phased, hybrid_funnel");
 }
 
 PYBIND11_MODULE(bgbot_cpp, m) {
@@ -4759,10 +4762,43 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 CubeInfo ci{inp.cube_value, inp.owner, inp.match, -1.0f, jacoby, beaver, inp.max_cube_value};
                 const auto mode = strategy_1ply.cube_vig_model();
                 const auto* bearoff = dynamic_cast<const BearoffStrategy*>(&strategy_1ply);
+                const Strategy* unwrapped = bearoff ? &bearoff->base() : &strategy_1ply;
                 const auto* s11 = mode == CubeVigModel::BranchNet
-                    ? dynamic_cast<const BackgameAwarePairStrategy*>(bearoff ? &bearoff->base() : &strategy_1ply)
+                    ? dynamic_cast<const BackgameAwarePairStrategy*>(unwrapped)
+                    : nullptr;
+                const auto* hf = mode == CubeVigModel::BranchNet
+                    ? dynamic_cast<const HybridFunnelStrategy*>(unwrapped)
                     : nullptr;
                 const int parent_net = s11 ? s11->nn_index_for(inp.board) : -1;
+                if (hf) {
+                    const BearoffDB* bdb = bearoff ? &bearoff->db() : nullptr;
+                    std::vector<std::array<float, NUM_OUTPUTS>> mover_p(candidates.size());
+                    std::vector<std::array<float, NUM_OUTPUTS>> canon_p(candidates.size());
+                    hf->evaluate_1ply_candidates_with_canonical(
+                        candidates, inp.board, bdb, mover_p.data(), canon_p.data());
+                    const bool use_fitted = fitted_cube_vig_supported(ci, mode);
+                    const bool dead = cube_is_dead(ci) || (!ci.is_money() && ci.match.is_crawford);
+                    for (size_t j = 0; j < candidates.size(); ++j) {
+                        const Board& endpoint = candidates[j];
+                        auto post_probs = mover_p[j];
+                        float cf_eq;
+                        if (!use_fitted) {
+                            cf_eq = evaluate_checker_vig_1ply(endpoint, post_probs, ci, strategy_1ply);
+                        } else if (dead || canon_p[j] == post_probs) {
+                            cf_eq = checker_vig_from_endpoint_probs(endpoint, post_probs, ci, strategy_1ply);
+                        } else {
+                            // Plan-crossing candidate: price vig on canonical probs without re-running contact_net_!
+                            const auto next_ci = flip_cube_perspective(ci);
+                            const bool legal = can_double(next_ci);
+                            auto fit = fitted_cube_vig(flip(endpoint), invert_probs(canon_p[j]), next_ci, strategy_1ply, legal);
+                            if (!legal) fit.decision.optimal_equity = fit.decision.equity_nd;
+                            if (fit.exact_outcome)
+                                post_probs = terminal_probs(static_cast<GameResult>(-fit.exact_outcome));
+                            cf_eq = fitted_checker_equity(endpoint, ci, cube_vig_cubeless(post_probs, ci, mode), fit);
+                        }
+                        scored[j] = {endpoint, post_probs, cube_vig_cubeless(post_probs, ci, mode), cf_eq};
+                    }
+                } else {
                 for (size_t j = 0; j < candidates.size(); ++j) {
                     const Board& endpoint = candidates[j];
                     std::array<float, NUM_OUTPUTS> post_probs;
@@ -4789,6 +4825,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                         ? checker_vig_from_endpoint_probs(endpoint, post_probs, ci, strategy_1ply)
                         : evaluate_checker_vig_1ply(endpoint, post_probs, ci, strategy_1ply);
                     scored[j] = {endpoint, post_probs, cube_vig_cubeless(post_probs, ci, mode), cf_eq};
+                }
                 }
 
                 std::stable_sort(scored.begin(), scored.end(),
@@ -5075,14 +5112,23 @@ PYBIND11_MODULE(bgbot_cpp, m) {
         // Root-routing controls, forwarded to the wrapped pair strategy (the
         // analyzer hands out its 1-ply strategy wrapped in this class).
         .def("set_root_pinned", [](BearoffStrategy& self, std::vector<int> nn_indices) {
-            auto* bg = dynamic_cast<BackgameAwarePairStrategy*>(
-                const_cast<Strategy*>(&self.base()));
-            if (!bg) throw std::runtime_error("wrapped strategy has no root routing");
-            bg->set_root_pinned(std::move(nn_indices));
+            Strategy* base = const_cast<Strategy*>(&self.base());
+            if (auto* bg = dynamic_cast<BackgameAwarePairStrategy*>(base)) {
+                bg->set_root_pinned(std::move(nn_indices));
+                return;
+            }
+            if (auto* hf = dynamic_cast<HybridFunnelStrategy*>(base)) {
+                hf->set_root_pinned(std::move(nn_indices));
+                return;
+            }
+            throw std::runtime_error("wrapped strategy has no root routing");
         }, py::arg("nn_indices"))
         .def("root_pinned", [](const BearoffStrategy& self) {
-            auto* bg = dynamic_cast<const BackgameAwarePairStrategy*>(&self.base());
-            return bg ? bg->root_pinned() : std::vector<int>{};
+            if (auto* bg = dynamic_cast<const BackgameAwarePairStrategy*>(&self.base()))
+                return bg->root_pinned();
+            if (auto* hf = dynamic_cast<const HybridFunnelStrategy*>(&self.base()))
+                return hf->root_pinned();
+            return std::vector<int>{};
         })
         .def("root_pin_for", [](const BearoffStrategy& self, const std::vector<int>& root) {
             return self.root_pin_for(list_to_board(root));
@@ -5409,6 +5455,36 @@ PYBIND11_MODULE(bgbot_cpp, m) {
         }, "Return the NN index the strategy uses for a board position "
            "(17/18 = backgame; 21/22 = blended backgame on hybrid models).",
            py::arg("board"));
+
+    py::class_<HybridFunnelStrategy, Strategy, std::shared_ptr<HybridFunnelStrategy>>(m, "HybridFunnelStrategy")
+        .def(py::init([](const std::vector<std::string>& paths, const std::vector<int>& hidden,
+                         const std::string& cube_vig) {
+                 const auto mode = parse_cube_vig_model(cube_vig, "hybrid_funnel");
+                 return std::make_shared<HybridFunnelStrategy>(paths, hidden, mode);
+             }),
+             py::arg("weight_paths"), py::arg("hidden_sizes") = std::vector<int>{},
+             py::arg("cube_vig") = "branch_net",
+             "Create Stage 12 HybridNNUE-Funnel strategy ([purerace.hnfl, contact_6h.hnfl]).")
+        .def("evaluate_board", [](HybridFunnelStrategy& self,
+                                  const std::vector<int>& board,
+                                  const std::vector<int>& pre_move_board) {
+            auto b = list_to_board(board);
+            auto pmb = list_to_board(pre_move_board);
+            auto probs = self.evaluate_probs(b, pmb);
+            double eq = NeuralNetwork::compute_equity(probs);
+            py::dict result;
+            result["probs"] = probs;
+            result["equity"] = eq;
+            return result;
+        }, py::arg("board"), py::arg("pre_move_board"))
+        .def("set_root_pinned", &HybridFunnelStrategy::set_root_pinned, py::arg("nn_indices"))
+        .def("root_pinned", [](const HybridFunnelStrategy& self) { return self.root_pinned(); })
+        .def("root_pin_for", [](const HybridFunnelStrategy& self, const std::vector<int>& root) {
+            return self.root_pin_for(list_to_board(root));
+        }, py::arg("root"))
+        .def("select_head_idx", [](const HybridFunnelStrategy& self, const std::vector<int>& board) {
+            return self.head_index_for(list_to_board(board));
+        }, py::arg("board"));
 
     // --- Stage 9 scoring ---
     m.def("score_benchmarks_stage9", [](const ScenarioSet& ss,

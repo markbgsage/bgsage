@@ -1,0 +1,173 @@
+{
+  "encoder_timings_ns": {
+    "raw28_ns": 61.59,
+    "fast_o1_24_ns": 78.09,
+    "tesauro_196_ns": 91.67,
+    "extended_244_ns": 639.6
+  },
+  "purerace_shootout": {
+    "S11R3_net00_baseline": {
+      "params": 20301,
+      "er": 9.11,
+      "decision_loss_x1000": 0.816,
+      "wrong_pct": 20.26,
+      "prob_mae_W": 0.0017,
+      "prob_mae_Gw": 0.0017,
+      "prob_mae_Gl": 0.0039
+    },
+    "PR_1L_100_Sigmoid_Modern": {
+      "params": 20306,
+      "val_er": 16.58,
+      "train_s": 34.2,
+      "er": 17.14,
+      "decision_loss_x1000": 0.974,
+      "wrong_pct": 18.67,
+      "prob_mae_W": 0.0019,
+      "prob_mae_Gw": 0.0033,
+      "prob_mae_Gl": 0.0097
+    },
+    "PR_NNUE_Raw28_64p_QAT": {
+      "params": 106262,
+      "val_er": 8.73,
+      "train_s": 60.1,
+      "er": 9.36,
+      "decision_loss_x1000": 0.956,
+      "wrong_pct": 22.42,
+      "prob_mae_W": 0.0021,
+      "prob_mae_Gw": 0.0018,
+      "prob_mae_Gl": 0.0032
+    },
+    "PR_NNUE_Raw28_128p_QAT": {
+      "params": 217638,
+      "val_er": 6.98,
+      "train_s": 53.3,
+      "er": 7.92,
+      "decision_loss_x1000": 0.876,
+      "wrong_pct": 21.45,
+      "prob_mae_W": 0.0017,
+      "prob_mae_Gw": 0.0015,
+      "prob_mae_Gl": 0.0026
+    },
+    "PR_NNUE_FastO1_128p_QAT": {
+      "params": 223782,
+      "val_er": 6.63,
+      "train_s": 38.1,
+      "er": 7.31,
+      "decision_loss_x1000": 0.792,
+      "wrong_pct": 20.74,
+      "prob_mae_W": 0.0017,
+      "prob_mae_Gw": 0.0013,
+      "prob_mae_Gl": 0.0024
+    },
+    "PR_DiceConv1D_48c": {
+      "params": 114790,
+      "val_er": 7.26,
+      "train_s": 48.6,
+      "er": 7.68,
+      "decision_loss_x1000": 0.808,
+      "wrong_pct": 20.56,
+      "prob_mae_W": 0.0017,
+      "prob_mae_Gw": 0.0014,
+      "prob_mae_Gl": 0.0026
+    }
+  },
+  "contact_att_race_shootout": {
+    "S11R3_net05_baseline": {
+      "params": 99849,
+      "er": 21.77,
+      "decision_loss_x1000": 3.811,
+      "wrong_pct": 26.3,
+      "prob_mae_W": 0.0076,
+      "prob_mae_Gw": 0.0047,
+      "prob_mae_Gl": 0.0081
+    },
+    "CT_1L_400_Sigmoid_Modern": {
+      "params": 100406,
+      "val_er": 25.84,
+      "train_s": 53.5,
+      "er": 24.18,
+      "decision_loss_x1000": 4.076,
+      "wrong_pct": 25.66,
+      "prob_mae_W": 0.0085,
+      "prob_mae_Gw": 0.0058,
+      "prob_mae_Gl": 0.0089
+    },
+    "CT_NNUE_Raw28_256p_QAT": {
+      "params": 443830,
+      "val_er": 24.96,
+      "train_s": 96.4,
+      "er": 22.98,
+      "decision_loss_x1000": 5.181,
+      "wrong_pct": 29.24,
+      "prob_mae_W": 0.008,
+      "prob_mae_Gw": 0.0061,
+      "prob_mae_Gl": 0.0071
+    },
+    "CT_NNUE_FastO1_192p_QAT": {
+      "params": 334502,
+      "val_er": 25.77,
+      "train_s": 120.8,
+      "er": 23.01,
+      "decision_loss_x1000": 5.0,
+      "wrong_pct": 28.53,
+      "prob_mae_W": 0.0083,
+      "prob_mae_Gw": 0.0064,
+      "prob_mae_Gl": 0.0072
+    },
+    "CT_NNUE_FastO1_256p_QAT": {
+      "params": 456118,
+      "val_er": 24.45,
+      "train_s": 114.7,
+      "er": 22.57,
+      "decision_loss_x1000": 4.596,
+      "wrong_pct": 27.31,
+      "prob_mae_W": 0.0078,
+      "prob_mae_Gw": 0.0059,
+      "prob_mae_Gl": 0.0071
+    },
+    "CT_DiceConv1D_64c": {
+      "params": 196934,
+      "val_er": 23.56,
+      "train_s": 174.8,
+      "er": 20.97,
+      "decision_loss_x1000": 3.909,
+      "wrong_pct": 24.82,
+      "prob_mae_W": 0.0075,
+      "prob_mae_Gw": 0.006,
+      "prob_mae_Gl": 0.007
+    },
+    "CT_Ext244_Pairwise_128p_QAT": {
+      "params": 73254,
+      "val_er": 28.19,
+      "train_s": 145.0,
+      "er": 26.1,
+      "decision_loss_x1000": 4.656,
+      "wrong_pct": 26.97,
+      "prob_mae_W": 0.0087,
+      "prob_mae_Gw": 0.0075,
+      "prob_mae_Gl": 0.0094
+    },
+    "CT_Ext244_Pairwise_192p_QAT": {
+      "params": 117558,
+      "val_er": 23.25,
+      "train_s": 126.0,
+      "er": 22.35,
+      "decision_loss_x1000": 4.255,
+      "wrong_pct": 26.45,
+      "prob_mae_W": 0.0074,
+      "prob_mae_Gw": 0.0058,
+      "prob_mae_Gl": 0.008
+    },
+    "CT_Ext244_ResGated_256d": {
+      "params": 460550,
+      "val_er": 15.46,
+      "train_s": 116.2,
+      "er": 15.26,
+      "decision_loss_x1000": 2.156,
+      "wrong_pct": 20.25,
+      "prob_mae_W": 0.0049,
+      "prob_mae_Gw": 0.0038,
+      "prob_mae_Gl": 0.0061
+    }
+  }
+}

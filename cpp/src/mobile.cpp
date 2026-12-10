@@ -6,6 +6,7 @@
 #include "bgbot/cube.h"
 #include "bgbot/moves.h"
 #include "bgbot/neural_net.h"
+#include "bgbot/hybrid_nnue.h"
 #include "bgbot/pubeval.h"
 #include <algorithm>
 #include <chrono>
@@ -63,14 +64,18 @@ extern "C" BgsageMobileEngine* bgsage_mobile_create(const char* type,
 extern "C" BgsageMobileEngine* bgsage_mobile_create_with_cube_vig(const char* type,
     const char* const* paths, const int* hidden, int count, const char* bearoff, const char* cube_vig) {
     try {
-        if(!type || !paths || !hidden || !bearoff || !cube_vig || count<5 || count>32)
+        if(!type || !paths || !hidden || !bearoff || !cube_vig)
+            throw std::invalid_argument("invalid model configuration");
+        const std::string t(type);
+        const bool count_ok = (t == "hybrid_funnel") ? (count == 2) : (count >= 5 && count <= 32);
+        if(!count_ok)
             throw std::invalid_argument("invalid model configuration");
         const auto mode=parse_cube_vig_model(cube_vig,type);
         auto e=std::make_unique<BgsageMobileEngine>();
         std::vector<std::string> p; std::vector<int> h;
         for(int i=0;i<count;++i) { if(!paths[i] || hidden[i]<1 || hidden[i]>4096) throw std::invalid_argument("invalid model asset"); p.emplace_back(paths[i]); h.push_back(hidden[i]); }
-        const std::string t(type);
-        if(t=="backgame_pair_phased") e->base=std::make_shared<BackgameAwarePairStrategy>(p,h,true,mode);
+        if(t=="hybrid_funnel") e->base=std::make_shared<HybridFunnelStrategy>(p,h,mode);
+        else if(t=="backgame_pair_phased") e->base=std::make_shared<BackgameAwarePairStrategy>(p,h,true,mode);
         else if(t=="backgame_pair") e->base=std::make_shared<BackgameAwarePairStrategy>(p,h);
         else if(t=="pair") e->base=std::make_shared<GamePlanPairStrategy>(p,h);
         else if(t=="5nn") e->base=std::make_shared<GamePlanStrategy>(p,h);

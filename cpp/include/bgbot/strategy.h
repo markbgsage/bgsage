@@ -142,6 +142,9 @@ public:
     // Fixed per evaluator so instances and their subtree caches stay independent.
     virtual CubeVigModel cube_vig_model() const { return CubeVigModel::Janowski; }
 
+    // Fast vtable dispatch for Stage 12 cube-vig (avoids RTTI dynamic_cast on N-ply leaves).
+    virtual bool is_stage12_funnel() const { return false; }
+
     // Identity of the underlying evaluator, used to key shared evaluation
     // caches (the cubeful evaluation engine's per-thread cache). Wrappers
     // that change results also include their configuration in the key.
@@ -259,6 +262,20 @@ public:
         const Board& pre_move_board,
         double* equities,
         std::array<float, NUM_OUTPUTS>* best_probs_out) const;
+
+    // Indexed candidate-batch hook for N-ply tree search (cube_eval.cpp::eval_each_impl).
+    // Evaluates cands[idxs[0..n-1]] into out[idxs[j]] from the shared pre-roll search
+    // node (node_board, unique node_id, recursion node_depth). Default loops over
+    // candidates calling evaluate_probs(c, is_race(c)).
+    virtual void evaluate_indexed_candidates_probs(
+        const std::vector<Board>& cands,
+        const int* idxs,
+        int n,
+        const Board& node_board,
+        uint64_t node_id,
+        int node_depth,
+        std::array<float, NUM_OUTPUTS>* out,
+        int pinned = -1) const;
 
 private:
     static uint64_t next_eval_id() {

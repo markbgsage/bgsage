@@ -1,0 +1,38 @@
+{
+  "kb": 1493.0,
+  "rollouts": {
+    "att_race": 18.38,
+    "bg_deep": 37.61,
+    "bg_middle": 34.59,
+    "bg_double": 35.1,
+    "pasko_bg": 44.0
+  },
+  "money_1ply_janowski": {
+    "total_pr": 2.371,
+    "checker_pr": 2.405,
+    "cube_pr": 2.194,
+    "blunders": 165,
+    "elapsed_16t_s": 2.231,
+    "by_plan": {
+      "purerace": 0.44,
+      "racing": 2.88,
+      "attacking": 2.31,
+      "priming": 2.8,
+      "anchoring": 2.66
+    }
+  },
+  "money_2ply_janowski": {
+    "total_pr": 1.337,
+    "checker_pr": 1.336,
+    "cube_pr": 1.343,
+    "blunders": 42,
+    "elapsed_16t_s": 22.028,
+    "by_plan": {
+      "purerace": 0.44,
+      "racing": 1.58,
+      "attacking": 1.29,
+      "priming": 1.44,
+      "anchoring": 1.59
+    }
+  }
+}

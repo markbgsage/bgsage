@@ -77,6 +77,37 @@ constexpr int cube_tactical_index(int full_index) {
     return full_index < 122 ? full_index - 96 : full_index - 192;
 }
 CubeVigTactics compute_cube_vig_tactics(const Board& board);
+void fill_cube_vig_tactics(const Board& board, float* out52);
+
+// Stage 12 HybridNNUE-Funnel contact globals (52 exact contact_aux tactical inputs
+// + 4 race/prime summary globals = 56 floats, multiple of 8 for AVX2).
+constexpr int EXT56_GLOBALS = 56;
+// Stage 12 Gen-2 extended contact globals: EXT56 + 32 exact 21-roll constructive
+// 2-die bitboard tactical globals (16 player + 16 opponent = 88 floats, multiple of 8).
+constexpr int EXT88_GLOBALS = 88;
+struct ContactAux56Meta {
+    int p_on = 0;
+    int o_on = 0;
+    int p_pips = 0;
+    int o_pips = 0;
+    unsigned p_made = 0;
+    unsigned o_made_in_p_view = 0;
+    int front_in_opp_view = 0; // 25 - smallest point > 0 with player checker (0 if none)
+};
+ContactAux56Meta compute_contact_aux_56(
+    const Board& board, float* out56, bool save_checker_tactics = false);
+ContactAux56Meta compute_contact_aux_56_delta(
+    const Board& board, const Board& base, uint32_t changed_mask24,
+    const float* saved_aux56, int base_front_in_opp_view,
+    float* out56, bool save_checker_tactics = false);
+ContactAux56Meta compute_contact_aux_88(
+    const Board& board, float* out88, bool save_checker_tactics = false);
+ContactAux56Meta compute_contact_aux_88_delta(
+    const Board& board, const Board& base, uint32_t changed_mask24,
+    const float* saved_aux88, int base_front_in_opp_view,
+    float* out88, bool save_checker_tactics = false);
+void compute_constructive16_for_test(
+    const Board& board, float* player16, float* opponent16, bool force_scalar = false);
 
 // --- Helper functions for extended encoding ---
 // These are exposed for testing/validation.

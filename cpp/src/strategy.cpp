@@ -5,6 +5,7 @@
 #include "bgbot/cube.h"        // for cube-aware checker scoring
 #include "bgbot/encoding.h"
 #include "bgbot/neural_net.h"
+#include "bgbot/hybrid_nnue.h"
 #include <limits>
 #include <algorithm>
 #include <stdexcept>
@@ -17,8 +18,8 @@ CubeVigModel parse_cube_vig_model(std::string_view name, std::string_view strate
     if (name == "janowski") return CubeVigModel::Janowski;
     if (name != "ridge" && name != "branch_net")
         throw std::invalid_argument("cube_vig must be 'janowski', 'ridge', or 'branch_net'");
-    if (strategy_type != "backgame_pair_phased")
-        throw std::invalid_argument("Fitted cube vig requires a phased S11 strategy");
+    if (strategy_type != "backgame_pair_phased" && strategy_type != "hybrid_funnel")
+        throw std::invalid_argument("Fitted cube vig requires a phased S11 or Stage 12 strategy");
     return name == "ridge" ? CubeVigModel::Ridge : CubeVigModel::BranchNet;
 }
 
@@ -100,7 +101,8 @@ void Strategy::best_move_index_cubeful_multi(
     // then score the next cube decision for each cube state.
     const int n = static_cast<int>(candidates.size());
     std::vector<std::array<float, NUM_OUTPUTS>> probs_per(n);
-    if (typeid(*this) == typeid(BackgameAwarePairStrategy)) {
+    if (typeid(*this) == typeid(BackgameAwarePairStrategy) ||
+        typeid(*this) == typeid(HybridFunnelStrategy)) {
         // Siblings share their pre-move network and hidden-layer base. The
         // batch writes both arrays, even though only probabilities rank moves.
         thread_local std::vector<double> equities;
@@ -224,6 +226,22 @@ int Strategy::batch_evaluate_candidates_best_prob(
     }
     if (best_probs_out) *best_probs_out = best_probs;
     return best_idx;
+}
+
+void Strategy::evaluate_indexed_candidates_probs(
+    const std::vector<Board>& cands,
+    const int* idxs,
+    int n,
+    const Board& /*node_board*/,
+    uint64_t /*node_id*/,
+    int /*node_depth*/,
+    std::array<float, NUM_OUTPUTS>* out,
+    int /*pinned*/) const
+{
+    for (int j = 0; j < n; ++j) {
+        const Board& c = cands[idxs[j]];
+        out[idxs[j]] = evaluate_probs(c, is_race(c));
+    }
 }
 
 } // namespace bgbot

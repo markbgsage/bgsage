@@ -63,6 +63,7 @@ sdist.exclude = [
     "experiments/cube_vig/artifacts/",
     "experiments/cube_vig/artifacts_rule_transfer/",
     "experiments/cube_vig/artifacts_match_fast/",
+    "experiments/nn_arch/",
     "assets/",
     "scripts/",
     "tests/",
@@ -76,6 +77,7 @@ sdist.include = [
     "models/sl_s11_*.weights.best",
     "models/sl_s11r_*.weights.best",
     "models/sl_s11r3_*.weights.best",
+    "models/sl_s12_*.hnfl",
 ]
 
 # ---------------------------------------------------------------------------

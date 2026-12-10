@@ -1,0 +1,32 @@
+{
+  "race_hnfl": "sl_s12_purerace.hnfl",
+  "contact_hnfl": "sl_s12_contact_20h.hnfl",
+  "elapsed_s": 126.03,
+  "unlimited": {
+    "selected": {
+      "width": 16,
+      "lam_jac": 2.5,
+      "wd_board": 0.18,
+      "epoch": 15,
+      "grad_rms": 0.004088
+    },
+    "janowski_val_rmse": 0.02833,
+    "janowski_test_rmse": 0.029277,
+    "val_rmse": 0.020276,
+    "test_rmse": 0.019967,
+    "test_race_rmse": 0.009387,
+    "test_contact_rmse": 0.021548
+  },
+  "match": {
+    "selected": {
+      "widths": [
+        64,
+        32
+      ],
+      "epoch": 70,
+      "val_score": 0.016487
+    },
+    "heldout_rollout_rmse": {}
+  },
+  "header_kb": 326.3
+}

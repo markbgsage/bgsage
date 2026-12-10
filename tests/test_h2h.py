@@ -229,3 +229,25 @@ def test_run_keeps_simulation_payoffs_and_reports_paired_sample_se(monkeypatch, 
     expected = sqrt((variance(raw) + beta**2 * variance(luck) - 2 * beta * covariance(raw, luck)) / len(raw))
     assert result["summary"]["adjusted"]["se_ppg"] == pytest.approx(expected)
     assert list(h2h._game_seeds(19, 7))[:6] == [record["seed"] for record in records]
+
+
+def test_model_vs_model_head_to_head_replays_exact_models(monkeypatch):
+    from bgsage.weights import WeightConfig
+
+    monkeypatch.syspath_prepend(str(Path(h2h.bgbot_cpp.__file__).parent))
+    args = dict(player_a="1P", model_a="stage12", player_b="1P", model_b="stage11r3",
+                games=4, seed=20261209)
+    result = h2h.run_head_to_head(**args, workers=2)
+    serial = h2h.run_head_to_head(**args, workers=1)
+    assert result["player_a"]["model"] == "stage12"
+    assert result["player_b"]["model"] == "stage11r3"
+    players = (
+        BgBotAnalyzer(weights=WeightConfig.from_model("stage12"), eval_level="1ply", parallel_threads=1),
+        BgBotAnalyzer(weights=WeightConfig.from_model("stage11r3"), eval_level="1ply", parallel_threads=1),
+    )
+    for rec, srec in zip(result["games"], serial["games"]):
+        assert rec["raw_points"] == srec["raw_points"]
+        assert rec["adjusted_points"] == srec["adjusted_points"]
+        replay = simulate_game(seed=rec["seed"], config=GameConfig(), players=players)
+        sign = 1 if replay["winner"] == 1 else -1
+        assert rec["raw_points"] == sign * replay["points"]

@@ -1,0 +1,213 @@
+{
+  "ref_s11r3_2p_s": 16.982,
+  "models": {
+    "s12_prox2t_s160_b24_2b": {
+      "1ply_janowski": {
+        "total_pr": 2.197,
+        "checker_pr": 2.218,
+        "cube_pr": 2.085,
+        "blunders": 144,
+        "elapsed_16t_s": 2.49,
+        "by_plan": {
+          "purerace": 0.44,
+          "racing": 2.61,
+          "attacking": 2.09,
+          "priming": 2.62,
+          "anchoring": 2.56
+        }
+      },
+      "2ply_janowski": {
+        "total_pr": 1.337,
+        "checker_pr": 1.331,
+        "cube_pr": 1.369,
+        "blunders": 53,
+        "elapsed_16t_s": 18.351,
+        "by_plan": {
+          "purerace": 0.44,
+          "racing": 1.61,
+          "attacking": 1.28,
+          "priming": 1.48,
+          "anchoring": 1.53
+        }
+      },
+      "speedup_2p": 0.93,
+      "higher_speeds": {
+        "3P": {
+          "s11r3_s": 3.682,
+          "cand_s": 3.71,
+          "speedup": 0.99
+        },
+        "4P": {
+          "s11r3_s": 6.479,
+          "cand_s": 6.573,
+          "speedup": 0.99
+        },
+        "1T": {
+          "s11r3_s": 3.437,
+          "cand_s": 1.389,
+          "speedup": 2.47
+        },
+        "2T_c": {
+          "s11r3_s": 3.475,
+          "cand_s": 3.723,
+          "speedup": 0.93
+        },
+        "3T_c": {
+          "s11r3_s": 6.803,
+          "cand_s": 7.322,
+          "speedup": 0.93
+        }
+      },
+      "rollouts": {
+        "att_race": 17.46,
+        "bg_deep": 36.3,
+        "bg_middle": 33.87,
+        "bg_double": 34.11,
+        "pasko_bg": 42.77
+      }
+    },
+    "s12_prox2t_s256_b32_2b": {
+      "1ply_janowski": {
+        "total_pr": 2.166,
+        "checker_pr": 2.164,
+        "cube_pr": 2.174,
+        "blunders": 147,
+        "elapsed_16t_s": 2.311,
+        "by_plan": {
+          "purerace": 0.44,
+          "racing": 2.48,
+          "attacking": 2.18,
+          "priming": 2.6,
+          "anchoring": 2.43
+        }
+      },
+      "2ply_janowski": {
+        "total_pr": 1.268,
+        "checker_pr": 1.252,
+        "cube_pr": 1.351,
+        "blunders": 45,
+        "elapsed_16t_s": 25.383,
+        "by_plan": {
+          "purerace": 0.44,
+          "racing": 1.56,
+          "attacking": 1.23,
+          "priming": 1.33,
+          "anchoring": 1.46
+        }
+      },
+      "speedup_2p": 0.67,
+      "higher_speeds": null,
+      "rollouts": {
+        "att_race": 16.19,
+        "bg_deep": 33.36,
+        "bg_middle": 31.31,
+        "bg_double": 31.29,
+        "pasko_bg": 39.91
+      }
+    },
+    "s12_prox2t_s256_b48_2b": {
+      "1ply_janowski": {
+        "total_pr": 2.093,
+        "checker_pr": 2.124,
+        "cube_pr": 1.933,
+        "blunders": 136,
+        "elapsed_16t_s": 2.571,
+        "by_plan": {
+          "purerace": 0.44,
+          "racing": 2.4,
+          "attacking": 1.98,
+          "priming": 2.62,
+          "anchoring": 2.44
+        }
+      },
+      "2ply_janowski": {
+        "total_pr": 1.212,
+        "checker_pr": 1.185,
+        "cube_pr": 1.35,
+        "blunders": 39,
+        "elapsed_16t_s": 37.816,
+        "by_plan": {
+          "purerace": 0.44,
+          "racing": 1.38,
+          "attacking": 1.25,
+          "priming": 1.24,
+          "anchoring": 1.4
+        }
+      },
+      "speedup_2p": 0.45,
+      "higher_speeds": null,
+      "rollouts": {
+        "att_race": 15.73,
+        "bg_deep": 31.28,
+        "bg_middle": 29.59,
+        "bg_double": 29.86,
+        "pasko_bg": 38.44
+      }
+    },
+    "s12_prox2t_s160_b24_1b": {
+      "1ply_janowski": {
+        "total_pr": 2.295,
+        "checker_pr": 2.337,
+        "cube_pr": 2.08,
+        "blunders": 162,
+        "elapsed_16t_s": 2.204,
+        "by_plan": {
+          "purerace": 0.44,
+          "racing": 2.65,
+          "attacking": 2.18,
+          "priming": 2.8,
+          "anchoring": 2.73
+        }
+      },
+      "2ply_janowski": {
+        "total_pr": 1.393,
+        "checker_pr": 1.376,
+        "cube_pr": 1.48,
+        "blunders": 53,
+        "elapsed_16t_s": 16.619,
+        "by_plan": {
+          "purerace": 0.44,
+          "racing": 1.68,
+          "attacking": 1.33,
+          "priming": 1.51,
+          "anchoring": 1.65
+        }
+      },
+      "speedup_2p": 1.02,
+      "higher_speeds": {
+        "3P": {
+          "s11r3_s": 3.627,
+          "cand_s": 3.466,
+          "speedup": 1.05
+        },
+        "4P": {
+          "s11r3_s": 6.426,
+          "cand_s": 5.986,
+          "speedup": 1.07
+        },
+        "1T": {
+          "s11r3_s": 3.508,
+          "cand_s": 1.587,
+          "speedup": 2.21
+        },
+        "2T_c": {
+          "s11r3_s": 3.487,
+          "cand_s": 3.582,
+          "speedup": 0.97
+        },
+        "3T_c": {
+          "s11r3_s": 6.922,
+          "cand_s": 6.84,
+          "speedup": 1.01
+        }
+      },
+      "rollouts": {
+        "att_race": 18.66,
+        "bg_deep": 37.84,
+        "bg_middle": 34.64,
+        "bg_double": 34.92,
+        "pasko_bg": 44.03
+      }
+    }
+  }
+}

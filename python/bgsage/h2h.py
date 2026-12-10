@@ -25,7 +25,7 @@ from .analyzer import BgBotAnalyzer
 from .board import STARTING_BOARD, flip_board
 from .gnubg import GNUBG_PLIES_BY_LEVEL, GnuBgPolicy, gnubg_version, resolve_gnubg_cli
 from .simulation import GameConfig, SimulationLimitExceeded, simulate_game
-from .weights import PRODUCTION_MODEL
+from .weights import MODELS, PRODUCTION_MODEL, WeightConfig
 from .xg_h2h import XG_LEVELS, play_xg_games
 
 
@@ -124,16 +124,19 @@ class _LuckScorer:
 
 class _GameRunner:
     def __init__(self, player_a, player_b, config, beta, bot_a="sage", bot_b="sage", gnubg_cli=None,
-                 *, xg_policy=None):
-        def create_player(bot, level):
+                 model_a=None, model_b=None, reference_model=None, *, xg_policy=None):
+        def create_player(bot, level, model):
             if bot == "xg":
                 return xg_policy
             if bot == "gnubg":
                 return GnuBgPolicy(level, gnubg_cli)
-            return BgBotAnalyzer(eval_level=level, parallel_threads=1)
+            weights = None if model is None else WeightConfig.from_model(model)
+            return BgBotAnalyzer(weights=weights, eval_level=level, parallel_threads=1)
 
-        self.players = (create_player(bot_a, player_a), create_player(bot_b, player_b))
-        self.scorer = _LuckScorer(BgBotAnalyzer(eval_level="2ply", parallel_threads=1), config)
+        self.players = (create_player(bot_a, player_a, model_a),
+                        create_player(bot_b, player_b, model_b))
+        ref_weights = None if reference_model is None else WeightConfig.from_model(reference_model)
+        self.scorer = _LuckScorer(BgBotAnalyzer(weights=ref_weights, eval_level="2ply", parallel_threads=1), config)
         self.config = config
         self.beta = beta
         self.cpu_clock = thread_time if xg_policy is not None else process_time
@@ -307,8 +310,10 @@ def run_head_to_head(
     *, player_a: str = "1ply", player_b: str = "2ply", games: int = 100,
     seed: int = 42, workers: int | None = None, beta: float = 1.0, jacoby: bool = True,
     max_cube_value: int = 1024, max_turns: int = 1000, bot_a: str = "sage",
-    bot_b: str = "sage", gnubg_cli: str | None = None, xg_profile: str | None = None,
-    xg_exe: str | None = None, xg_template: str | None = None, match_length: int = 0,
+    bot_b: str = "sage", model_a: str | None = None, model_b: str | None = None,
+    reference_model: str | None = None, gnubg_cli: str | None = None,
+    xg_profile: str | None = None, xg_exe: str | None = None, xg_template: str | None = None,
+    match_length: int = 0,
     start_board: tuple[int, ...] | list[int] | None = None,
     first_roll: tuple[int, int] | list[int] | None = None,
     start_board_perspective: str = "on_roll",
@@ -318,12 +323,18 @@ def run_head_to_head(
         raise ValueError("Head-to-head match length must be 0 (unlimited) or 1")
     player_a, player_b = _level_name(player_a), _level_name(player_b)
     players = []
-    for bot, level in ((bot_a, player_a), (bot_b, player_b)):
+    for bot, level, model in ((bot_a, player_a, model_a), (bot_b, player_b, model_b)):
         if bot not in _BOT_NAMES:
             raise ValueError(f"Unknown bot {bot!r}. Choose Sage, GNUbg or XG.")
         if level not in _LEVEL_ALIASES.values():
             raise ValueError("Choose an evaluation level from 1P–4P, 1T–3T, or R")
+        if model is not None:
+            if bot != "sage":
+                raise ValueError("--model-a/--model-b requires a Sage seat")
+            WeightConfig.from_model(model)
         info = {"bot": bot, "eval_level": level}
+        if bot == "sage":
+            info["model"] = model or PRODUCTION_MODEL
         if bot == "gnubg":
             if level not in GNUBG_PLIES_BY_LEVEL:
                 raise ValueError("GNUbg requires an evaluation level from 1P to 4P")
@@ -331,6 +342,8 @@ def run_head_to_head(
         if bot == "xg" and level not in XG_LEVELS:
             raise ValueError("XG requires a level from 1P to 4P or 1T to 3T")
         players.append(info)
+    if reference_model is not None:
+        WeightConfig.from_model(reference_model)
     uses_xg = "xg" in (bot_a, bot_b)
     if uses_xg and {bot_a, bot_b} != {"sage", "xg"}:
         raise ValueError("XG head-to-head pairs one XG seat with Sage")
@@ -357,7 +370,8 @@ def run_head_to_head(
     started = perf_counter()
     jobs = _game_schedule(seed, games, alternate_openers=alternate_openers,
                           start_board_perspective=start_board_perspective)
-    args = (player_a, player_b, config, beta, bot_a, bot_b, gnubg_cli)
+    args = (player_a, player_b, config, beta, bot_a, bot_b, gnubg_cli,
+            model_a, model_b, reference_model)
     xg = None
     if uses_xg:
         records, xg = play_xg_games(
@@ -378,7 +392,9 @@ def run_head_to_head(
         "schema_version": 1, "model": PRODUCTION_MODEL,
         "engine_sha256": sha256(Path(bgbot_cpp.__file__).read_bytes()).hexdigest(),
         "player_a": players[0], "player_b": players[1],
-        "reference": "sage_2ply_nd", "beta": beta, "seed": seed, "workers": workers,
+        "reference": "sage_2ply_nd",
+        "reference_model": reference_model or PRODUCTION_MODEL,
+        "beta": beta, "seed": seed, "workers": workers,
         "rules": {"jacoby": config.jacoby, "beaver": False, "max_cube_value": max_cube_value,
                   "max_turns": max_turns},
         "game_count": games, "games": records,
@@ -413,6 +429,10 @@ def main():
                         help="evaluation level for B")
     parser.add_argument("--bot-a", choices=_BOT_NAMES, default="sage", help="engine for A (default: sage)")
     parser.add_argument("--bot-b", choices=_BOT_NAMES, default="sage", help="engine for B (default: sage)")
+    parser.add_argument("--model-a", choices=tuple(MODELS), help="Sage model name for A (default: PRODUCTION_MODEL)")
+    parser.add_argument("--model-b", choices=tuple(MODELS), help="Sage model name for B (default: PRODUCTION_MODEL)")
+    parser.add_argument("--reference-model", choices=tuple(MODELS),
+                        help="Sage model name for 2-ply ND luck reference (default: PRODUCTION_MODEL)")
     parser.add_argument("--gnubg-cli", help="GNU Backgammon command-line executable")
     parser.add_argument("--xg-profile", help="exact existing XG custom profile name")
     parser.add_argument("--xg-exe", help="path to the installed eXtreme Gammon 2 executable")

@@ -577,6 +577,8 @@ constexpr float BACKGAME_BLEND_W_ARM2 = 0.60f; // zone weight: gate arm 2
 constexpr int BACKGAME_BLEND_PIP_LO = 170;
 constexpr int BACKGAME_BLEND_PIP_HI = 230;
 
+class HybridNNUENet;
+
 class BackgameAwarePairStrategy : public Strategy {
 public:
     // Construct from vectors of weight paths and hidden sizes (length 19, 20
@@ -641,6 +643,8 @@ public:
         std::array<float, NUM_OUTPUTS>* best_probs_out) const override;
 
     std::shared_ptr<NeuralNetwork> nn(int idx) const { return nns_[idx]; }
+    bool has_hybrid_race() const { return hybrid_race_ != nullptr; }
+    const std::shared_ptr<HybridNNUENet>& hybrid_race() const { return hybrid_race_; }
 
     // Public accessor for the per-board NN selection (used by the cubeful
     // evaluation engine's batched candidate kernel to group candidates by NN).
@@ -674,6 +678,7 @@ public:
 
 private:
     std::vector<std::shared_ptr<NeuralNetwork>> nns_;  // 19 (base), 20 (categorized) or 21 (hybrid)
+    std::shared_ptr<HybridNNUENet> hybrid_race_;       // optional .hnfl pure-race override for slot 0
     bool blended_backgame_ = false;      // true when 21 NNs are loaded
     bool categorized_backgame_ = false;  // true when 20 NNs are loaded (Stage 11)
     CubeVigModel cube_vig_;

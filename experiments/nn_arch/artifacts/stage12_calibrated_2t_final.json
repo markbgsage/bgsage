@@ -1,0 +1,39 @@
+{
+  "s12_v7_s160_b24_2b_cal2t.hnfl": {
+    "1ply_janowski": {
+      "total_pr": 2.134,
+      "checker_pr": 2.136,
+      "cube_pr": 2.126,
+      "blunders": 139,
+      "elapsed_16t_s": 2.228,
+      "by_plan": {
+        "purerace": 0.44,
+        "racing": 2.48,
+        "attacking": 2.06,
+        "priming": 2.6,
+        "anchoring": 2.45
+      }
+    },
+    "2ply_janowski": {
+      "total_pr": 1.311,
+      "checker_pr": 1.303,
+      "cube_pr": 1.349,
+      "blunders": 48,
+      "elapsed_16t_s": 15.536,
+      "by_plan": {
+        "purerace": 0.44,
+        "racing": 1.5,
+        "attacking": 1.3,
+        "priming": 1.5,
+        "anchoring": 1.47
+      }
+    },
+    "rollouts": {
+      "att_race": 17.47,
+      "bg_deep": 36.75,
+      "bg_middle": 33.98,
+      "bg_double": 34.39,
+      "pasko_bg": 42.74
+    }
+  }
+}

@@ -93,7 +93,11 @@ def resolve_cube_vig(weights, cube_vig: str | None) -> str:
     Janowski, so their default stays ``"janowski"``.
     """
     if cube_vig is None:
-        return DEFAULT_CUBE_VIG if weights.strategy_type == "backgame_pair_phased" else "janowski"
+        return (
+            DEFAULT_CUBE_VIG
+            if weights.strategy_type in ("backgame_pair_phased", "hybrid_funnel")
+            else "janowski"
+        )
     return cube_vig
 
 
@@ -104,8 +108,8 @@ def _cube_vig_kwargs(weights, cube_vig: str | None) -> dict:
         return {}
     if cube_vig not in ("ridge", "branch_net"):
         raise ValueError("cube_vig must be 'janowski', 'ridge', or 'branch_net'")
-    if weights.strategy_type != "backgame_pair_phased":
-        raise ValueError(f"cube_vig={cube_vig!r} requires an S11 strategy")
+    if weights.strategy_type not in ("backgame_pair_phased", "hybrid_funnel"):
+        raise ValueError(f"cube_vig={cube_vig!r} requires an S11 or Stage 12 strategy")
     return {"cube_vig": cube_vig}
 
 

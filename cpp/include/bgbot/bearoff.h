@@ -162,6 +162,7 @@ public:
 
     uint64_t eval_identity() const override;
     CubeVigModel cube_vig_model() const override { return base_->cube_vig_model(); }
+    bool is_stage12_funnel() const override { return base_->is_stage12_funnel(); }
     int root_pin_for(const Board& root) const override { return base_->root_pin_for(root); }
 
     double evaluate(const Board& board, bool pre_move_is_race) const override;
@@ -194,6 +195,38 @@ public:
         int n_cubes,
         float cube_x,
         int* out_indices) const override;
+
+    int evaluate_candidates_equity(
+        const std::vector<Board>& candidates,
+        const Board& pre_move_board,
+        double* equities) const override;
+
+    int batch_evaluate_candidates_equity(
+        const std::vector<Board>& candidates,
+        const Board& pre_move_board,
+        double* equities) const override;
+
+    int batch_evaluate_candidates_equity_probs(
+        const std::vector<Board>& candidates,
+        const Board& pre_move_board,
+        double* equities,
+        std::array<float, NUM_OUTPUTS>* probs_out) const override;
+
+    int batch_evaluate_candidates_best_prob(
+        const std::vector<Board>& candidates,
+        const Board& pre_move_board,
+        double* equities,
+        std::array<float, NUM_OUTPUTS>* best_probs_out) const override;
+
+    void evaluate_indexed_candidates_probs(
+        const std::vector<Board>& cands,
+        const int* idxs,
+        int n,
+        const Board& node_board,
+        uint64_t node_id,
+        int node_depth,
+        std::array<float, NUM_OUTPUTS>* out,
+        int pinned = -1) const override;
 
     const Strategy& base() const { return *base_; }
     const std::shared_ptr<Strategy>& shared_base() const { return base_; }

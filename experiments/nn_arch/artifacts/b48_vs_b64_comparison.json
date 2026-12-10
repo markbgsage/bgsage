@@ -1,0 +1,120 @@
+{
+  "b48_kb": 2021.2,
+  "b64_kb": 2338.1,
+  "rollouts": {
+    "b48": {
+      "att_race": 18.87,
+      "bg_deep": 29.11,
+      "bg_middle": 28.44,
+      "bg_double": 28.98,
+      "pasko_bg": 37.75
+    },
+    "b64": {
+      "att_race": 18.07,
+      "bg_deep": 27.81,
+      "bg_middle": 26.83,
+      "bg_double": 28.11,
+      "pasko_bg": 36.61
+    }
+  },
+  "contact_bm": {
+    "b48": {
+      "er_1p": 10.043,
+      "er_2p": 7.918,
+      "s_2p": 1.23
+    },
+    "b64": {
+      "er_1p": 9.814,
+      "er_2p": 7.331,
+      "s_2p": 1.354
+    }
+  },
+  "money_1ply": {
+    "s11r3": {
+      "total_pr": 2.381,
+      "checker_pr": 2.48,
+      "cube_pr": 1.874,
+      "blunders": 160,
+      "elapsed_16t_s": 1.98,
+      "by_plan": {
+        "purerace": 0.47,
+        "racing": 2.81,
+        "attacking": 2.31,
+        "priming": 2.98,
+        "anchoring": 2.61
+      }
+    },
+    "b48": {
+      "total_pr": 2.571,
+      "checker_pr": 2.656,
+      "cube_pr": 2.132,
+      "blunders": 190,
+      "elapsed_16t_s": 0.642,
+      "by_plan": {
+        "purerace": 0.48,
+        "racing": 2.99,
+        "attacking": 2.61,
+        "priming": 3.07,
+        "anchoring": 2.83
+      }
+    },
+    "b64": {
+      "total_pr": 2.525,
+      "checker_pr": 2.584,
+      "cube_pr": 2.219,
+      "blunders": 190,
+      "elapsed_16t_s": 0.668,
+      "by_plan": {
+        "purerace": 0.48,
+        "racing": 2.83,
+        "attacking": 2.64,
+        "priming": 2.94,
+        "anchoring": 2.83
+      }
+    }
+  },
+  "money_2ply": {
+    "s11r3": {
+      "total_pr": 1.46,
+      "checker_pr": 1.499,
+      "cube_pr": 1.258,
+      "blunders": 56,
+      "elapsed_16t_s": 26.914,
+      "by_plan": {
+        "purerace": 0.4,
+        "racing": 1.72,
+        "attacking": 1.34,
+        "priming": 1.61,
+        "anchoring": 1.86
+      }
+    },
+    "b48": {
+      "total_pr": 1.458,
+      "checker_pr": 1.477,
+      "cube_pr": 1.365,
+      "blunders": 53,
+      "elapsed_16t_s": 30.286,
+      "by_plan": {
+        "purerace": 0.44,
+        "racing": 1.81,
+        "attacking": 1.46,
+        "priming": 1.51,
+        "anchoring": 1.64
+      }
+    },
+    "b64": {
+      "total_pr": 1.365,
+      "checker_pr": 1.366,
+      "cube_pr": 1.361,
+      "blunders": 55,
+      "elapsed_16t_s": 29.765,
+      "by_plan": {
+        "purerace": 0.44,
+        "racing": 1.63,
+        "attacking": 1.4,
+        "priming": 1.46,
+        "anchoring": 1.48
+      }
+    }
+  }
+}

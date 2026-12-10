@@ -27,6 +27,7 @@
 #include "bgbot/cube.h"
 #include "bgbot/cube_vig_ridge.h"
 #include "bgbot/neural_net.h"
+#include "bgbot/hybrid_nnue.h"
 #include "bgbot/bearoff.h"
 #include "bgbot/board.h"
 #include "bgbot/moves.h"
@@ -341,6 +342,29 @@ void eval_groups_pair(const S& s, const std::vector<Board>& cands,
     for (int j = 0; j < n; ++j) {
         if (done[j]) continue;
         const int nidx = nn_idx_of[j];
+        if constexpr (std::is_same_v<S, BackgameAwarePairStrategy>) {
+            if (nidx == 0 && s.has_hybrid_race()) {
+                const HybridNNUENet& hnet = *s.hybrid_race();
+                auto& nets = by_depth[node.depth];
+                if (static_cast<int>(nets.size()) <= 0) nets.resize(1);
+                auto& slot = nets[0];
+                const Board& base = node.board;
+                if (slot.node != node.id) {
+                    slot.hidden.resize(hnet.stem_width());
+                    slot.inputs.resize(16);
+                    hnet.save_stem_base(base, slot.hidden.data(), slot.inputs.data());
+                    slot.node = node.id;
+                }
+                for (int k = j; k < n; ++k) {
+                    if (done[k] || nn_idx_of[k] != 0) continue;
+                    out[idxs[k]] = hnet.forward_board_delta(
+                        cands[idxs[k]], base, slot.hidden.data(), slot.inputs.data());
+                    s.bound_nn_probs(out[idxs[k]], cands[idxs[k]]);
+                    done[k] = 1;
+                }
+                continue;
+            }
+        }
         const NeuralNetwork& nn = *s.nn(nidx);
         const int ni = nn.n_inputs();
         const int nh = nn.n_hidden();
@@ -416,6 +440,12 @@ void eval_each_impl(const Strategy& strat, const std::vector<Board>& cands,
         model = &bs->base();
     }
 
+    if (model->is_stage12_funnel()) {
+        model->evaluate_indexed_candidates_probs(
+            cands, idxs, n, node.board, node.id, node.depth, out, pinned);
+        return;
+    }
+
     if (const auto* bg = dynamic_cast<const BackgameAwarePairStrategy*>(model)) {
         eval_groups_pair(*bg, cands, idxs, n, node, out, pinned);
         return;
@@ -425,11 +455,9 @@ void eval_each_impl(const Strategy& strat, const std::vector<Board>& cands,
         return;
     }
 
-    // Fallback: per-candidate loop with the interior-pick convention.
-    for (int j = 0; j < n; ++j) {
-        const Board& c = cands[idxs[j]];
-        out[idxs[j]] = model->evaluate_probs(c, is_race(c));
-    }
+    // Batched candidate-evaluation hook for general strategies (e.g. HybridNNUE-Funnel).
+    model->evaluate_indexed_candidates_probs(
+        cands, idxs, n, node.board, node.id, node.depth, out, pinned);
 }
 
 // ======================== Core recursion ========================
@@ -504,6 +532,8 @@ std::array<float, NUM_OUTPUTS> pinned_post_probs(
         }
         if (const auto* bg = dynamic_cast<const BackgameAwarePairStrategy*>(s))
             return bg->probs_with_nn(board, pinned);
+        if (const auto* hf = dynamic_cast<const HybridFunnelStrategy*>(s))
+            return hf->probs_with_contact_head(board, pinned);
     }
     return strategy.evaluate_probs(board, race);
 }

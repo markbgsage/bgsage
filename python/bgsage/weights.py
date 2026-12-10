@@ -21,6 +21,19 @@ from typing import Any
 # (purerace, racing, attacking, priming, anchoring).
 
 MODELS: dict[str, dict[str, Any]] = {
+    "stage12": {
+        # Stage 12 — 2-file HybridNNUE-Funnel architecture (2.31 MB total,
+        # L2/L3-cache resident): sl_s12_purerace.hnfl (S=64, B=16, 1 ResReGLU
+        # block, 6 O(1) race globals) + sl_s12_contact_20h.hnfl (S=160, B=24,
+        # 2 ResReGLU blocks, 56 EXT56 tactical globals, 20 shared-stem
+        # canonical specialist heads with Snake root-pinning at head 18,
+        # calibrated with 2T-72 CRN rollouts and full-turn blunder guards).
+        # Default cube vig is branch_net (unlimited 16-unit PointTable + TLS
+        # CheckerTactics and 64x32 match distilled directly onto Stage 12).
+        "hidden": (64, 160),
+        "files": ("sl_s12_purerace.hnfl", "sl_s12_contact_20h.hnfl"),
+        "plans": "hybrid_funnel",
+    },
     "stage11": {
         # S11R1 — Stage 11's first round, the back-game-aware phased layout
         # (24 NNs), superseded as the production model by S11R2 ("stage11r"):
@@ -165,7 +178,7 @@ MODELS: dict[str, dict[str, Any]] = {
 }
 
 # *** THE production model — change this single line to promote a new model ***
-PRODUCTION_MODEL: str = "stage11r3"
+PRODUCTION_MODEL: str = "stage12"
 
 _PLANS = ("purerace", "racing", "attacking", "priming", "anchoring")
 
@@ -239,9 +252,10 @@ def bearoff_db_path() -> str | None:
 
 
 def is_pair_model(name: str) -> bool:
-    """Return True if the named model uses a pair strategy (17-NN or more)."""
+    """Return True if the named model uses a pair or hybrid-funnel strategy."""
     return MODELS.get(name, {}).get("plans") in (
-        "pair", "backgame_pair", "backgame_pair_categorized", "backgame_pair_phased")
+        "pair", "backgame_pair", "backgame_pair_categorized",
+        "backgame_pair_phased", "hybrid_funnel")
 
 
 def is_backgame_pair_model(name: str) -> bool:
@@ -448,6 +462,8 @@ class WeightConfigPair:
     @property
     def plan_names(self) -> tuple[str, ...]:
         """Tuple of plan names matching this config's length."""
+        if self.strategy_type == "hybrid_funnel":
+            return ("purerace", "contact_20h")
         n = len(self.paths)
         if self.strategy_type == "backgame_pair_phased":
             if n == 24:
@@ -476,6 +492,10 @@ class WeightConfigPair:
             raise KeyError(f"Unknown model {name!r}")
         cfg = MODELS[name]
         plans_type = cfg.get("plans")
+        if plans_type == "hybrid_funnel":
+            models_dir = _models_dir()
+            paths = [os.path.join(models_dir, fn) for fn in cfg["files"]]
+            return cls(paths=paths, hiddens=list(cfg["hidden"]), strategy_type="hybrid_funnel")
         if plans_type not in ("pair", "backgame_pair", "backgame_pair_categorized",
                               "backgame_pair_phased"):
             raise ValueError(f"Model {name!r} is not a pair model")
