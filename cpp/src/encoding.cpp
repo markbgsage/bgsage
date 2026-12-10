@@ -2620,6 +2620,230 @@ ContactAux56Meta compute_contact_aux_88_delta(
     return meta;
 }
 
+namespace {
+// 12 exact O(1) backgame / snake / massive / containment tactical features per side:
+//   [0]  far_prime_len            : longest consecutive made-point run on opponent half (13..24) / 6
+//   [1]  far_prime_front          : forward progress of far prime (25 - best_lo) / 12 (if len >= 3)
+//   [2]  stragglers_behind_far    : opponent checkers trapped behind best_lo, min(c, 4) / 4
+//   [3]  far_prime_jump_lock      : single-die leap impossibility ((best_hi + 1 - closest_straggler) - 3) / 5
+//   [4]  far_prime_roll_health    : rear/internal spares + builders ready to roll snake forward / 6
+//   [5]  opp_crunch_vs_snake      : trapped-side home crunch (pts 19..24) * far_prime_len
+//   [6]  own_deep_crunch          : excess checkers buried on pts 1-2 (+ half excess on pt 3) / 10
+//   [7]  high_counter_prime       : golden prime points (4..7, 3, 8..9 vs 1..2) made score / 7.5
+//   [8]  anchor_mass_structure    : made anchors on 19..24 + 0.25 * max(0, back_chk - 4) / 6
+//   [9]  anchor_depth_profile     : depth-weighted anchor profile on 19..24 / 5.5
+//   [10] back_blots_and_strip_risk: vulnerable blots in 19..24 + 2*bar + 0.4*stripped_anchors / 5
+//   [11] outfield_builders_timing : builders in 4..13 + clamped pip timing margin
+inline void compute_bg12_side(const Board& b, int p_pips, int o_pips, float* __restrict out12) {
+    int run = 0, best = 0, best_lo = 25;
+    int anchors = 0, back_chk = b[25], back_blots = 0, stripped_anc = 0;
+    int opp_home_chk = 0;
+    for (int pt = 13; pt <= 24; ++pt) {
+        const int v = b[pt];
+        if (v >= 2) {
+            ++run;
+            if (run > best) {
+                best = run;
+                best_lo = pt - run + 1;
+            }
+        } else {
+            run = 0;
+        }
+        if (pt >= 19) {
+            if (v >= 2) {
+                ++anchors;
+                if (v == 2) ++stripped_anc;
+            } else if (v == 1) {
+                ++back_blots;
+            }
+            if (v > 0) back_chk += v;
+            else if (v < 0) opp_home_chk -= v;
+        }
+    }
+
+    float f_len = static_cast<float>(std::min(best, 6)) * (1.0f / 6.0f);
+    float f_front = 0.0f, f_strag = 0.0f, f_lock = 0.0f, f_health = 0.0f, f_snake_crunch = 0.0f;
+    if (best >= 3) {
+        const int best_hi = best_lo + best - 1;
+        f_front = static_cast<float>(25 - best_lo) * (1.0f / 12.0f);
+        int strag = b[0];
+        int closest_strag = (b[0] > 0) ? 0 : -1;
+        for (int pt = 1; pt < best_lo; ++pt) {
+            if (b[pt] < 0) {
+                strag -= b[pt];
+                closest_strag = pt;
+            }
+        }
+        f_strag = static_cast<float>(std::min(strag, 4)) * 0.25f;
+        if (strag >= 1 && closest_strag >= 0) {
+            const int jump_need = (best_hi + 1) - closest_strag; // >= 7 => cannot leap in 1 die!
+            const int clamped_j = std::clamp(jump_need - 3, 0, 5);
+            f_lock = static_cast<float>(clamped_j) * 0.2f;
+            const float oh = std::min(1.5f, static_cast<float>(opp_home_chk) * 0.1f);
+            f_snake_crunch = oh * f_len;
+        }
+        const int rear_spares = std::max(0, b[best_hi] - 2);
+        int inner_spares = 0;
+        for (int pt = best_lo; pt < best_hi; ++pt) inner_spares += std::max(0, b[pt] - 2);
+        int rear_builders = 0;
+        for (int pt = best_hi + 1; pt <= std::min(24, best_hi + 6); ++pt) {
+            if (b[pt] > 0) rear_builders += std::min(b[pt], 2);
+        }
+        const float strip_pen = (b[best_hi] == 2) ? 1.0f : 0.0f;
+        const float raw_h = (1.5f * rear_spares + 0.75f * inner_spares + 0.8f * rear_builders - strip_pen) * (1.0f / 6.0f);
+        f_health = std::clamp(raw_h, -0.25f, 1.5f);
+    }
+
+    const int c1 = std::max(0, b[1] - 2);
+    const int c2 = std::max(0, b[2] - 2);
+    const int c3 = std::max(0, b[3] - 3);
+    const float own_crunch = (static_cast<float>(c1 + c2) + 0.5f * static_cast<float>(c3)) * 0.1f;
+
+    const int gold_made = (b[4] >= 2) + (b[5] >= 2) + (b[6] >= 2) + (b[7] >= 2);
+    const int mid_made  = (b[8] >= 2) + (b[9] >= 2);
+    const int deep_made = (b[1] >= 2) + (b[2] >= 2);
+    const float counter_prime = (1.25f * gold_made + 1.0f * (b[3] >= 2) + 0.75f * mid_made + 0.35f * deep_made) * (1.0f / 7.5f);
+
+    const float anc_mass = (static_cast<float>(anchors) + 0.25f * static_cast<float>(std::max(0, back_chk - 4))) * (1.0f / 6.0f);
+    const float anc_depth = (
+        2.0f * (b[24] >= 2) + 1.7f * (b[23] >= 2) + 1.4f * (b[22] >= 2) +
+        1.0f * (b[21] >= 2) + 0.7f * (b[20] >= 2) + 0.4f * (b[19] >= 2)
+    ) * (1.0f / 5.5f);
+
+    const float blot_strip = (static_cast<float>(back_blots + 2 * b[25]) + 0.4f * static_cast<float>(stripped_anc)) * 0.2f;
+
+    int builders = 0;
+    for (int pt = 4; pt <= 13; ++pt) {
+        if (b[pt] > 0) builders += std::min(b[pt], 3);
+    }
+    const int pip_diff = std::clamp(p_pips - o_pips, -60, 160);
+    const float build_timing = 0.06f * static_cast<float>(builders) + 0.004f * static_cast<float>(pip_diff);
+
+    out12[0]  = f_len;
+    out12[1]  = f_front;
+    out12[2]  = f_strag;
+    out12[3]  = f_lock;
+    out12[4]  = f_health;
+    out12[5]  = f_snake_crunch;
+    out12[6]  = own_crunch;
+    out12[7]  = counter_prime;
+    out12[8]  = anc_mass;
+    out12[9]  = anc_depth;
+    out12[10] = blot_strip;
+    out12[11] = build_timing;
+}
+} // namespace
+
+ContactAux56Meta compute_contact_aux_bg80(
+    const Board& board, float* out80, bool save_checker_tactics)
+{
+    const Board flipped = flip(board);
+#if defined(__AVX2__)
+    const auto [player, opponent] = both_contact_point_masks(board);
+#else
+    const auto player = contact_point_masks(board);
+    const auto opponent = contact_point_masks(flipped);
+#endif
+    init_escape_tables();
+    contact_half(board, player, opponent.made, out80);
+    contact_half(flipped, opponent, player.made, out80 + 26);
+    if (save_checker_tactics) {
+        remember_checker_contact_inputs(board, out80, out80 + 26);
+    }
+    const auto meta = fill_ext56_tail_and_meta(board, player, opponent, out80);
+    compute_bg12_side(board, meta.p_pips, meta.o_pips, out80 + 56);
+    compute_bg12_side(flipped, meta.o_pips, meta.p_pips, out80 + 68);
+    return meta;
+}
+
+ContactAux56Meta compute_contact_aux_bg80_delta(
+    const Board& board, const Board& base, uint32_t changed_mask24,
+    const float* saved_aux80, int base_front_in_opp_view,
+    float* out80, bool save_checker_tactics)
+{
+    bool same_opponent = (board[0] == base[0]);
+    for (unsigned bits = changed_mask24; same_opponent && bits; bits &= bits - 1) {
+        const int point = highest_set_point(bits & (0u - bits));
+        same_opponent = (board[point] >= 0 && base[point] >= 0);
+    }
+    const Board flipped = flip(board);
+#if defined(__AVX2__)
+    const auto [player, opponent] = both_contact_point_masks(board);
+#else
+    const auto player = contact_point_masks(board);
+    const auto opponent = contact_point_masks(flipped);
+#endif
+    init_escape_tables();
+    contact_half(board, player, opponent.made, out80);
+    contact_half(flipped, opponent, player.made, out80 + 26,
+                 same_opponent ? (saved_aux80 + 26) : nullptr,
+                 base_front_in_opp_view);
+    if (save_checker_tactics) {
+        remember_checker_contact_inputs(board, out80, out80 + 26);
+    }
+    const auto meta = fill_ext56_tail_and_meta(board, player, opponent, out80);
+    compute_bg12_side(board, meta.p_pips, meta.o_pips, out80 + 56);
+    compute_bg12_side(flipped, meta.o_pips, meta.p_pips, out80 + 68);
+    return meta;
+}
+
+ContactAux56Meta compute_contact_aux_bg112(
+    const Board& board, float* out112, bool save_checker_tactics)
+{
+    const Board flipped = flip(board);
+#if defined(__AVX2__)
+    const auto [player, opponent] = both_contact_point_masks(board);
+#else
+    const auto player = contact_point_masks(board);
+    const auto opponent = contact_point_masks(flipped);
+#endif
+    init_escape_tables();
+    contact_half(board, player, opponent.made, out112);
+    contact_half(flipped, opponent, player.made, out112 + 26);
+    if (save_checker_tactics) {
+        remember_checker_contact_inputs(board, out112, out112 + 26);
+    }
+    const auto meta = fill_ext56_tail_and_meta(board, player, opponent, out112);
+    compute_constructive16_side(board, player, out112 + 56, false);
+    compute_constructive16_side(flipped, opponent, out112 + 72, false);
+    compute_bg12_side(board, meta.p_pips, meta.o_pips, out112 + 88);
+    compute_bg12_side(flipped, meta.o_pips, meta.p_pips, out112 + 100);
+    return meta;
+}
+
+ContactAux56Meta compute_contact_aux_bg112_delta(
+    const Board& board, const Board& base, uint32_t changed_mask24,
+    const float* saved_aux112, int base_front_in_opp_view,
+    float* out112, bool save_checker_tactics)
+{
+    bool same_opponent = (board[0] == base[0]);
+    for (unsigned bits = changed_mask24; same_opponent && bits; bits &= bits - 1) {
+        const int point = highest_set_point(bits & (0u - bits));
+        same_opponent = (board[point] >= 0 && base[point] >= 0);
+    }
+    const Board flipped = flip(board);
+#if defined(__AVX2__)
+    const auto [player, opponent] = both_contact_point_masks(board);
+#else
+    const auto player = contact_point_masks(board);
+    const auto opponent = contact_point_masks(flipped);
+#endif
+    init_escape_tables();
+    contact_half(board, player, opponent.made, out112);
+    contact_half(flipped, opponent, player.made, out112 + 26,
+                 same_opponent ? (saved_aux112 + 26) : nullptr,
+                 base_front_in_opp_view);
+    if (save_checker_tactics) {
+        remember_checker_contact_inputs(board, out112, out112 + 26);
+    }
+    const auto meta = fill_ext56_tail_and_meta(board, player, opponent, out112);
+    compute_constructive16_side(board, player, out112 + 56, false);
+    compute_constructive16_side(flipped, opponent, out112 + 72, false);
+    compute_bg12_side(board, meta.p_pips, meta.o_pips, out112 + 88);
+    compute_bg12_side(flipped, meta.o_pips, meta.p_pips, out112 + 100);
+    return meta;
+}
+
 int board_input_deltas(const Board& board, const Board& base, const float* saved_inputs,
                        bool tesauro, int* indices, float* values, bool save_checker_tactics) {
     unsigned changed = 0;

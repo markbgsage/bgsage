@@ -82,9 +82,14 @@ void fill_cube_vig_tactics(const Board& board, float* out52);
 // Stage 12 HybridNNUE-Funnel contact globals (52 exact contact_aux tactical inputs
 // + 4 race/prime summary globals = 56 floats, multiple of 8 for AVX2).
 constexpr int EXT56_GLOBALS = 56;
+// Stage 12 dedicated backgame-family contact globals: EXT56 + 24 exact O(1)
+// snake / far-prime / massive / anchor-depth / crunch tactical globals (12 per side = 80 floats).
+constexpr int BG80_GLOBALS = 80;
 // Stage 12 Gen-2 extended contact globals: EXT56 + 32 exact 21-roll constructive
 // 2-die bitboard tactical globals (16 player + 16 opponent = 88 floats, multiple of 8).
 constexpr int EXT88_GLOBALS = 88;
+// Stage 12 full backgame + 21-roll constructive globals: EXT88 + 24 O(1) backgame/snake/massive globals.
+constexpr int BG112_GLOBALS = 112;
 struct ContactAux56Meta {
     int p_on = 0;
     int o_on = 0;
@@ -100,12 +105,24 @@ ContactAux56Meta compute_contact_aux_56_delta(
     const Board& board, const Board& base, uint32_t changed_mask24,
     const float* saved_aux56, int base_front_in_opp_view,
     float* out56, bool save_checker_tactics = false);
+ContactAux56Meta compute_contact_aux_bg80(
+    const Board& board, float* out80, bool save_checker_tactics = false);
+ContactAux56Meta compute_contact_aux_bg80_delta(
+    const Board& board, const Board& base, uint32_t changed_mask24,
+    const float* saved_aux80, int base_front_in_opp_view,
+    float* out80, bool save_checker_tactics = false);
 ContactAux56Meta compute_contact_aux_88(
     const Board& board, float* out88, bool save_checker_tactics = false);
 ContactAux56Meta compute_contact_aux_88_delta(
     const Board& board, const Board& base, uint32_t changed_mask24,
     const float* saved_aux88, int base_front_in_opp_view,
     float* out88, bool save_checker_tactics = false);
+ContactAux56Meta compute_contact_aux_bg112(
+    const Board& board, float* out112, bool save_checker_tactics = false);
+ContactAux56Meta compute_contact_aux_bg112_delta(
+    const Board& board, const Board& base, uint32_t changed_mask24,
+    const float* saved_aux112, int base_front_in_opp_view,
+    float* out112, bool save_checker_tactics = false);
 void compute_constructive16_for_test(
     const Board& board, float* player16, float* opponent16, bool force_scalar = false);
 

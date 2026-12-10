@@ -33,12 +33,18 @@ MODELS: dict[str, dict[str, Any]] = {
         "plans": "direct_cubeful",
     },
     "stage12": {
-        # Stage 12 — 2-file HybridNNUE-Funnel architecture (2.31 MB total,
-        # L2/L3-cache resident): sl_s12_purerace.hnfl (S=64, B=16, 1 ResReGLU
-        # block, 6 O(1) race globals) + sl_s12_contact_20h.hnfl (S=160, B=24,
-        # 2 ResReGLU blocks, 56 EXT56 tactical globals, 20 shared-stem
-        # canonical specialist heads with Snake root-pinning at head 18,
-        # calibrated with 2T-72 CRN rollouts and full-turn blunder guards).
+        # Stage 12 — 2-file Dual-Stem HybridNNUE-Funnel architecture (4.96 MB
+        # total vs 7.89 MB S11R3, L3-cache resident): sl_s12_purerace.hnfl
+        # (S=64, B=16, 1 ResReGLU block, 6 O(1) race globals) + HNF2 dual-stem
+        # sl_s12_contact_20h.hnfl:
+        #   - Block 0 (standard contact heads 0..12): S=160, B=24, 2 ResReGLU
+        #     blocks, 56 EXT56 tactical globals (2T-72 CRN calibrated).
+        #   - Block 1 (dedicated backgame specialist heads 13..26 -> 27 total
+        #     contact heads): S=160, B=64, 2 ResReGLU blocks, 112 BG112 globals
+        #     (EXT88 21-roll constructive tactics + 24 O(1) Snake/Far-Prime/
+        #     Backgame geometry features), 14 specialist heads covering all 10
+        #     individual 2-anchor pairs (21..54) + bg_p3 + Containment + Snake
+        #     (root-pinned at head 18) + Massive, with 2T-54 CRN calibration.
         # Default cube vig is branch_net (unlimited 16-unit PointTable + TLS
         # CheckerTactics and 64x32 match distilled directly onto Stage 12).
         "hidden": (64, 160),

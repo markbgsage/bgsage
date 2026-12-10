@@ -828,6 +828,100 @@ inline void classify_contact_regime20_margin_blend(
     }
 }
 
+// Maps 2-anchor backgame depth bitmask (bit d in 1..6) to the 10 dedicated anchor-pair heads:
+//   Deep   : 13 (2-1), 20 (3-1), 21 (3-2)
+//   Middle : 14 (4-1), 22 (4-2), 23 (5-1 / 6-1), 24 (5-2 / 6-2)
+//   Double : 15 (4-3 / 6-3), 25 (5-3), 26 (5-4 / 6-4 / 6-5)
+inline int head27_from_anchor_depth_mask(int mask) {
+    int d1 = 0, d2 = 0, n = 0;
+    for (int d = 1; d <= 6; ++d) {
+        if (mask & (1 << d)) {
+            ++n;
+            if (d1 == 0) d1 = d;
+            else if (d2 == 0) d2 = d;
+        }
+    }
+    if (n < 2) return -1;
+    if (d1 == 1 && d2 == 2) return 13; // 21
+    if (d1 == 1 && d2 == 3) return 20; // 31
+    if (d1 == 2 && d2 == 3) return 21; // 32
+    if (d1 == 1 && d2 == 4) return 14; // 41
+    if (d1 == 2 && d2 == 4) return 22; // 42
+    if (d1 == 1 && (d2 == 5 || d2 == 6)) return 23; // 51
+    if (d1 == 2 && (d2 == 5 || d2 == 6)) return 24; // 52
+    if (d1 == 3 && (d2 == 4 || d2 == 6)) return 15; // 43
+    if (d1 == 3 && d2 == 5) return 25; // 53
+    return 26; // 54
+}
+
+inline int classify_contact_regime27_from_masks(
+    const Board& b, int p_on, int o_on, int p_pips, int o_pips,
+    uint32_t p_made, uint32_t o_made)
+{
+    const uint32_t pm12 = p_made >> 12;
+    const uint32_t om12 = o_made & 0xFFFu;
+    const uint32_t pm2 = pm12 & (pm12 >> 1);
+    const uint32_t om2 = om12 & (om12 >> 1);
+    if (((pm2 & (pm2 >> 2)) != 0 || (om2 & (om2 >> 2)) != 0) && snake_category(b))
+        return 18;
+    if (((15 - o_on) >= CONTAINMENT_E_OFF_MIN || (15 - p_on) >= CONTAINMENT_E_OFF_MIN) &&
+        containment_category(b))
+        return 17;
+
+    const int p_opp_anc = popcnt32(p_made >> 18);
+    const int o_opp_anc = popcnt32(o_made & 0x3Fu);
+    const bool maybe_bg = (p_opp_anc >= 2 && p_pips > o_pips) || (o_opp_anc >= 2 && o_pips > p_pips);
+    if (maybe_bg && massive_category(b)) return 19;
+
+    const auto pgp = classify_contact_game_plan_fast(b, p_on, o_on, p_pips, o_pips, p_made, o_made);
+    const auto ogp = classify_contact_game_plan_fast(
+        flip(b), o_on, p_on, o_pips, p_pips, reverse24(o_made), reverse24(p_made));
+
+    if (maybe_bg) {
+        if (pgp == GamePlan::ANCHORING && ogp == GamePlan::RACING && p_pips > o_pips) {
+            int mask = 0;
+            for (int pt = 19; pt <= 24; ++pt) if (b[pt] >= 2) mask |= (1 << (25 - pt));
+            const int h27 = head27_from_anchor_depth_mask(mask);
+            if (h27 >= 0) return h27;
+        } else if (pgp == GamePlan::RACING && ogp == GamePlan::ANCHORING && o_pips > p_pips) {
+            int mask = 0;
+            for (int pt = 1; pt <= 6; ++pt) if (b[pt] <= -2) mask |= (1 << pt);
+            const int h27 = head27_from_anchor_depth_mask(mask);
+            if (h27 >= 0) return h27;
+        }
+        if (backgame_phase(b) == BackgamePhase::EARLY_CONTAINMENT) return 16;
+    }
+
+    const int p16 = std::clamp(game_plan_pair_index(pgp, ogp), 0, 15);
+    static constexpr int k_pair_to_head13[16] = {
+        0, 1, 2, 3,
+        4, 5, 6, 7,
+        8, 9, 10, 10,
+        11, 12, 10, 10
+    };
+    return k_pair_to_head13[p16];
+}
+
+inline int classify_contact_regime27(const Board& b) {
+    int p_on = b[25], o_on = b[0];
+    int p_pips = p_on * 25, o_pips = o_on * 25;
+    uint32_t p_made = 0, o_made = 0;
+    for (int i = 0; i < 24; ++i) {
+        const int v = b[i + 1];
+        if (v > 0) {
+            p_on += v;
+            p_pips += v * (i + 1);
+            if (v >= 2) p_made |= (1u << i);
+        } else if (v < 0) {
+            const int av = -v;
+            o_on += av;
+            o_pips += av * (24 - i);
+            if (av >= 2) o_made |= (1u << i);
+        }
+    }
+    return classify_contact_regime27_from_masks(b, p_on, o_on, p_pips, o_pips, p_made, o_made);
+}
+
 #if defined(BGBOT_HNFL_AVX2)
 inline int extract_nonzero_indices_avx2(const float* __restrict x, int n, uint16_t* __restrict out_idx) {
     const __m256 zero = _mm256_setzero_ps();
@@ -855,6 +949,7 @@ class HybridNNUENet {
 public:
     static constexpr uint32_t HNFL_MAGIC = 0x484E464Cu; // "HNFL" (FP32)
     static constexpr uint32_t HNQ1_MAGIC = 0x484E5131u; // "HNQ1" (QAT int16 stem + uint8*int8 heads)
+    static constexpr uint32_t HNF2_MAGIC = 0x484E4632u; // "HNF2" (Dual-Stem: Standard Contact + Backgame Specialist)
 
     struct ResBlock {
         std::vector<float> w_gate_T; // [B, 2*B] column-major
@@ -892,7 +987,7 @@ public:
         QuantLinear q_out;  // [B -> 8] (bias = 0)
     };
 
-    static void read_quant_linear(std::ifstream& f, QuantLinear& ql, int in_d, int out_d) {
+    static void read_quant_linear(std::istream& f, QuantLinear& ql, int in_d, int out_d) {
         ql.in_dim = in_d;
         ql.out_dim = out_d;
         ql.w_packed.resize((in_d / 4) * out_d * 4);
@@ -906,7 +1001,10 @@ public:
     void load(const std::string& path) {
         std::ifstream f(path, std::ios::binary);
         if (!f) throw std::runtime_error("Cannot open HybridNNUE file: " + path);
+        load_stream(f, path);
+    }
 
+    void load_stream(std::istream& f, const std::string& path) {
         uint32_t magic = 0;
         int32_t ni = 0, sp = 0, bt = 0, nb = 0, nh = 0;
         f.read(reinterpret_cast<char*>(&magic), 4);
@@ -918,7 +1016,9 @@ public:
         if (magic != HNFL_MAGIC && magic != HNQ1_MAGIC)
             throw std::runtime_error("Invalid HNFL/HNQ1 magic in " + path);
         if (nh < 1 || nh > 32 ||
-            (ni != 0 && ni != 6 && ni != 32 && ni != 44 && ni != EXT56_GLOBALS && ni != EXT88_GLOBALS))
+            (ni != 0 && ni != 6 && ni != 32 && ni != 44 &&
+             ni != EXT56_GLOBALS && ni != BG80_GLOBALS &&
+             ni != EXT88_GLOBALS && ni != BG112_GLOBALS))
             throw std::runtime_error("Unsupported HNFL header (nh/ni) in " + path);
         if (sp <= 0 || sp > 512 || (sp % 8) != 0 || bt < 0 || bt > 256 || (bt % 8) != 0)
             throw std::runtime_error("Invalid stem/bottleneck dims in " + path);
@@ -1026,6 +1126,7 @@ public:
     int n_globals() const { return n_globals_; }
     int n_heads() const { return n_heads_; }
     bool is_quantized() const { return is_quantized_; }
+    void set_classify_regime27(bool v) noexcept { classify_regime27_ = v; }
 
     static inline int16_t quantize_global_q13(float g) {
         const float c = (g < -3.9f) ? -3.9f : ((g > 3.9f) ? 3.9f : g);
@@ -1044,8 +1145,18 @@ public:
         const int sw = stem_width_;
 
         int p_on = base[25], o_on = base[0];
-        if (n_globals_ == EXT88_GLOBALS) {
+        if (n_globals_ == BG112_GLOBALS) {
+            const auto meta = compute_contact_aux_bg112(base, saved_inputs, save_tactics);
+            p_on = meta.p_on;
+            o_on = meta.o_on;
+            saved_inputs[n_globals_ + 2] = static_cast<float>(meta.front_in_opp_view);
+        } else if (n_globals_ == EXT88_GLOBALS) {
             const auto meta = compute_contact_aux_88(base, saved_inputs, save_tactics);
+            p_on = meta.p_on;
+            o_on = meta.o_on;
+            saved_inputs[n_globals_ + 2] = static_cast<float>(meta.front_in_opp_view);
+        } else if (n_globals_ == BG80_GLOBALS) {
+            const auto meta = compute_contact_aux_bg80(base, saved_inputs, save_tactics);
             p_on = meta.p_on;
             o_on = meta.o_on;
             saved_inputs[n_globals_ + 2] = static_cast<float>(meta.front_in_opp_view);
@@ -1558,19 +1669,29 @@ public:
         int p_on = 0, o_on = 0;
         int canonical_head = 0;
         alignas(32) float cur_glob[128];
-        if (n_globals_ == EXT88_GLOBALS || n_globals_ == EXT56_GLOBALS) {
+        if (n_globals_ == BG112_GLOBALS || n_globals_ == EXT88_GLOBALS ||
+            n_globals_ == BG80_GLOBALS || n_globals_ == EXT56_GLOBALS) {
             const int prev_front = static_cast<int>(saved_inputs[n_globals_ + 2]);
-            const auto meta = (n_globals_ == EXT88_GLOBALS)
-                ? compute_contact_aux_88_delta(
+            const auto meta = (n_globals_ == BG112_GLOBALS)
+                ? compute_contact_aux_bg112_delta(
                       b, base, diff_mask_full, saved_inputs, prev_front, cur_glob, cache_h0)
-                : compute_contact_aux_56_delta(
-                      b, base, diff_mask_full, saved_inputs, prev_front, cur_glob, cache_h0);
+                : (n_globals_ == EXT88_GLOBALS)
+                    ? compute_contact_aux_88_delta(
+                          b, base, diff_mask_full, saved_inputs, prev_front, cur_glob, cache_h0)
+                    : (n_globals_ == BG80_GLOBALS)
+                        ? compute_contact_aux_bg80_delta(
+                              b, base, diff_mask_full, saved_inputs, prev_front, cur_glob, cache_h0)
+                        : compute_contact_aux_56_delta(
+                              b, base, diff_mask_full, saved_inputs, prev_front, cur_glob, cache_h0);
             p_on = meta.p_on;
             o_on = meta.o_on;
             if (head_idx < 0 || resolved_head_out != nullptr || canonical_probs_out != nullptr) {
                 if (n_heads_ <= 1) canonical_head = 0;
                 else if (n_heads_ <= 6)
                     canonical_head = hnfl_detail::classify_contact_regime6_from_masks(
+                        b, meta.p_on, meta.o_on, meta.p_pips, meta.o_pips, meta.p_made, meta.o_made_in_p_view);
+                else if (classify_regime27_ || n_heads_ >= 27)
+                    canonical_head = hnfl_detail::classify_contact_regime27_from_masks(
                         b, meta.p_on, meta.o_on, meta.p_pips, meta.o_pips, meta.p_made, meta.o_made_in_p_view);
                 else
                     canonical_head = hnfl_detail::classify_contact_regime20_from_masks(
@@ -1593,7 +1714,9 @@ public:
             canonical_head = 0;
         }
 
-        const int resolved_head = (head_idx >= 0) ? head_idx : canonical_head;
+        const int resolved_head = (head_idx >= 0)
+            ? head_idx
+            : ((canonical_head < n_heads_) ? canonical_head : 0);
         if (resolved_head_out) *resolved_head_out = canonical_head;
 
         const int pb_n = std::clamp(b[25], 0, 15), pb_o = std::clamp(base[25], 0, 15);
@@ -2099,7 +2222,7 @@ public:
         const __m256 zero = _mm256_setzero_ps();
         const float* ws = hd.w_skip_T8.data();
 
-        if (B == 16 || B == 24 || B == 32) {
+        if (B == 16 || B == 24 || B == 32 || B == 48 || B == 64) {
             // Exact 0-ULP sequential FMA accumulation matching eval_from_h0_batch4 bit-for-bit!
             __m256 sk0 = _mm256_loadu_ps(hd.b_out8.data());
             for (int s = 0; s < S; ++s) {
@@ -2218,76 +2341,59 @@ public:
                 for (int k = 0; k < 24; ++k) {
                     sk0 = _mm256_fmadd_ps(_mm256_broadcast_ss(z_arr + k), _mm256_loadu_ps(wo + k * 8), sk0);
                 }
-            } else { // B == 32
+            } else { // B == 32, 48, or 64 (16-unit half tiles matching batch4 0-ULP order)
                 const float* wd = hd.w_down_T.data();
                 const float* bd = hd.b_down.data();
-                __m256 z0 = _mm256_loadu_ps(bd),      z1 = _mm256_loadu_ps(bd + 8);
-                __m256 z2 = _mm256_loadu_ps(bd + 16), z3 = _mm256_loadu_ps(bd + 24);
-                for (int s = 0; s < S; ++s) {
-                    const __m256 x = _mm256_broadcast_ss(h0 + s);
-                    const float* w = wd + s * 32;
-                    z0 = _mm256_fmadd_ps(x, _mm256_loadu_ps(w),      z0);
-                    z1 = _mm256_fmadd_ps(x, _mm256_loadu_ps(w + 8),  z1);
-                    z2 = _mm256_fmadd_ps(x, _mm256_loadu_ps(w + 16), z2);
-                    z3 = _mm256_fmadd_ps(x, _mm256_loadu_ps(w + 24), z3);
+                alignas(32) float z_arr[64];
+                alignas(32) float g_arr[64];
+                for (int half = 0; half < B; half += 16) {
+                    __m256 z0 = _mm256_loadu_ps(bd + half), z1 = _mm256_loadu_ps(bd + half + 8);
+                    for (int s = 0; s < S; ++s) {
+                        const __m256 x = _mm256_broadcast_ss(h0 + s);
+                        const float* w = wd + s * B + half;
+                        z0 = _mm256_fmadd_ps(x, _mm256_loadu_ps(w),     z0);
+                        z1 = _mm256_fmadd_ps(x, _mm256_loadu_ps(w + 8), z1);
+                    }
+                    _mm256_store_ps(z_arr + half,     _mm256_max_ps(z0, zero));
+                    _mm256_store_ps(z_arr + half + 8, _mm256_max_ps(z1, zero));
                 }
-                z0 = _mm256_max_ps(z0, zero);
-                z1 = _mm256_max_ps(z1, zero);
-                z2 = _mm256_max_ps(z2, zero);
-                z3 = _mm256_max_ps(z3, zero);
-                alignas(32) float z_arr[32];
-                alignas(32) float g_arr[32];
                 for (int b = 0; b < n_blocks_; ++b) {
-                    _mm256_store_ps(z_arr,      z0);
-                    _mm256_store_ps(z_arr + 8,  z1);
-                    _mm256_store_ps(z_arr + 16, z2);
-                    _mm256_store_ps(z_arr + 24, z3);
                     const auto& blk = hd.blocks[b];
                     const float* bg = blk.b_gate.data();
                     const float* wg = blk.w_gate_T.data();
-                    __m256 u0 = _mm256_loadu_ps(bg),      u1 = _mm256_loadu_ps(bg + 8);
-                    __m256 u2 = _mm256_loadu_ps(bg + 16), u3 = _mm256_loadu_ps(bg + 24);
-                    __m256 v0 = _mm256_loadu_ps(bg + 32), v1 = _mm256_loadu_ps(bg + 40);
-                    __m256 v2 = _mm256_loadu_ps(bg + 48), v3 = _mm256_loadu_ps(bg + 56);
-                    for (int k = 0; k < 32; ++k) {
-                        const __m256 x = _mm256_broadcast_ss(z_arr + k);
-                        const float* g = wg + k * 64;
-                        u0 = _mm256_fmadd_ps(x, _mm256_loadu_ps(g),      u0);
-                        u1 = _mm256_fmadd_ps(x, _mm256_loadu_ps(g + 8),  u1);
-                        u2 = _mm256_fmadd_ps(x, _mm256_loadu_ps(g + 16), u2);
-                        u3 = _mm256_fmadd_ps(x, _mm256_loadu_ps(g + 24), u3);
-                        v0 = _mm256_fmadd_ps(x, _mm256_loadu_ps(g + 32), v0);
-                        v1 = _mm256_fmadd_ps(x, _mm256_loadu_ps(g + 40), v1);
-                        v2 = _mm256_fmadd_ps(x, _mm256_loadu_ps(g + 48), v2);
-                        v3 = _mm256_fmadd_ps(x, _mm256_loadu_ps(g + 56), v3);
-                    }
                     const __m256 z8 = _mm256_setzero_ps();
-                    _mm256_store_ps(g_arr,      _mm256_mul_ps(_mm256_max_ps(u0, z8), v0));
-                    _mm256_store_ps(g_arr + 8,  _mm256_mul_ps(_mm256_max_ps(u1, z8), v1));
-                    _mm256_store_ps(g_arr + 16, _mm256_mul_ps(_mm256_max_ps(u2, z8), v2));
-                    _mm256_store_ps(g_arr + 24, _mm256_mul_ps(_mm256_max_ps(u3, z8), v3));
+                    for (int half = 0; half < B; half += 16) {
+                        __m256 u0 = _mm256_loadu_ps(bg + half),         u1 = _mm256_loadu_ps(bg + half + 8);
+                        __m256 v0 = _mm256_loadu_ps(bg + B + half),     v1 = _mm256_loadu_ps(bg + B + half + 8);
+                        for (int k = 0; k < B; ++k) {
+                            const __m256 x = _mm256_broadcast_ss(z_arr + k);
+                            const float* g = wg + k * (2 * B);
+                            u0 = _mm256_fmadd_ps(x, _mm256_loadu_ps(g + half),         u0);
+                            u1 = _mm256_fmadd_ps(x, _mm256_loadu_ps(g + half + 8),     u1);
+                            v0 = _mm256_fmadd_ps(x, _mm256_loadu_ps(g + B + half),     v0);
+                            v1 = _mm256_fmadd_ps(x, _mm256_loadu_ps(g + B + half + 8), v1);
+                        }
+                        _mm256_store_ps(g_arr + half,     _mm256_mul_ps(_mm256_max_ps(u0, z8), v0));
+                        _mm256_store_ps(g_arr + half + 8, _mm256_mul_ps(_mm256_max_ps(u1, z8), v1));
+                    }
                     const float* bp = blk.b_proj.data();
                     const float* wp = blk.w_proj_T.data();
-                    z0 = _mm256_add_ps(_mm256_load_ps(z_arr),      _mm256_loadu_ps(bp));
-                    z1 = _mm256_add_ps(_mm256_load_ps(z_arr + 8),  _mm256_loadu_ps(bp + 8));
-                    z2 = _mm256_add_ps(_mm256_load_ps(z_arr + 16), _mm256_loadu_ps(bp + 16));
-                    z3 = _mm256_add_ps(_mm256_load_ps(z_arr + 24), _mm256_loadu_ps(bp + 24));
-                    for (int k = 0; k < 32; ++k) {
-                        const __m256 gx = _mm256_broadcast_ss(g_arr + k);
-                        const float* p = wp + k * 32;
-                        z0 = _mm256_fmadd_ps(gx, _mm256_loadu_ps(p),      z0);
-                        z1 = _mm256_fmadd_ps(gx, _mm256_loadu_ps(p + 8),  z1);
-                        z2 = _mm256_fmadd_ps(gx, _mm256_loadu_ps(p + 16), z2);
-                        z3 = _mm256_fmadd_ps(gx, _mm256_loadu_ps(p + 24), z3);
+                    for (int half = 0; half < B; half += 16) {
+                        __m256 z0 = _mm256_add_ps(_mm256_load_ps(z_arr + half),     _mm256_loadu_ps(bp + half));
+                        __m256 z1 = _mm256_add_ps(_mm256_load_ps(z_arr + half + 8), _mm256_loadu_ps(bp + half + 8));
+                        for (int k = 0; k < B; ++k) {
+                            const __m256 gx = _mm256_broadcast_ss(g_arr + k);
+                            const float* p = wp + k * B + half;
+                            z0 = _mm256_fmadd_ps(gx, _mm256_loadu_ps(p),     z0);
+                            z1 = _mm256_fmadd_ps(gx, _mm256_loadu_ps(p + 8), z1);
+                        }
+                        _mm256_store_ps(z_arr + half,     z0);
+                        _mm256_store_ps(z_arr + half + 8, z1);
                     }
                 }
-                _mm256_store_ps(z_arr,      z0);
-                _mm256_store_ps(z_arr + 8,  z1);
-                _mm256_store_ps(z_arr + 16, z2);
-                _mm256_store_ps(z_arr + 24, z3);
                 sk0 = _mm256_load_ps(logits8);
                 const float* wo = hd.w_out_T8.data();
-                for (int k = 0; k < 32; ++k) {
+                for (int k = 0; k < B; ++k) {
                     sk0 = _mm256_fmadd_ps(_mm256_broadcast_ss(z_arr + k), _mm256_loadu_ps(wo + k * 8), sk0);
                 }
             }
@@ -2499,7 +2605,7 @@ public:
     {
 #if defined(BGBOT_HNFL_AVX2)
         const int B = bottleneck_;
-        if (!is_quantized_ && (B == 16 || B == 24 || B == 32)) {
+        if (!is_quantized_ && (B == 16 || B == 24 || B == 32 || B == 48 || B == 64)) {
             const auto& hd = heads_[(head_idx >= 0 && head_idx < n_heads_) ? head_idx : 0];
             const int S = stem_pairs_;
             const __m256 zero = _mm256_setzero_ps();
@@ -2772,16 +2878,16 @@ public:
                 return;
             }
 
-            if (B == 32) {
+            if (B == 32 || B == 48 || B == 64) {
                 const float* wd = hd.w_down_T.data();
                 const float* bd = hd.b_down.data();
-                alignas(32) float z_arr[4][32];
-                alignas(32) float g_arr[4][32];
-                for (int half = 0; half < 32; half += 16) {
+                alignas(32) float z_arr[4][64];
+                alignas(32) float g_arr[4][64];
+                for (int half = 0; half < B; half += 16) {
                     __m256 a0 = _mm256_loadu_ps(bd + half), a1 = _mm256_loadu_ps(bd + half + 8);
                     __m256 b0 = a0, b1 = a1, c0 = a0, c1 = a1, d0 = a0, d1 = a1;
                     for (int s = 0; s < S; ++s) {
-                        const float* w = wd + s * 32 + half;
+                        const float* w = wd + s * B + half;
                         const __m256 w0 = _mm256_loadu_ps(w);
                         const __m256 w1 = _mm256_loadu_ps(w + 8);
                         const __m256 x0 = _mm256_broadcast_ss(h0_0 + s);
@@ -2804,11 +2910,11 @@ public:
                     const auto& blk = hd.blocks[blk_i];
                     const float* bg = blk.b_gate.data();
                     const float* wg = blk.w_gate_T.data();
-                    for (int half = 0; half < 32; half += 16) {
+                    for (int half = 0; half < B; half += 16) {
                         __m256 a0 = _mm256_loadu_ps(bg + half), a1 = _mm256_loadu_ps(bg + half + 8);
                         __m256 b0 = a0, b1 = a1, c0 = a0, c1 = a1, d0 = a0, d1 = a1;
-                        for (int k = 0; k < 32; ++k) {
-                            const float* g = wg + k * 64 + half;
+                        for (int k = 0; k < B; ++k) {
+                            const float* g = wg + k * (2 * B) + half;
                             const __m256 w0 = _mm256_loadu_ps(g);
                             const __m256 w1 = _mm256_loadu_ps(g + 8);
                             const __m256 x0 = _mm256_broadcast_ss(z_arr[0] + k);
@@ -2826,11 +2932,11 @@ public:
                         _mm256_store_ps(g_arr[2] + half, _mm256_max_ps(c0, zf)); _mm256_store_ps(g_arr[2] + half + 8, _mm256_max_ps(c1, zf));
                         _mm256_store_ps(g_arr[3] + half, _mm256_max_ps(d0, zf)); _mm256_store_ps(g_arr[3] + half + 8, _mm256_max_ps(d1, zf));
                     }
-                    for (int half = 0; half < 32; half += 16) {
-                        __m256 a0 = _mm256_loadu_ps(bg + 32 + half), a1 = _mm256_loadu_ps(bg + 32 + half + 8);
+                    for (int half = 0; half < B; half += 16) {
+                        __m256 a0 = _mm256_loadu_ps(bg + B + half), a1 = _mm256_loadu_ps(bg + B + half + 8);
                         __m256 b0 = a0, b1 = a1, c0 = a0, c1 = a1, d0 = a0, d1 = a1;
-                        for (int k = 0; k < 32; ++k) {
-                            const float* g = wg + k * 64 + 32 + half;
+                        for (int k = 0; k < B; ++k) {
+                            const float* g = wg + k * (2 * B) + B + half;
                             const __m256 w0 = _mm256_loadu_ps(g);
                             const __m256 w1 = _mm256_loadu_ps(g + 8);
                             const __m256 x0 = _mm256_broadcast_ss(z_arr[0] + k);
@@ -2853,14 +2959,14 @@ public:
                     }
                     const float* bp = blk.b_proj.data();
                     const float* wp = blk.w_proj_T.data();
-                    for (int half = 0; half < 32; half += 16) {
+                    for (int half = 0; half < B; half += 16) {
                         const __m256 bp0 = _mm256_loadu_ps(bp + half), bp1 = _mm256_loadu_ps(bp + half + 8);
                         __m256 a0 = _mm256_add_ps(_mm256_load_ps(z_arr[0] + half), bp0), a1 = _mm256_add_ps(_mm256_load_ps(z_arr[0] + half + 8), bp1);
                         __m256 b0 = _mm256_add_ps(_mm256_load_ps(z_arr[1] + half), bp0), b1 = _mm256_add_ps(_mm256_load_ps(z_arr[1] + half + 8), bp1);
                         __m256 c0 = _mm256_add_ps(_mm256_load_ps(z_arr[2] + half), bp0), c1 = _mm256_add_ps(_mm256_load_ps(z_arr[2] + half + 8), bp1);
                         __m256 d0 = _mm256_add_ps(_mm256_load_ps(z_arr[3] + half), bp0), d1 = _mm256_add_ps(_mm256_load_ps(z_arr[3] + half + 8), bp1);
-                        for (int k = 0; k < 32; ++k) {
-                            const float* p = wp + k * 32 + half;
+                        for (int k = 0; k < B; ++k) {
+                            const float* p = wp + k * B + half;
                             const __m256 w0 = _mm256_loadu_ps(p);
                             const __m256 w1 = _mm256_loadu_ps(p + 8);
                             const __m256 x0 = _mm256_broadcast_ss(g_arr[0] + k);
@@ -2882,7 +2988,7 @@ public:
                 sk0 = _mm256_load_ps(sk_arr[0]); sk1 = _mm256_load_ps(sk_arr[1]);
                 sk2 = _mm256_load_ps(sk_arr[2]); sk3 = _mm256_load_ps(sk_arr[3]);
                 const float* wo = hd.w_out_T8.data();
-                for (int k = 0; k < 32; ++k) {
+                for (int k = 0; k < B; ++k) {
                     const __m256 w = _mm256_loadu_ps(wo + k * 8);
                     sk0 = _mm256_fmadd_ps(_mm256_broadcast_ss(z_arr[0] + k), w, sk0);
                     sk1 = _mm256_fmadd_ps(_mm256_broadcast_ss(z_arr[1] + k), w, sk1);
@@ -3152,6 +3258,7 @@ private:
     int bottleneck_ = 32;
     int n_blocks_ = 1;
     int n_heads_ = 1;
+    bool classify_regime27_ = false;
 
     std::vector<float> e_table_; // [808, stem_width_]
     std::vector<float> w0_T_;    // [n_globals_, stem_width_]
@@ -3853,6 +3960,25 @@ public:
 
     const HybridNNUENet& race_net() const { return *race_net_; }
     const HybridNNUENet& contact_net() const { return *contact_net_; }
+    bool has_backgame_net() const { return backgame_net_ != nullptr; }
+    const HybridNNUENet& backgame_net() const { return *backgame_net_; }
+    const HybridNNUENet* backgame_net_ptr() const { return backgame_net_.get(); }
+
+    inline bool is_backgame_head(int contact_head) const {
+        return backgame_net_ != nullptr && contact_head >= 13;
+    }
+
+    inline int local_head_for(int contact_head) const {
+        return is_backgame_head(contact_head) ? (contact_head - 13) : contact_head;
+    }
+
+    inline const HybridNNUENet& net_for_contact_head(int contact_head) const {
+        return is_backgame_head(contact_head) ? *backgame_net_ : *contact_net_;
+    }
+
+    inline int total_contact_heads() const {
+        return contact_net_->n_heads() + (backgame_net_ ? backgame_net_->n_heads() : 0);
+    }
 
     // Settle mathematically certain next-roll opponent bearoffs on post-move boards
     // so cubeless and cubeful 1P endpoints share identical exact terminal awards.
@@ -3882,9 +4008,10 @@ public:
     }
 
     inline int head_for_contact(const Board& b) const {
-        const int nh = contact_net_->n_heads();
+        const int nh = total_contact_heads();
         if (nh <= 1) return 0;
         if (nh <= 6) return hnfl_detail::classify_contact_regime6(b);
+        if (nh >= 27) return hnfl_detail::classify_contact_regime27(b);
         return hnfl_detail::classify_contact_regime20(b);
     }
 
@@ -3894,11 +4021,12 @@ public:
     }
 
     // Root-pinning: pins entire N-ply search trees rooted in a Snake position
-    // to the Contain/Snake head (5 on 6-head layout, 18 on 20-head layout).
+    // to the Contain/Snake head (5 on 6-head layout, 18 on 20/27-head layout).
     int root_pin_for(const Board& root) const override {
         if (root_pinned_.empty() || is_race(root)) return -1;
-        const int snake_head = (contact_net_->n_heads() >= 20) ? 18 : 5;
-        if (contact_net_->n_heads() >= 6 && snake_category(root)) {
+        const int tot_nh = total_contact_heads();
+        const int snake_head = (tot_nh >= 20) ? 18 : 5;
+        if (tot_nh >= 6 && snake_category(root)) {
             if (std::find(root_pinned_.begin(), root_pinned_.end(), snake_head) != root_pinned_.end()) {
                 return snake_head;
             }
@@ -3941,8 +4069,10 @@ public:
 
         bool has_race_base = false;
         bool has_cont_base = false;
+        bool has_bg_base = false;
         alignas(32) float race_stem[1024], race_inp[160];
         alignas(32) float cont_stem[1024], cont_inp[160];
+        alignas(32) float bg_stem[1024], bg_inp[160];
 
         for (int i = 0; i < n; ++i) {
             const Board& ep = candidates[i];
@@ -3968,7 +4098,7 @@ public:
                 bound_nn_probs(p, ep);
                 mover_probs_out[i] = p;
                 canonical_probs_out[i] = p;
-            } else {
+            } else if (!backgame_net_) {
                 if (!has_cont_base) {
                     contact_net_->save_stem_base(pre_move_board, cont_stem, cont_inp, false);
                     has_cont_base = true;
@@ -3998,6 +4128,75 @@ public:
                     mover_probs_out[i] = p;
                     canonical_probs_out[i] = canon;
                 }
+            } else {
+                const auto ensure_sub_base = [&](bool want_bg) -> std::pair<float*, float*> {
+                    if (want_bg) {
+                        if (!has_bg_base) {
+                            backgame_net_->save_stem_base(pre_move_board, bg_stem, bg_inp, false);
+                            has_bg_base = true;
+                        }
+                        return {bg_stem, bg_inp};
+                    }
+                    if (!has_cont_base) {
+                        contact_net_->save_stem_base(pre_move_board, cont_stem, cont_inp, false);
+                        has_cont_base = true;
+                    }
+                    return {cont_stem, cont_inp};
+                };
+
+                std::array<float, NUM_OUTPUTS> p{}, canon{};
+                if (parent_cont_head >= 0 && !is_backgame_head(parent_cont_head)) {
+                    // Fast fused single-pass path on 96.9% of contact rolls: compute h0 + canon_h from O(diff_pts) meta!
+                    auto [st_p, in_p] = ensure_sub_base(false);
+                    int canon_h = parent_cont_head;
+                    alignas(32) float h0_tmp[512];
+                    contact_net_->forward_board_delta(
+                        ep, pre_move_board, st_p, in_p, parent_cont_head, cache_vig, &canon_h, nullptr, h0_tmp);
+                    p = contact_net_->eval_from_h0_raw(h0_tmp, parent_cont_head);
+                    if (!is_backgame_head(canon_h)) {
+                        canon = (canon_h == parent_cont_head)
+                            ? p
+                            : contact_net_->eval_from_h0_raw(h0_tmp, canon_h);
+                    } else {
+                        auto [cst, cinp] = ensure_sub_base(true);
+                        canon = backgame_net_->forward_board_delta(
+                            ep, pre_move_board, cst, cinp, local_head_for(canon_h), cache_vig);
+                    }
+                } else {
+                    const int canon_h = head_for_contact(ep);
+                    const int mover_h = (parent_cont_head >= 0) ? parent_cont_head : canon_h;
+                    const bool mover_bg = is_backgame_head(mover_h);
+                    const bool canon_bg = is_backgame_head(canon_h);
+                    if (mover_bg == canon_bg) {
+                        const HybridNNUENet& net = mover_bg ? *backgame_net_ : *contact_net_;
+                        auto [st_p, in_p] = ensure_sub_base(mover_bg);
+                        const int lm = local_head_for(mover_h);
+                        const int lc = local_head_for(canon_h);
+                        if (lm == lc) {
+                            p = canon = net.forward_board_delta(
+                                ep, pre_move_board, st_p, in_p, lm, cache_vig);
+                        } else {
+                            alignas(32) float h0_tmp[512];
+                            net.forward_board_delta(
+                                ep, pre_move_board, st_p, in_p, lm, cache_vig, nullptr, nullptr, h0_tmp);
+                            p = net.eval_from_h0_raw(h0_tmp, lm);
+                            canon = net.eval_from_h0_raw(h0_tmp, lc);
+                        }
+                    } else {
+                        const HybridNNUENet& mnet = mover_bg ? *backgame_net_ : *contact_net_;
+                        const HybridNNUENet& cnet = canon_bg ? *backgame_net_ : *contact_net_;
+                        auto [mst, minp] = ensure_sub_base(mover_bg);
+                        auto [cst, cinp] = ensure_sub_base(canon_bg);
+                        p = mnet.forward_board_delta(
+                            ep, pre_move_board, mst, minp, local_head_for(mover_h), false);
+                        canon = cnet.forward_board_delta(
+                            ep, pre_move_board, cst, cinp, local_head_for(canon_h), cache_vig);
+                    }
+                }
+                bound_nn_probs(p, ep);
+                bound_nn_probs(canon, ep);
+                mover_probs_out[i] = p;
+                canonical_probs_out[i] = canon;
             }
         }
     }
@@ -4266,10 +4465,16 @@ public:
         struct SearchDepthSlot {
             const HybridNNUENet* race_ptr = nullptr;
             const HybridNNUENet* cont_ptr = nullptr;
+            const HybridNNUENet* bg_ptr = nullptr;
             uint64_t cont_node_id = 0;
+            uint64_t bg_node_id = 0;
             uint64_t race_node_id = 0;
+            uint64_t node_tag_id = 0;
+            bool node_is_bg = false;
             alignas(32) float cont_stem[1024];
             alignas(32) float cont_inp[160];
+            alignas(32) float bg_stem[1024];
+            alignas(32) float bg_inp[160];
             alignas(32) float race_stem[1024];
             alignas(32) float race_inp[160];
         };
@@ -4278,27 +4483,39 @@ public:
             tls_depths.resize(node_depth + 1);
         }
         auto& slot = tls_depths[node_depth];
-        if (slot.race_ptr != race_net_.get() || slot.cont_ptr != contact_net_.get()) {
+        if (slot.race_ptr != race_net_.get() || slot.cont_ptr != contact_net_.get() ||
+            slot.bg_ptr != backgame_net_.get()) {
             slot.race_ptr = race_net_.get();
             slot.cont_ptr = contact_net_.get();
+            slot.bg_ptr = backgame_net_.get();
             slot.cont_node_id = 0;
+            slot.bg_node_id = 0;
             slot.race_node_id = 0;
+            slot.node_tag_id = 0;
+        }
+        if (backgame_net_ && slot.node_tag_id != node_id) {
+            slot.node_tag_id = node_id;
+            slot.node_is_bg = (pinned >= 0)
+                ? is_backgame_head(pinned)
+                : (!is_race(node_board) && is_backgame_head(head_for_contact(node_board)));
         }
 
         const bool save_vig = (cube_vig_ == CubeVigModel::BranchNet);
         const bool save_race_vig = save_vig && has_pc_dovn() && pc_dovn_->has_race_spline();
         const PcRoutingMode rmode = active_routing_mode();
+        const bool bg_ok = (!backgame_net_ || (!backgame_net_->is_quantized() && backgame_net_->stem_pairs() <= 256));
         if (n >= 4 && !race_net_->is_quantized() && !contact_net_->is_quantized() &&
-            race_net_->stem_pairs() <= 256 && contact_net_->stem_pairs() <= 256 &&
+            race_net_->stem_pairs() <= 256 && contact_net_->stem_pairs() <= 256 && bg_ok &&
             (rmode == PcRoutingMode::Hard20H || pinned >= 0))
         {
             alignas(32) float h0_tile[16][256];
             int race_slots[16], race_cidx[16];
             int cont_slots[16], cont_cidx[16], cont_heads[16];
+            int bg_slots[16], bg_cidx[16], bg_heads[16];
 
             for (int ts = 0; ts < n; ts += 16) {
                 const int te = (ts + 16 < n) ? (ts + 16) : n;
-                int n_race = 0, n_cont = 0;
+                int n_race = 0, n_cont = 0, n_bg = 0;
 
                 // Pass 1: Compute all stem deltas -> h0_tile (keeps e_table & w0_T hot in L1D without Head eviction!)
                 for (int j = ts; j < te; ++j) {
@@ -4314,7 +4531,7 @@ public:
                             c, node_board, slot.race_stem, slot.race_inp, 0, save_race_vig, nullptr, nullptr, h0_tile[slot_k]);
                         race_slots[n_race] = slot_k;
                         race_cidx[n_race++] = idx;
-                    } else {
+                    } else if (!backgame_net_) {
                         if (slot.cont_node_id != node_id) {
                             contact_net_->save_stem_base(node_board, slot.cont_stem, slot.cont_inp);
                             slot.cont_node_id = node_id;
@@ -4326,6 +4543,59 @@ public:
                         cont_slots[n_cont] = slot_k;
                         cont_cidx[n_cont] = idx;
                         cont_heads[n_cont++] = h_res;
+                    } else if (pinned < 0 && !slot.node_is_bg) {
+                        // Zero-overhead single-pass delta + regime classification on 96.9% of 2-ply leaves!
+                        if (slot.cont_node_id != node_id) {
+                            contact_net_->save_stem_base(node_board, slot.cont_stem, slot.cont_inp);
+                            slot.cont_node_id = node_id;
+                        }
+                        int h_global = 0;
+                        contact_net_->forward_board_delta(
+                            c, node_board, slot.cont_stem, slot.cont_inp, -1, save_vig,
+                            &h_global, nullptr, h0_tile[slot_k]);
+                        if (!is_backgame_head(h_global)) {
+                            cont_slots[n_cont] = slot_k;
+                            cont_cidx[n_cont] = idx;
+                            cont_heads[n_cont++] = h_global;
+                        } else {
+                            if (slot.bg_node_id != node_id) {
+                                backgame_net_->save_stem_base(node_board, slot.bg_stem, slot.bg_inp);
+                                slot.bg_node_id = node_id;
+                            }
+                            const int h_local = local_head_for(h_global);
+                            backgame_net_->forward_board_delta(
+                                c, node_board, slot.bg_stem, slot.bg_inp, h_local, save_vig,
+                                nullptr, nullptr, h0_tile[slot_k]);
+                            bg_slots[n_bg] = slot_k;
+                            bg_cidx[n_bg] = idx;
+                            bg_heads[n_bg++] = h_local;
+                        }
+                    } else {
+                        const int h_global = (pinned >= 0) ? pinned : head_for_contact(c);
+                        const int h_local = local_head_for(h_global);
+                        if (is_backgame_head(h_global)) {
+                            if (slot.bg_node_id != node_id) {
+                                backgame_net_->save_stem_base(node_board, slot.bg_stem, slot.bg_inp);
+                                slot.bg_node_id = node_id;
+                            }
+                            backgame_net_->forward_board_delta(
+                                c, node_board, slot.bg_stem, slot.bg_inp, h_local, save_vig,
+                                nullptr, nullptr, h0_tile[slot_k]);
+                            bg_slots[n_bg] = slot_k;
+                            bg_cidx[n_bg] = idx;
+                            bg_heads[n_bg++] = h_local;
+                        } else {
+                            if (slot.cont_node_id != node_id) {
+                                contact_net_->save_stem_base(node_board, slot.cont_stem, slot.cont_inp);
+                                slot.cont_node_id = node_id;
+                            }
+                            contact_net_->forward_board_delta(
+                                c, node_board, slot.cont_stem, slot.cont_inp, h_local, save_vig,
+                                nullptr, nullptr, h0_tile[slot_k]);
+                            cont_slots[n_cont] = slot_k;
+                            cont_cidx[n_cont] = idx;
+                            cont_heads[n_cont++] = h_local;
+                        }
                     }
                 }
 
@@ -4346,48 +4616,54 @@ public:
                     bound_nn_probs(out[race_cidx[k]], cands[race_cidx[k]]);
                 }
 
-                // Pass 2b: Group contact candidates by head (insertion sort <= 16 ints) & run 4-way register-blocked heads
-                if (n_cont > 0) {
+                // Pass 2b/2c: Group contact & backgame candidates by head and run 4-way register-blocked heads
+                const auto eval_grouped_batch4 = [&](const HybridNNUENet& net, int count,
+                                                     int* slots_arr, int* cidx_arr, int* heads_arr) {
+                    if (count <= 0) return;
                     bool all_same = true;
-                    const int h_first = cont_heads[0];
-                    for (int k = 1; k < n_cont; ++k) {
-                        if (cont_heads[k] != h_first) { all_same = false; break; }
+                    const int h_first = heads_arr[0];
+                    for (int k = 1; k < count; ++k) {
+                        if (heads_arr[k] != h_first) { all_same = false; break; }
                     }
                     if (!all_same) {
-                        for (int a = 1; a < n_cont; ++a) {
-                            const int kh = cont_heads[a], ks = cont_slots[a], kc = cont_cidx[a];
+                        for (int a = 1; a < count; ++a) {
+                            const int kh = heads_arr[a], ks = slots_arr[a], kc = cidx_arr[a];
                             int b = a - 1;
-                            while (b >= 0 && cont_heads[b] > kh) {
-                                cont_heads[b + 1] = cont_heads[b];
-                                cont_slots[b + 1] = cont_slots[b];
-                                cont_cidx[b + 1] = cont_cidx[b];
+                            while (b >= 0 && heads_arr[b] > kh) {
+                                heads_arr[b + 1] = heads_arr[b];
+                                slots_arr[b + 1] = slots_arr[b];
+                                cidx_arr[b + 1] = cidx_arr[b];
                                 --b;
                             }
-                            cont_heads[b + 1] = kh;
-                            cont_slots[b + 1] = ks;
-                            cont_cidx[b + 1] = kc;
+                            heads_arr[b + 1] = kh;
+                            slots_arr[b + 1] = ks;
+                            cidx_arr[b + 1] = kc;
                         }
                     }
                     int k = 0;
-                    while (k < n_cont) {
-                        const int h_cur = cont_heads[k];
+                    while (k < count) {
+                        const int h_cur = heads_arr[k];
                         int e = k + 1;
-                        while (e < n_cont && cont_heads[e] == h_cur) ++e;
+                        while (e < count && heads_arr[e] == h_cur) ++e;
                         for (; k + 3 < e; k += 4) {
-                            contact_net_->eval_from_h0_batch4(
-                                h0_tile[cont_slots[k]], h0_tile[cont_slots[k + 1]],
-                                h0_tile[cont_slots[k + 2]], h0_tile[cont_slots[k + 3]],
+                            net.eval_from_h0_batch4(
+                                h0_tile[slots_arr[k]], h0_tile[slots_arr[k + 1]],
+                                h0_tile[slots_arr[k + 2]], h0_tile[slots_arr[k + 3]],
                                 h_cur,
-                                out[cont_cidx[k]], out[cont_cidx[k + 1]],
-                                out[cont_cidx[k + 2]], out[cont_cidx[k + 3]]);
+                                out[cidx_arr[k]], out[cidx_arr[k + 1]],
+                                out[cidx_arr[k + 2]], out[cidx_arr[k + 3]]);
                         }
                         for (; k < e; ++k) {
-                            out[cont_cidx[k]] = contact_net_->eval_from_h0_raw(h0_tile[cont_slots[k]], h_cur);
+                            out[cidx_arr[k]] = net.eval_from_h0_raw(h0_tile[slots_arr[k]], h_cur);
                         }
                     }
-                    for (int m = 0; m < n_cont; ++m) {
-                        bound_nn_probs(out[cont_cidx[m]], cands[cont_cidx[m]]);
+                    for (int m = 0; m < count; ++m) {
+                        bound_nn_probs(out[cidx_arr[m]], cands[cidx_arr[m]]);
                     }
+                };
+                eval_grouped_batch4(*contact_net_, n_cont, cont_slots, cont_cidx, cont_heads);
+                if (n_bg > 0 && backgame_net_) {
+                    eval_grouped_batch4(*backgame_net_, n_bg, bg_slots, bg_cidx, bg_heads);
                 }
             }
             return;
@@ -4403,7 +4679,7 @@ public:
                 }
                 out[idx] = race_net_->forward_board_delta(
                     c, node_board, slot.race_stem, slot.race_inp, 0, save_race_vig);
-            } else {
+            } else if (!backgame_net_) {
                 if (slot.cont_node_id != node_id) {
                     contact_net_->save_stem_base(node_board, slot.cont_stem, slot.cont_inp);
                     slot.cont_node_id = node_id;
@@ -4420,6 +4696,43 @@ public:
                     out[idx] = contact_net_->forward_board_delta(
                         c, node_board, slot.cont_stem, slot.cont_inp, pinned, save_vig);
                 }
+            } else if (pinned < 0 && !slot.node_is_bg && !contact_net_->is_quantized()) {
+                if (slot.cont_node_id != node_id) {
+                    contact_net_->save_stem_base(node_board, slot.cont_stem, slot.cont_inp);
+                    slot.cont_node_id = node_id;
+                }
+                int h_global = 0;
+                alignas(32) float h0_tmp[512];
+                contact_net_->forward_board_delta(
+                    c, node_board, slot.cont_stem, slot.cont_inp, -1, save_vig, &h_global, nullptr, h0_tmp);
+                if (!is_backgame_head(h_global)) {
+                    out[idx] = contact_net_->eval_from_h0_raw(h0_tmp, h_global);
+                } else {
+                    if (slot.bg_node_id != node_id) {
+                        backgame_net_->save_stem_base(node_board, slot.bg_stem, slot.bg_inp);
+                        slot.bg_node_id = node_id;
+                    }
+                    out[idx] = backgame_net_->forward_board_delta(
+                        c, node_board, slot.bg_stem, slot.bg_inp, local_head_for(h_global), save_vig);
+                }
+            } else {
+                const int h_global = (pinned >= 0) ? pinned : head_for_contact(c);
+                const int h_local = local_head_for(h_global);
+                if (is_backgame_head(h_global)) {
+                    if (slot.bg_node_id != node_id) {
+                        backgame_net_->save_stem_base(node_board, slot.bg_stem, slot.bg_inp);
+                        slot.bg_node_id = node_id;
+                    }
+                    out[idx] = backgame_net_->forward_board_delta(
+                        c, node_board, slot.bg_stem, slot.bg_inp, h_local, save_vig);
+                } else {
+                    if (slot.cont_node_id != node_id) {
+                        contact_net_->save_stem_base(node_board, slot.cont_stem, slot.cont_inp);
+                        slot.cont_node_id = node_id;
+                    }
+                    out[idx] = contact_net_->forward_board_delta(
+                        c, node_board, slot.cont_stem, slot.cont_inp, h_local, save_vig);
+                }
             }
             bound_nn_probs(out[idx], c);
         }
@@ -4428,6 +4741,7 @@ public:
 private:
     std::shared_ptr<const HybridNNUENet> race_net_;
     std::shared_ptr<const HybridNNUENet> contact_net_;
+    std::shared_ptr<const HybridNNUENet> backgame_net_;
     std::shared_ptr<const PcDovnModel> pc_dovn_;
     CubeVigModel cube_vig_ = CubeVigModel::BranchNet;
     std::vector<int> root_pinned_;
@@ -4441,11 +4755,32 @@ private:
                          const std::string& pcfn_path = "") {
         init_escape_tables();
         auto r = std::make_shared<HybridNNUENet>();
-        auto c = std::make_shared<HybridNNUENet>();
         r->load(race_path);
-        c->load(contact_path);
         race_net_ = std::move(r);
-        contact_net_ = std::move(c);
+
+        std::ifstream cf(contact_path, std::ios::binary);
+        if (!cf) throw std::runtime_error("Cannot open HybridNNUE file: " + contact_path);
+        uint32_t peek_magic = 0;
+        cf.read(reinterpret_cast<char*>(&peek_magic), 4);
+        if (!cf) throw std::runtime_error("Truncated HybridNNUE file: " + contact_path);
+
+        auto c = std::make_shared<HybridNNUENet>();
+        if (peek_magic == HybridNNUENet::HNF2_MAGIC) {
+            auto bg = std::make_shared<HybridNNUENet>();
+            c->load_stream(cf, contact_path);
+            bg->load_stream(cf, contact_path);
+            if (c->n_heads() != 13) {
+                throw std::runtime_error("HNF2 contact block must have 13 standard heads (0..12) in " + contact_path);
+            }
+            c->set_classify_regime27((c->n_heads() + bg->n_heads()) >= 27);
+            contact_net_ = std::move(c);
+            backgame_net_ = std::move(bg);
+        } else {
+            cf.seekg(0);
+            c->load_stream(cf, contact_path);
+            contact_net_ = std::move(c);
+            backgame_net_.reset();
+        }
 
         if (!pcfn_path.empty()) {
             auto p = std::make_shared<PcDovnModel>();
@@ -4456,9 +4791,10 @@ private:
             pc_dovn_ = std::move(p);
         }
 
-        if (contact_net_->n_heads() >= 6 && !std::getenv("BGSAGE_NO_ROOT_ROUTING")) {
+        const int tot_nh = total_contact_heads();
+        if (tot_nh >= 6 && !std::getenv("BGSAGE_NO_ROOT_ROUTING")) {
             if (!pc_dovn_ || pc_dovn_->routing_mode() != PcRoutingMode::SoftExpertsNH) {
-                root_pinned_ = {(contact_net_->n_heads() >= 20) ? 18 : 5};
+                root_pinned_ = {(tot_nh >= 20) ? 18 : 5};
             }
         }
     }
@@ -4466,6 +4802,7 @@ private:
     struct PreMoveCacheSlot {
         const HybridNNUENet* race_ptr = nullptr;
         const HybridNNUENet* cont_ptr = nullptr;
+        const HybridNNUENet* bg_ptr = nullptr;
         Board board{};
         uint64_t stamp = 0;
         bool valid = false;
@@ -4473,8 +4810,10 @@ private:
         int shared_h_idx = -1;
         bool has_race = false;
         bool has_cont = false;
+        bool has_bg = false;
         alignas(32) float race_stem[1024], race_inp[160];
         alignas(32) float cont_stem[1024], cont_inp[160];
+        alignas(32) float bg_stem[1024], bg_inp[160];
     };
 
     struct PreMoveCacheRing {
@@ -4506,12 +4845,27 @@ private:
         static thread_local std::array<ThreadSlot, N_TLS> tls_slots;
         static thread_local uint64_t tls_clock = 0;
 
-        const HybridNNUENet* net_p = route_race ? race_net_.get() : contact_net_.get();
+        int global_h = 0;
+        int canon_h = 0;
+        if (!route_race) {
+            if (explicit_head_idx >= 0) {
+                global_h = explicit_head_idx;
+                canon_h = -1;
+            } else {
+                canon_h = head_for_contact(board);
+                global_h = canon_h;
+            }
+        }
+        const bool use_bg = (!route_race && is_backgame_head(global_h));
+        const int local_h = route_race ? 0 : local_head_for(global_h);
+        const HybridNNUENet* net_p = route_race
+            ? race_net_.get()
+            : (use_bg ? backgame_net_.get() : contact_net_.get());
         const HybridNNUENet& net = *net_p;
         const bool cache_h0 = (cube_vig_ == CubeVigModel::BranchNet) &&
                               (!route_race || (has_pc_dovn() && pc_dovn_->has_race_spline()));
         const PcRoutingMode rmode = active_routing_mode();
-        const bool smooth_cont = (!route_race && explicit_head_idx < 0 && rmode != PcRoutingMode::Hard20H);
+        const bool smooth_cont = (!route_race && !backgame_net_ && explicit_head_idx < 0 && rmode != PcRoutingMode::Hard20H);
         std::array<float, NUM_OUTPUTS> probs;
 
         // 1. Exact-board hit only in 4-slot ThreadSlot cache (pure function of (board, head),
@@ -4528,16 +4882,8 @@ private:
                 bound_nn_probs(probs, board);
                 return probs;
             }
-            int h = 0;
-            if (!route_race) {
-                if (explicit_head_idx >= 0) {
-                    h = explicit_head_idx;
-                } else {
-                    if (tls.canon_head < 0) tls.canon_head = head_for_contact(board);
-                    h = tls.canon_head;
-                }
-            }
-            probs = net.eval_from_stem_raw(tls.stem, h, cache_h0 ? &board : nullptr, tls.inp);
+            if (!route_race && canon_h >= 0) tls.canon_head = canon_h;
+            probs = net.eval_from_stem_raw(tls.stem, local_h, cache_h0 ? &board : nullptr, tls.inp);
             bound_nn_probs(probs, board);
             return probs;
         }
@@ -4549,8 +4895,6 @@ private:
             if (tls_slots[s].stamp < min_st) { min_st = tls_slots[s].stamp; victim = s; }
         }
         auto& tls = tls_slots[victim];
-        const int canon_h = (route_race || smooth_cont) ? 0 : ((explicit_head_idx >= 0) ? -1 : head_for_contact(board));
-        const int h_idx = route_race ? 0 : ((explicit_head_idx >= 0) ? explicit_head_idx : canon_h);
         tls.net_ptr = net_p;
         tls.canon_head = smooth_cont ? -1 : canon_h;
         tls.stamp = ++tls_clock;
@@ -4562,7 +4906,7 @@ private:
             if (cache_h0) net.record_h0_cache(board, tls.inp, h0_loc);
             probs = eval_contact_smooth_h0(board, h0_loc, tls.inp, -1);
         } else {
-            probs = net.eval_from_stem_raw(tls.stem, h_idx, cache_h0 ? &board : nullptr, tls.inp);
+            probs = net.eval_from_stem_raw(tls.stem, local_h, cache_h0 ? &board : nullptr, tls.inp);
         }
         bound_nn_probs(probs, board);
         return probs;
@@ -4586,7 +4930,7 @@ private:
         for (int s = 0; s < PreMoveCacheRing::N_SLOTS; ++s) {
             const auto& sl = ring.slots[s];
             if (sl.valid && sl.race_ptr == race_net_.get() && sl.cont_ptr == contact_net_.get() &&
-                sl.board == pre_move_board) {
+                sl.bg_ptr == backgame_net_.get() && sl.board == pre_move_board) {
                 slot_idx = s;
                 break;
             }
@@ -4603,12 +4947,14 @@ private:
             auto& pm_init = ring.slots[slot_idx];
             pm_init.race_ptr = race_net_.get();
             pm_init.cont_ptr = contact_net_.get();
+            pm_init.bg_ptr = backgame_net_.get();
             pm_init.board = pre_move_board;
             pm_init.valid = true;
             pm_init.pre_race = is_race(pre_move_board);
             pm_init.shared_h_idx = pm_init.pre_race ? -1 : head_for_contact(pre_move_board);
             pm_init.has_race = false;
             pm_init.has_cont = false;
+            pm_init.has_bg = false;
         }
         auto& pm = ring.slots[slot_idx];
         pm.stamp = ++ring.clock;
@@ -4621,18 +4967,20 @@ private:
         const bool save_race_vig = save_vig && has_pc_dovn() && pc_dovn_->has_race_spline();
         const PcRoutingMode rmode = active_routing_mode();
         const int eff_shared_h = (canonical_1ply_checker() || rmode != PcRoutingMode::Hard20H) ? -1 : pm.shared_h_idx;
+        const bool bg_ok = (!backgame_net_ || (!backgame_net_->is_quantized() && backgame_net_->stem_pairs() <= 256));
         if (n >= 4 && !race_net_->is_quantized() && !contact_net_->is_quantized() &&
-            race_net_->stem_pairs() <= 256 && contact_net_->stem_pairs() <= 256 &&
+            race_net_->stem_pairs() <= 256 && contact_net_->stem_pairs() <= 256 && bg_ok &&
             rmode == PcRoutingMode::Hard20H)
         {
             alignas(32) float h0_tile[16][256];
             std::array<float, NUM_OUTPUTS> tile_p[16];
             int race_slots[16];
             int cont_slots[16], cont_heads[16];
+            int bg_slots[16], bg_heads[16];
 
             for (int ts = 0; ts < n; ts += 16) {
                 const int te = (ts + 16 < n) ? (ts + 16) : n;
-                int n_race = 0, n_cont = 0;
+                int n_race = 0, n_cont = 0, n_bg = 0;
 
                 for (int i = ts; i < te; ++i) {
                     const int slot_k = i - ts;
@@ -4648,7 +4996,7 @@ private:
                         race_net_->forward_board_delta(
                             c, pm.board, pm.race_stem, pm.race_inp, 0, save_race_vig, nullptr, nullptr, h0_tile[slot_k]);
                         race_slots[n_race++] = slot_k;
-                    } else {
+                    } else if (!backgame_net_) {
                         if (!pm.has_cont) {
                             contact_net_->save_stem_base(pm.board, pm.cont_stem, pm.cont_inp);
                             pm.has_cont = true;
@@ -4659,6 +5007,30 @@ private:
                             (eff_shared_h < 0) ? &h_res : nullptr, nullptr, h0_tile[slot_k]);
                         cont_slots[n_cont] = slot_k;
                         cont_heads[n_cont++] = h_res;
+                    } else {
+                        const int h_global = (pm.shared_h_idx >= 0) ? pm.shared_h_idx : head_for_contact(c);
+                        const int h_local = local_head_for(h_global);
+                        if (is_backgame_head(h_global)) {
+                            if (!pm.has_bg) {
+                                backgame_net_->save_stem_base(pm.board, pm.bg_stem, pm.bg_inp);
+                                pm.has_bg = true;
+                            }
+                            backgame_net_->forward_board_delta(
+                                c, pm.board, pm.bg_stem, pm.bg_inp, h_local, save_vig,
+                                nullptr, nullptr, h0_tile[slot_k]);
+                            bg_slots[n_bg] = slot_k;
+                            bg_heads[n_bg++] = h_local;
+                        } else {
+                            if (!pm.has_cont) {
+                                contact_net_->save_stem_base(pm.board, pm.cont_stem, pm.cont_inp);
+                                pm.has_cont = true;
+                            }
+                            contact_net_->forward_board_delta(
+                                c, pm.board, pm.cont_stem, pm.cont_inp, h_local, save_vig,
+                                nullptr, nullptr, h0_tile[slot_k]);
+                            cont_slots[n_cont] = slot_k;
+                            cont_heads[n_cont++] = h_local;
+                        }
                     }
                 }
 
@@ -4679,41 +5051,48 @@ private:
                     bound_nn_probs(tile_p[sk], candidates[ts + sk]);
                 }
 
-                if (n_cont > 0) {
-                    if (eff_shared_h < 0) {
-                        for (int a = 1; a < n_cont; ++a) {
-                            const int kh = cont_heads[a], ks = cont_slots[a];
+                const auto eval_tile_group = [&](const HybridNNUENet& net, int count,
+                                                 int* slots_arr, int* heads_arr, bool sort_heads) {
+                    if (count <= 0) return;
+                    if (sort_heads) {
+                        for (int a = 1; a < count; ++a) {
+                            const int kh = heads_arr[a], ks = slots_arr[a];
                             int b = a - 1;
-                            while (b >= 0 && cont_heads[b] > kh) {
-                                cont_heads[b + 1] = cont_heads[b];
-                                cont_slots[b + 1] = cont_slots[b];
+                            while (b >= 0 && heads_arr[b] > kh) {
+                                heads_arr[b + 1] = heads_arr[b];
+                                slots_arr[b + 1] = slots_arr[b];
                                 --b;
                             }
-                            cont_heads[b + 1] = kh;
-                            cont_slots[b + 1] = ks;
+                            heads_arr[b + 1] = kh;
+                            slots_arr[b + 1] = ks;
                         }
                     }
                     int k = 0;
-                    while (k < n_cont) {
-                        const int h_cur = cont_heads[k];
+                    while (k < count) {
+                        const int h_cur = heads_arr[k];
                         int e = k + 1;
-                        while (e < n_cont && cont_heads[e] == h_cur) ++e;
+                        while (e < count && heads_arr[e] == h_cur) ++e;
                         for (; k + 3 < e; k += 4) {
-                            contact_net_->eval_from_h0_batch4(
-                                h0_tile[cont_slots[k]], h0_tile[cont_slots[k + 1]],
-                                h0_tile[cont_slots[k + 2]], h0_tile[cont_slots[k + 3]],
+                            net.eval_from_h0_batch4(
+                                h0_tile[slots_arr[k]], h0_tile[slots_arr[k + 1]],
+                                h0_tile[slots_arr[k + 2]], h0_tile[slots_arr[k + 3]],
                                 h_cur,
-                                tile_p[cont_slots[k]], tile_p[cont_slots[k + 1]],
-                                tile_p[cont_slots[k + 2]], tile_p[cont_slots[k + 3]]);
+                                tile_p[slots_arr[k]], tile_p[slots_arr[k + 1]],
+                                tile_p[slots_arr[k + 2]], tile_p[slots_arr[k + 3]]);
                         }
                         for (; k < e; ++k) {
-                            tile_p[cont_slots[k]] = contact_net_->eval_from_h0_raw(h0_tile[cont_slots[k]], h_cur);
+                            tile_p[slots_arr[k]] = net.eval_from_h0_raw(h0_tile[slots_arr[k]], h_cur);
                         }
                     }
-                    for (int m = 0; m < n_cont; ++m) {
-                        const int sk = cont_slots[m];
+                    for (int m = 0; m < count; ++m) {
+                        const int sk = slots_arr[m];
                         bound_nn_probs(tile_p[sk], candidates[ts + sk]);
                     }
+                };
+                eval_tile_group(*contact_net_, n_cont, cont_slots, cont_heads,
+                                (!backgame_net_ ? (eff_shared_h < 0) : (pm.shared_h_idx < 0)));
+                if (n_bg > 0 && backgame_net_) {
+                    eval_tile_group(*backgame_net_, n_bg, bg_slots, bg_heads, pm.shared_h_idx < 0);
                 }
 
                 for (int i = ts; i < te; ++i) {
@@ -4745,7 +5124,7 @@ private:
                 }
                 p = race_net_->forward_board_delta(c, pm.board, pm.race_stem, pm.race_inp, 0, save_race_vig);
                 bound_nn_probs(p, c);
-            } else {
+            } else if (!backgame_net_) {
                 if (!pm.has_cont) {
                     contact_net_->save_stem_base(pm.board, pm.cont_stem, pm.cont_inp);
                     pm.has_cont = true;
@@ -4761,6 +5140,25 @@ private:
                 } else {
                     p = contact_net_->forward_board_delta(
                         c, pm.board, pm.cont_stem, pm.cont_inp, eff_shared_h, save_vig);
+                }
+                bound_nn_probs(p, c);
+            } else {
+                const int h_global = (pm.shared_h_idx >= 0) ? pm.shared_h_idx : head_for_contact(c);
+                const int h_local = local_head_for(h_global);
+                if (is_backgame_head(h_global)) {
+                    if (!pm.has_bg) {
+                        backgame_net_->save_stem_base(pm.board, pm.bg_stem, pm.bg_inp);
+                        pm.has_bg = true;
+                    }
+                    p = backgame_net_->forward_board_delta(
+                        c, pm.board, pm.bg_stem, pm.bg_inp, h_local, save_vig);
+                } else {
+                    if (!pm.has_cont) {
+                        contact_net_->save_stem_base(pm.board, pm.cont_stem, pm.cont_inp);
+                        pm.has_cont = true;
+                    }
+                    p = contact_net_->forward_board_delta(
+                        c, pm.board, pm.cont_stem, pm.cont_inp, h_local, save_vig);
                 }
                 bound_nn_probs(p, c);
             }

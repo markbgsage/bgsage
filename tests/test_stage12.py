@@ -49,7 +49,8 @@ def test_stage12_is_production_default_and_compact():
     assert len(w.weight_paths_list) == 2
     assert len(w.hidden_sizes_list) == 2
     total_bytes = sum(Path(p).stat().st_size for p in w.weight_paths_list)
-    assert 1_500_000 < total_bytes < 4_000_000
+    assert 1_500_000 < total_bytes < 5_500_000
+    assert Path(w.weight_paths_list[1]).read_bytes()[:4] == b"2FNH"
 
 
 @pytest.mark.parametrize(
@@ -142,3 +143,40 @@ def test_stage12_truncated_rollout_and_legacy_models_intact():
     s11r3 = BgBotAnalyzer(weights=WeightConfig.from_model("stage11r3"), eval_level="1ply")
     ca_legacy = s11r3.cube_action(CONTACT)
     assert -3.0 <= ca_legacy.optimal_equity <= 3.0
+
+
+def test_stage12_double_pass_cash_settles_checker_and_1t_cube_rollout():
+    # When every reply faces an opponent Double/Pass cash on a centered Jacoby cube,
+    # Stage 12 settles cashing candidates at -1.0 and ranks by cubeless gammon-saving
+    # merit rather than routing-head drift, keeping 1T shared-trajectory DT rollouts accurate.
+    underdog = [0, 0, 1, -2, 0, 2, 4, 2, 2, 2, 0, 0, 0, -1, 0, 0, 0, -2, -3, -3, -2, -2, 0, 1, 1, 0]
+    az1 = BgBotAnalyzer(eval_level="1ply", cubeful=True)
+    scalar = az1.checker_play(underdog, 5, 3, cube_value=1, cube_owner="centered", jacoby=True, beaver=True)
+    batch = batch_checker_play([dict(board=underdog, die1=5, die2=3, cube_value=1, cube_owner="centered")])[0]
+    assert scalar.moves[0].board == batch.moves[0].board
+    assert scalar.moves[0].equity == pytest.approx(-1.0, abs=1e-6)
+    assert batch.moves[0].equity == pytest.approx(-1.0, abs=1e-6)
+    # Must pick the prime-making move (~29.7% gammon loss), not the 4-blot play (~46.7% gammon loss).
+    assert scalar.moves[0].probs.gammon_loss < 0.32
+
+    priming_double = [0, -1, -1, 0, 2, 2, 3, 2, 2, 1, 0, 0, 0, 1, 0, 0, -2, -2, -2, -4, -2, 0, 2, -1, 0, 0]
+    az_1t = BgBotAnalyzer(eval_level="truncated1", cubeful=True, parallel_threads=2)
+    ca_1t = az_1t.cube_action(priming_double, cube_value=1, cube_owner="centered", jacoby=True, beaver=True)
+    assert ca_1t.should_double and ca_1t.should_take
+    assert ca_1t.equity_dt < 0.90
+
+
+def test_stage12_dual_stem_backgame_specialist_0ulp_determinism():
+    massive = [0, -2, -2, -2, -3, -2, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 3, 3, 2, 2, 0, -3, -3, 0, 0]
+    deep_31 = [0, -2, -2, -3, -2, -2, -2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 2, 2, 2, 0, 0, 0, 2, 0, 3, 0]
+    a1 = BgBotAnalyzer(eval_level="2ply", parallel_threads=1)
+    a4 = BgBotAnalyzer(eval_level="2ply", parallel_threads=4)
+    for bd in (SNAKE, massive, deep_31):
+        r1 = a1.checker_play(bd, 6, 2)
+        r4 = a4.checker_play(bd, 6, 2)
+        assert [m.equity for m in r1.moves] == [m.equity for m in r4.moves]
+        c_plain = a1.cube_action(bd, incl_2ply_details=False)
+        c_det = a4.cube_action(bd, incl_2ply_details=True)
+        assert c_plain.equity_nd == c_det.equity_nd
+        assert c_plain.equity_dt == c_det.equity_dt
+

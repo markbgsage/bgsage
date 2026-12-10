@@ -1,0 +1,299 @@
+{
+  "tag": "hnf2_bg112_14h_s160_b64_sharp",
+  "best_cal2t": {
+    "eval_wall_s": 29.64,
+    "pooled_all_13": {
+      "n_ro": 16668,
+      "pr_ro": 3.606,
+      "chk_pr_ro": 3.491,
+      "cube_pr": 4.705,
+      "blunders": 269
+    },
+    "pooled_classic_10": {
+      "n_ro": 9940,
+      "pr_ro": 2.326,
+      "chk_pr_ro": 2.306,
+      "cube_pr": 4.536,
+      "blunders": 57
+    },
+    "pooled_families_3": {
+      "n_ro": 6728,
+      "pr_ro": 5.496,
+      "chk_pr_ro": 5.718,
+      "cube_pr": 4.715,
+      "blunders": 212
+    },
+    "categories": {
+      "21 backgame": {
+        "n_ro": 986,
+        "pr_ro": 2.264,
+        "chk_pr_ro": 2.269,
+        "cube_pr": 0.0,
+        "blunders": 5
+      },
+      "31 backgame": {
+        "n_ro": 990,
+        "pr_ro": 2.877,
+        "chk_pr_ro": 2.886,
+        "cube_pr": 0.0,
+        "blunders": 5
+      },
+      "32 backgame": {
+        "n_ro": 1003,
+        "pr_ro": 2.311,
+        "chk_pr_ro": 2.271,
+        "cube_pr": 3.595,
+        "blunders": 13
+      },
+      "41 backgame": {
+        "n_ro": 999,
+        "pr_ro": 2.233,
+        "chk_pr_ro": 2.233,
+        "cube_pr": 2.231,
+        "blunders": 5
+      },
+      "42 backgame": {
+        "n_ro": 996,
+        "pr_ro": 2.196,
+        "chk_pr_ro": 2.201,
+        "cube_pr": 0.0,
+        "blunders": 3
+      },
+      "51 backgame": {
+        "n_ro": 997,
+        "pr_ro": 2.045,
+        "chk_pr_ro": 2.036,
+        "cube_pr": 3.47,
+        "blunders": 4
+      },
+      "52 backgame": {
+        "n_ro": 996,
+        "pr_ro": 2.184,
+        "chk_pr_ro": 2.122,
+        "cube_pr": 6.509,
+        "blunders": 6
+      },
+      "43 backgame": {
+        "n_ro": 989,
+        "pr_ro": 2.192,
+        "chk_pr_ro": 2.121,
+        "cube_pr": 12.092,
+        "blunders": 6
+      },
+      "53 backgame": {
+        "n_ro": 989,
+        "pr_ro": 2.454,
+        "chk_pr_ro": 2.407,
+        "cube_pr": 7.064,
+        "blunders": 4
+      },
+      "54 backgame": {
+        "n_ro": 995,
+        "pr_ro": 2.508,
+        "chk_pr_ro": 2.517,
+        "cube_pr": 1.334,
+        "blunders": 6
+      },
+      "containment": {
+        "n_ro": 3198,
+        "pr_ro": 3.625,
+        "chk_pr_ro": 3.601,
+        "cube_pr": 3.692,
+        "blunders": 39
+      },
+      "massive backgame": {
+        "n_ro": 2083,
+        "pr_ro": 3.567,
+        "chk_pr_ro": 3.774,
+        "cube_pr": 2.451,
+        "blunders": 25
+      },
+      "snake": {
+        "n_ro": 1447,
+        "pr_ro": 12.406,
+        "chk_pr_ro": 13.123,
+        "cube_pr": 9.821,
+        "blunders": 148
+      }
+    },
+    "extra": {
+      "xg_wrong": {
+        "n_ro": 439,
+        "pr_ro": 6.017,
+        "chk_pr_ro": 4.843,
+        "cube_pr": 10.385,
+        "blunders": 11
+      },
+      "pasko_money_all": 4.672
+    },
+    "money_1ply": {
+      "total_pr": 2.094,
+      "checker_pr": 2.126,
+      "cube_pr": 1.928,
+      "blunders": 140,
+      "elapsed_16t_s": 1.189,
+      "by_plan": {
+        "purerace": 0.48,
+        "racing": 2.45,
+        "attacking": 2.0,
+        "priming": 2.56,
+        "anchoring": 2.39
+      }
+    },
+    "money_2ply": {
+      "total_pr": 1.244,
+      "checker_pr": 1.293,
+      "cube_pr": 0.99,
+      "blunders": 45,
+      "elapsed_16t_s": 24.904
+    }
+  },
+  "stage11r3": {
+    "eval_wall_s": 33.68,
+    "pooled_all_13": {
+      "n_ro": 16806,
+      "pr_ro": 4.461,
+      "chk_pr_ro": 4.248,
+      "cube_pr": 6.519,
+      "blunders": 393
+    },
+    "pooled_classic_10": {
+      "n_ro": 10007,
+      "pr_ro": 2.796,
+      "chk_pr_ro": 2.753,
+      "cube_pr": 7.57,
+      "blunders": 77
+    },
+    "pooled_families_3": {
+      "n_ro": 6799,
+      "pr_ro": 6.911,
+      "chk_pr_ro": 7.038,
+      "cube_pr": 6.457,
+      "blunders": 316
+    },
+    "categories": {
+      "21 backgame": {
+        "n_ro": 997,
+        "pr_ro": 3.207,
+        "chk_pr_ro": 3.194,
+        "cube_pr": 9.925,
+        "blunders": 9
+      },
+      "31 backgame": {
+        "n_ro": 999,
+        "pr_ro": 3.274,
+        "chk_pr_ro": 3.233,
+        "cube_pr": 16.704,
+        "blunders": 8
+      },
+      "32 backgame": {
+        "n_ro": 1006,
+        "pr_ro": 3.061,
+        "chk_pr_ro": 2.959,
+        "cube_pr": 6.391,
+        "blunders": 9
+      },
+      "41 backgame": {
+        "n_ro": 1000,
+        "pr_ro": 2.144,
+        "chk_pr_ro": 2.132,
+        "cube_pr": 4.148,
+        "blunders": 2
+      },
+      "42 backgame": {
+        "n_ro": 999,
+        "pr_ro": 3.18,
+        "chk_pr_ro": 3.186,
+        "cube_pr": 0.0,
+        "blunders": 10
+      },
+      "51 backgame": {
+        "n_ro": 1002,
+        "pr_ro": 2.174,
+        "chk_pr_ro": 2.152,
+        "cube_pr": 5.82,
+        "blunders": 5
+      },
+      "52 backgame": {
+        "n_ro": 999,
+        "pr_ro": 2.264,
+        "chk_pr_ro": 2.213,
+        "cube_pr": 5.855,
+        "blunders": 8
+      },
+      "43 backgame": {
+        "n_ro": 1001,
+        "pr_ro": 2.683,
+        "chk_pr_ro": 2.617,
+        "cube_pr": 12.092,
+        "blunders": 9
+      },
+      "53 backgame": {
+        "n_ro": 1001,
+        "pr_ro": 2.76,
+        "chk_pr_ro": 2.619,
+        "cube_pr": 16.739,
+        "blunders": 7
+      },
+      "54 backgame": {
+        "n_ro": 1003,
+        "pr_ro": 3.209,
+        "chk_pr_ro": 3.224,
+        "cube_pr": 1.334,
+        "blunders": 10
+      },
+      "containment": {
+        "n_ro": 3252,
+        "pr_ro": 5.549,
+        "chk_pr_ro": 5.62,
+        "cube_pr": 5.346,
+        "blunders": 98
+      },
+      "massive backgame": {
+        "n_ro": 2083,
+        "pr_ro": 3.969,
+        "chk_pr_ro": 4.185,
+        "cube_pr": 2.805,
+        "blunders": 35
+      },
+      "snake": {
+        "n_ro": 1464,
+        "pr_ro": 14.123,
+        "chk_pr_ro": 14.365,
+        "cube_pr": 13.236,
+        "blunders": 183
+      }
+    },
+    "extra": {
+      "xg_wrong": {
+        "n_ro": 446,
+        "pr_ro": 8.216,
+        "chk_pr_ro": 6.462,
+        "cube_pr": 14.874,
+        "blunders": 17
+      },
+      "pasko_money_all": 5.399
+    },
+    "money_1ply": {
+      "total_pr": 2.381,
+      "checker_pr": 2.48,
+      "cube_pr": 1.874,
+      "blunders": 160,
+      "elapsed_16t_s": 1.2,
+      "by_plan": {
+        "purerace": 0.47,
+        "racing": 2.81,
+        "attacking": 2.31,
+        "priming": 2.98,
+        "anchoring": 2.61
+      }
+    },
+    "money_2ply": {
+      "total_pr": 1.46,
+      "checker_pr": 1.499,
+      "cube_pr": 1.258,
+      "blunders": 56,
+      "elapsed_16t_s": 23.885
+    }
+  }
+}
