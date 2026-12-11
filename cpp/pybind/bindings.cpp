@@ -2568,7 +2568,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             double cl_se = cl.std_error;
 
             float equity_nd, equity_dt, equity_dp;
-            float equity_nd_se, equity_dt_se;
+            float equity_nd_se, equity_dt_se, equity_double_gap_se;
             bool should_double, should_take;
             float optimal_equity;
 
@@ -2617,6 +2617,10 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                     static_cast<float>(cfr.nd_se), nd_m, a1, a2, cv, craw);
                 equity_dt_se = mwc_se_to_eq_se(
                     static_cast<float>(cfr.dt_se), dt_m, a1, a2, cv, craw);
+                // The doubling gap shares the trials, so its SE comes from the
+                // paired difference; scaled at the midpoint of the two means.
+                equity_double_gap_se = mwc_se_to_eq_se(
+                    static_cast<float>(cfr.double_gap_se(ci)), 0.5f * (nd_m + dt_m), a1, a2, cv, craw);
             } else {
                 equity_dp = 1.0f;
                 equity_nd = static_cast<float>(cfr.nd_equity);
@@ -2636,6 +2640,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 // Money-game SE is already in equity-per-basis-cube units.
                 equity_nd_se = static_cast<float>(cfr.nd_se);
                 equity_dt_se = static_cast<float>(cfr.effective_dt_se(ci));
+                equity_double_gap_se = static_cast<float>(cfr.double_gap_se(ci));
             }
 
             const bool is_beaver_result = sp_can_double && cfr.is_beaver(ci);
@@ -2649,6 +2654,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             result["equity_nd_se"] = equity_nd_se;
             result["equity_dt"] = equity_dt;
             result["equity_dt_se"] = equity_dt_se;
+            result["equity_double_gap_se"] = equity_double_gap_se;
             result["equity_dp"] = equity_dp;
             result["should_double"] = should_double;
             result["should_take"] = should_take;
@@ -3613,7 +3619,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
 
         // Decision logic: match play works in MWC space, money in equity
         float equity_nd, equity_dt, equity_dp;
-        float equity_nd_se, equity_dt_se;
+        float equity_nd_se, equity_dt_se, equity_double_gap_se;
         bool should_double, should_take;
         float optimal_equity;
 
@@ -3664,6 +3670,10 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 static_cast<float>(cfr.nd_se), nd_m, a1, a2, cv, craw);
             equity_dt_se = mwc_se_to_eq_se(
                 static_cast<float>(cfr.dt_se), dt_m, a1, a2, cv, craw);
+            // The doubling gap shares the trials, so its SE comes from the
+            // paired difference; scaled at the midpoint of the two means.
+            equity_double_gap_se = mwc_se_to_eq_se(
+                static_cast<float>(cfr.double_gap_se(ci)), 0.5f * (nd_m + dt_m), a1, a2, cv, craw);
         } else {
             // Money game: existing logic
             equity_dp = 1.0f;
@@ -3684,6 +3694,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             // Money-game SE is already in equity-per-basis-cube units.
             equity_nd_se = static_cast<float>(cfr.nd_se);
             equity_dt_se = static_cast<float>(cfr.effective_dt_se(ci));
+            equity_double_gap_se = static_cast<float>(cfr.double_gap_se(ci));
         }
 
         const bool is_beaver_result = sp_can_double && cfr.is_beaver(ci);
@@ -3697,6 +3708,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
         result["equity_nd_se"] = equity_nd_se;
         result["equity_dt"] = equity_dt;
         result["equity_dt_se"] = equity_dt_se;
+        result["equity_double_gap_se"] = equity_double_gap_se;
         result["equity_dp"] = equity_dp;
         result["should_double"] = should_double;
         result["should_take"] = should_take;

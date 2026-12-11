@@ -385,6 +385,7 @@ class _CubelessBase:
             "cubeless_se": r.get("cubeless_se", None),
             "equity_nd_se": r.get("equity_nd_se", None),
             "equity_dt_se": r.get("equity_dt_se", None),
+            "equity_double_gap_se": r.get("equity_double_gap_se", None),
             "eval_level": eval_level,
         }
 
@@ -2187,6 +2188,7 @@ class BgBotAnalyzer:
             cubeless_se=raw.get("cubeless_se"),
             equity_nd_se=raw.get("equity_nd_se"),
             equity_dt_se=raw.get("equity_dt_se"),
+            equity_double_gap_se=raw.get("equity_double_gap_se"),
             details=raw.get("details"),
         )
 
