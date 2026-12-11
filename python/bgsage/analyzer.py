@@ -1576,8 +1576,8 @@ class BgBotAnalyzer:
                     MoveAnalysis(
                         board=m.board,
                         equity=m.equity,
-                        cubeless_equity=None,
-                        probs=None,
+                        cubeless_equity=m.cubeless_equity,
+                        probs=m.probs,
                         equity_diff=m.equity_diff,
                         eval_level=m.eval_level,
                         player_game_plan=pgp,
@@ -1660,8 +1660,8 @@ class BgBotAnalyzer:
                 max_cube_value=max_cube_value,
             )
             return PostMoveAnalysis(
-                probs=None,
-                cubeless_equity=None,
+                probs=dpm.probs,
+                cubeless_equity=dpm.cubeless_equity,
                 cubeful_equity=dpm.cubeful_equity,
                 eval_level=dpm.eval_level,
                 cubeless_se=None,
@@ -1845,8 +1845,8 @@ class BgBotAnalyzer:
                 incl_2ply_details=incl_2ply_details,
             )
             return CubeActionResult(
-                probs=None,
-                cubeless_equity=None,
+                probs=dca.probs,
+                cubeless_equity=dca.cubeless_equity,
                 equity_nd=dca.equity_nd,
                 equity_dt=dca.equity_dt,
                 equity_dp=dca.equity_dp,

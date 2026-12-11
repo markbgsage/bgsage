@@ -49,12 +49,15 @@ from .analyzer import (
 )
 from .direct_cubeful import (
     IntuitiveCubefulAnalytics,
+    _ArrayLazyIntuitiveCubefulAnalytics,
     _eval_ply_to_label,
     _flip_owner_str,
     resolve_direct_weights,
 )
 from .types import CheckerPlayResult, CubeActionResult, MoveAnalysis, PostMoveAnalysis, Probabilities
 from .weights import WeightConfig, WeightConfigPair, default_weights
+
+_PLY_LABEL_TABLE: tuple[str, ...] = ("Rollout", "1-ply", "2-ply", "3-ply", "4-ply")
 
 
 _DIRECT_ENGINE_CACHE: dict[tuple[str, str, str], Any] = {}
@@ -189,8 +192,8 @@ def batch_evaluate(
         )
         return [
             PositionEval(
-                probs=None,
-                cubeless_equity=None,
+                probs=(Probabilities.from_list(list(cd.probs)) if getattr(cd, "has_cubeless", False) else None),
+                cubeless_equity=(float(cd.cubeless_equity) if getattr(cd, "has_cubeless", False) else None),
                 cubeful_equity=float(cd.equity_nd),
                 equity_nd=float(cd.equity_nd),
                 equity_dt=float(cd.equity_dt),
@@ -382,16 +385,24 @@ def batch_post_move_evaluate(
             beaver=beaver,
             max_cube_value=max_cube_value,
         )
-        return [
-            PostMoveAnalysis(
-                probs=None,
-                cubeless_equity=None,
-                cubeful_equity=-float(cd.optimal_equity),
-                eval_level=level_label,
-                outcomes=IntuitiveCubefulAnalytics.from_cpp(cd.outcomes_optimal).flip_perspective(),
+        out_pm: list[PostMoveAnalysis] = []
+        for cd in raw_cds:
+            pm_p: Probabilities | None = None
+            pm_cl: float | None = None
+            if getattr(cd, "has_cubeless", False):
+                cp = list(cd.probs)
+                pm_p = Probabilities.from_list([1.0 - cp[0], cp[3], cp[4], cp[1], cp[2]])
+                pm_cl = -float(cd.cubeless_equity)
+            out_pm.append(
+                PostMoveAnalysis(
+                    probs=pm_p,
+                    cubeless_equity=pm_cl,
+                    cubeful_equity=-float(cd.optimal_equity),
+                    eval_level=level_label,
+                    outcomes=IntuitiveCubefulAnalytics.from_cpp(cd.outcomes_optimal).flip_perspective(),
+                )
             )
-            for cd in raw_cds
-        ]
+        return out_pm
 
     db = _load_bearoff_db(vig_kwargs.get("cube_vig") == "branch_net")
     cpp_positions = []
@@ -622,7 +633,19 @@ def batch_checker_play(
                 "is_crawford": p.get("is_crawford", False),
                 "max_cube_value": cap,
             })
-        raw_moves_batch = eng.batch_checker_play(
+        (
+            offs_arr,
+            boards_arr,
+            eq_arr,
+            diff_arr,
+            ply_arr,
+            has_cl,
+            cl_eq_arr,
+            probs_arr,
+            p78_arr,
+            sc_arr,
+            so_arr,
+        ) = eng.batch_checker_play_arrays(
             direct_reqs,
             n_plies=n_plies,
             n_threads=n_threads,
@@ -632,28 +655,63 @@ def batch_checker_play(
             filter_max_moves=filter_max_moves,
             filter_threshold=filter_threshold,
         )
-        results = []
-        for i, raw_mvs in enumerate(raw_moves_batch):
-            p = positions[i]
-            moves = [
+        offs_list = offs_arr.tolist()
+        boards_list = boards_arr.tolist()
+        eq_list = eq_arr.tolist()
+        diff_list = diff_arr.tolist()
+        ply_list = ply_arr.tolist()
+        sc_list = sc_arr.tolist()
+        so_list = so_arr.tolist()
+        ply_tbl = _PLY_LABEL_TABLE
+        new_prob = object.__new__
+        if has_cl:
+            cl_list = cl_eq_arr.tolist()
+            pr_list = probs_arr.tolist()
+            all_moves = []
+            for k in range(len(eq_list)):
+                pr_k = pr_list[k]
+                p_obj = new_prob(Probabilities)
+                p_obj.win, p_obj.gammon_win, p_obj.backgammon_win, p_obj.gammon_loss, p_obj.backgammon_loss = pr_k
+                pl_code = ply_list[k]
+                lbl = ply_tbl[pl_code] if 0 <= pl_code < 5 else _eval_ply_to_label(pl_code)
+                all_moves.append(
+                    MoveAnalysis(
+                        board=boards_list[k],
+                        equity=eq_list[k],
+                        cubeless_equity=cl_list[k],
+                        probs=p_obj,
+                        equity_diff=diff_list[k],
+                        eval_level=lbl,
+                        outcomes=_ArrayLazyIntuitiveCubefulAnalytics(p78_arr, k, sc_list[k], so_list[k]),
+                    )
+                )
+        else:
+            all_moves = [
                 MoveAnalysis(
-                    board=list(m.board),
-                    equity=float(m.equity),
+                    board=boards_list[k],
+                    equity=eq_list[k],
                     cubeless_equity=None,
                     probs=None,
-                    equity_diff=float(m.equity_diff),
-                    eval_level=_eval_ply_to_label(int(m.eval_ply)),
-                    outcomes=IntuitiveCubefulAnalytics.from_cpp(m.outcomes),
+                    equity_diff=diff_list[k],
+                    eval_level=(ply_tbl[ply_list[k]] if 0 <= ply_list[k] < 5 else _eval_ply_to_label(ply_list[k])),
+                    outcomes=_ArrayLazyIntuitiveCubefulAnalytics(p78_arr, k, sc_list[k], so_list[k]),
                 )
-                for m in raw_mvs
+                for k in range(len(eq_list))
             ]
+
+        results = []
+        for i in range(len(positions)):
+            p = positions[i]
+            s0 = offs_list[i]
+            s1 = offs_list[i + 1]
+            mvs_i = all_moves[s0:s1]
             results.append(
                 CheckerPlayResult(
-                    moves=moves,
-                    board=list(p["board"]),
+                    moves=mvs_i,
+                    board=direct_reqs[i]["board"],
                     die1=p["die1"],
                     die2=p["die2"],
-                    eval_level=moves[0].eval_level if moves else level_label,
+                    eval_level=mvs_i[0].eval_level if mvs_i else level_label,
                 )
             )
         return results

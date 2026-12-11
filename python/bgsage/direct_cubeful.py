@@ -24,6 +24,7 @@ from typing import Any
 
 import bgbot_cpp
 
+from .types import Probabilities
 from .weights import WeightConfig, WeightConfigPair
 
 CUBE_LABELS: tuple[str, ...] = ("1", "2", "4", "8", "16", "32+")
@@ -170,7 +171,7 @@ class IntuitiveCubefulAnalytics:
     probs14: tuple[float, ...]
 
     @classmethod
-    def from_cpp(cls, o: Any) -> "IntuitiveCubefulAnalytics":
+    def _eager_from_cpp(cls, o: Any) -> "IntuitiveCubefulAnalytics":
         p78 = tuple(float(x) for x in o.probs78)
         p14 = tuple(float(x) for x in o.probs14)
         c_probs = tuple(float(x) for x in o.cube_probs)
@@ -215,7 +216,7 @@ class IntuitiveCubefulAnalytics:
         ow_code = int(o.start_owner)
         ow_str = OWNER_NAMES[ow_code] if 0 <= ow_code < len(OWNER_NAMES) else "centered"
 
-        return cls(
+        return IntuitiveCubefulAnalytics(
             start_cube=int(o.start_cube),
             start_owner=ow_str,
             win=float(o.win),
@@ -248,6 +249,16 @@ class IntuitiveCubefulAnalytics:
             probs78=p78,
             probs14=p14,
         )
+
+    @classmethod
+    def from_cpp(cls, o: Any) -> "IntuitiveCubefulAnalytics":
+        return _LazyIntuitiveCubefulAnalytics(o)
+
+    @classmethod
+    def from_probs78_array(
+        cls, p78_arr: Any, row_idx: int, start_cube: int, start_owner: int
+    ) -> "IntuitiveCubefulAnalytics":
+        return _ArrayLazyIntuitiveCubefulAnalytics(p78_arr, row_idx, start_cube, start_owner)
 
     def flip_perspective(self) -> "IntuitiveCubefulAnalytics":
         """Exact 78-way perspective inversion (player <-> opponent, matching C++ flip_outcomes)."""
@@ -367,6 +378,77 @@ class IntuitiveCubefulAnalytics:
         return "\n".join(lines)
 
 
+class _LazyIntuitiveCubefulAnalytics(IntuitiveCubefulAnalytics):
+    """Zero-cost lazy proxy over C++ CubefulOutcomes that materializes all 31 IntuitiveCubefulAnalytics
+    fields into __dict__ on first attribute/repr/eq access (~25x faster batch_checker_play & H2H!).
+    """
+
+    def __init__(self, cpp_outcomes: Any):
+        object.__setattr__(self, "_cpp_outcomes", cpp_outcomes)
+        object.__setattr__(self, "_materialized", False)
+
+    def _materialize(self) -> None:
+        if object.__getattribute__(self, "_materialized"):
+            return
+        real = IntuitiveCubefulAnalytics._eager_from_cpp(object.__getattribute__(self, "_cpp_outcomes"))
+        for k, v in real.__dict__.items():
+            object.__setattr__(self, k, v)
+        object.__setattr__(self, "_materialized", True)
+
+    def __getattr__(self, name: str) -> Any:
+        if name.startswith("__") and name.endswith("__"):
+            raise AttributeError(name)
+        self._materialize()
+        return object.__getattribute__(self, name)
+
+    def __repr__(self) -> str:
+        self._materialize()
+        return super().__repr__()
+
+    def __eq__(self, other: object) -> bool:
+        self._materialize()
+        if isinstance(other, (_LazyIntuitiveCubefulAnalytics, _ArrayLazyIntuitiveCubefulAnalytics)):
+            other._materialize()
+        return super().__eq__(other)
+
+
+class _ArrayLazyIntuitiveCubefulAnalytics(IntuitiveCubefulAnalytics):
+    """Zero-pybind-copy lazy proxy backed by a shared flat `float32[M, 78]` NumPy array from `batch_checker_play_arrays`."""
+
+    def __init__(self, p78_arr: Any, row_idx: int, start_cube: int, start_owner: int):
+        d = object.__getattribute__(self, "__dict__")
+        d["_p78_arr"] = p78_arr
+        d["_row_idx"] = row_idx
+        d["_sc"] = start_cube
+        d["_so"] = start_owner
+        d["_materialized"] = False
+
+    def _materialize(self) -> None:
+        d = object.__getattribute__(self, "__dict__")
+        if d.get("_materialized", False):
+            return
+        cpp_o = bgbot_cpp.CubefulOutcomes.from_probs78(d["_p78_arr"][d["_row_idx"]], d["_sc"], d["_so"])
+        real = IntuitiveCubefulAnalytics._eager_from_cpp(cpp_o)
+        d.update(real.__dict__)
+        d["_materialized"] = True
+
+    def __getattr__(self, name: str) -> Any:
+        if name.startswith("__") and name.endswith("__"):
+            raise AttributeError(name)
+        self._materialize()
+        return object.__getattribute__(self, name)
+
+    def __repr__(self) -> str:
+        self._materialize()
+        return super().__repr__()
+
+    def __eq__(self, other: object) -> bool:
+        self._materialize()
+        if isinstance(other, (_LazyIntuitiveCubefulAnalytics, _ArrayLazyIntuitiveCubefulAnalytics)):
+            other._materialize()
+        return super().__eq__(other)
+
+
 @dataclass(frozen=True)
 class DirectCubeResult:
     equity_nd: float
@@ -383,6 +465,8 @@ class DirectCubeResult:
     equity_nd_se: float | None = None
     equity_dt_se: float | None = None
     details: dict | None = None
+    probs: Probabilities | None = None
+    cubeless_equity: float | None = None
 
 
 @dataclass(frozen=True)
@@ -393,6 +477,8 @@ class DirectCheckerMove:
     outcomes: IntuitiveCubefulAnalytics
     eval_level: str = "1-ply"
     std_error: float | None = None
+    probs: Probabilities | None = None
+    cubeless_equity: float | None = None
 
 
 @dataclass(frozen=True)
@@ -401,6 +487,8 @@ class DirectPostMoveResult:
     outcomes: IntuitiveCubefulAnalytics
     eval_level: str
     cubeful_se: float | None = None
+    probs: Probabilities | None = None
+    cubeless_equity: float | None = None
 
 
 def resolve_direct_weights(
@@ -411,18 +499,26 @@ def resolve_direct_weights(
     weights: WeightConfig | WeightConfigPair | None = None,
     model: str = "stage13",
 ) -> tuple[str, str, str]:
-    """Resolve Stage 13 (race_hnfl, cont_hnfl, dcfn_path) from explicit paths, a WeightConfigPair, or model name."""
+    """Resolve Stage 13 weight paths (supports single-file unified .dcfn v4 or 3-file .dcfn v3)."""
+    if dcfn_path is not None and race_hnfl is None and cont_hnfl is None:
+        return "", "", str(dcfn_path)
+    if race_hnfl is not None and cont_hnfl is None and dcfn_path is None and str(race_hnfl).endswith(".dcfn"):
+        return "", "", str(race_hnfl)
     if race_hnfl is not None or cont_hnfl is not None or dcfn_path is not None:
         if race_hnfl is None or cont_hnfl is None or dcfn_path is None:
-            raise ValueError("Provide all three of (race_hnfl, cont_hnfl, dcfn_path) or omit them to use the model registry")
+            raise ValueError("Provide either dcfn_path alone (.dcfn v4) or all three (race_hnfl, cont_hnfl, dcfn_path)")
         return str(race_hnfl), str(cont_hnfl), str(dcfn_path)
     if weights is None:
         weights = WeightConfig.from_model(model)
-    if getattr(weights, "strategy_type", None) != "direct_cubeful" or len(weights.weight_paths_list) != 3:
-        raise ValueError(f"Expected direct_cubeful 3-file model config, got strategy_type={getattr(weights, 'strategy_type', None)!r}")
+    if getattr(weights, "strategy_type", None) != "direct_cubeful":
+        raise ValueError(f"Expected direct_cubeful model config, got strategy_type={getattr(weights, 'strategy_type', None)!r}")
     weights.validate()
-    p0, p1, p2 = weights.weight_paths_list
-    return str(p0), str(p1), str(p2)
+    paths = weights.weight_paths_list
+    if len(paths) == 1:
+        return "", "", str(paths[0])
+    if len(paths) == 3:
+        return str(paths[0]), str(paths[1]), str(paths[2])
+    raise ValueError(f"Expected 1 or 3 weight files for direct_cubeful, got {len(paths)}")
 
 
 class DirectCubefulAnalyzer:
@@ -680,6 +776,7 @@ class DirectCubefulAnalyzer:
             if incl_2ply_details
             else None
         )
+        has_cl = bool(getattr(cd, "has_cubeless", False))
         return DirectCubeResult(
             equity_nd=float(cd.equity_nd),
             equity_dt=float(cd.equity_dt),
@@ -695,6 +792,8 @@ class DirectCubefulAnalyzer:
             equity_nd_se=nd_se,
             equity_dt_se=dt_se,
             details=details,
+            probs=(Probabilities.from_list(list(cd.probs)) if has_cl else None),
+            cubeless_equity=(float(cd.cubeless_equity) if has_cl else None),
         )
 
     def checker_play(
@@ -775,6 +874,8 @@ class DirectCubefulAnalyzer:
                 outcomes=IntuitiveCubefulAnalytics.from_cpp(m.outcomes),
                 eval_level=_eval_ply_to_label(int(m.eval_ply)),
                 std_error=(float(m.std_error) if is_ro and int(m.eval_ply) == 0 else None),
+                probs=(Probabilities.from_list(list(m.probs)) if getattr(m, "has_cubeless", False) else None),
+                cubeless_equity=(float(m.cubeless_equity) if getattr(m, "has_cubeless", False) else None),
             )
             for m in mvs
         ]
@@ -811,9 +912,23 @@ class DirectCubefulAnalyzer:
         se: float | None = None
         if self._mode == "rollout":
             se = opp_cd.equity_nd_se if not opp_cd.should_double else (opp_cd.equity_dt_se if opp_cd.should_take else 0.0)
+        pm_probs: Probabilities | None = None
+        pm_cl_eq: float | None = None
+        if opp_cd.probs is not None:
+            op = opp_cd.probs
+            pm_probs = Probabilities.from_list([
+                1.0 - op.win,
+                op.gammon_loss,
+                op.backgammon_loss,
+                op.gammon_win,
+                op.backgammon_win,
+            ])
+            pm_cl_eq = -float(opp_cd.cubeless_equity) if opp_cd.cubeless_equity is not None else pm_probs.equity
         return DirectPostMoveResult(
             cubeful_equity=-float(opp_cd.optimal_equity),
             outcomes=opp_cd.outcomes_optimal.flip_perspective(),
             eval_level=self._level_label,
             cubeful_se=se,
+            probs=pm_probs,
+            cubeless_equity=pm_cl_eq,
         )

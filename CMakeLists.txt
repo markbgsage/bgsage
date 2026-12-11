@@ -83,7 +83,7 @@ foreach(BGSAGE_HNFL sl_s12_purerace sl_s12_contact_20h)
     endif()
 endforeach()
 
-foreach(BGSAGE_S13_FILE sl_s13_purerace.hnfl sl_s13_contact_20h.hnfl sl_s13_cubeful.dcfn)
+foreach(BGSAGE_S13_FILE sl_s13_cubeful.dcfn)
     if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/models/${BGSAGE_S13_FILE}")
         message(FATAL_ERROR
             "models/${BGSAGE_S13_FILE} is missing; experimental model "

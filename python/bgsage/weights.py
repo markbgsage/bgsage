@@ -22,14 +22,16 @@ from typing import Any
 
 MODELS: dict[str, dict[str, Any]] = {
     "stage13": {
-        # Stage 13 (experimental) — 3-file Pure-Neural Direct Cubeful Engine
-        # (9.80 MB total, zero BearoffDB, zero cubeless probabilities):
-        #   - sl_s13_purerace.hnfl (ni=6, S=128, B=32, 2 ResReGLU blocks)
-        #   - sl_s13_contact_20h.hnfl (ni=56, S=160, B=24, 2 ResReGLU blocks, 20 heads)
-        #   - sl_s13_cubeful.dcfn (.dcfn v3, 20-D Universal Payoff-Algebra HyperNet +
-        #     78-way settled cube 1..32+ x owner x pass/bearoff x outcome simplex).
-        "hidden": (128, 160, 128),
-        "files": ("sl_s13_purerace.hnfl", "sl_s13_contact_20h.hnfl", "sl_s13_cubeful.dcfn"),
+        # Stage 13 (experimental) — Single-file Unified Two-Phase Pure-Neural
+        # Direct Cubeful Engine (16.80 MB total, zero BearoffDB at runtime):
+        #   - sl_s13_cubeful.dcfn (.dcfn v5, 808-state NNUE + 101 O(1) BG80/Race14
+        #     globals + 23 Two-Phase Payoff Context -> S=640 ReGLU stem -> B=352,
+        #     M=480, L=5 full-coupled ResReGLU trunk -> 32-expert Phase x Context
+        #     bilinear direct cubeful equity readout + 78-way settled cube 1..32+ x
+        #     owner x pass/bearoff x outcome simplex + frozen-trunk read-only
+        #     6-class masked cubeless probability head).
+        "hidden": (640,),
+        "files": ("sl_s13_cubeful.dcfn",),
         "plans": "direct_cubeful",
     },
     "stage12": {
@@ -485,6 +487,8 @@ class WeightConfigPair:
     def plan_names(self) -> tuple[str, ...]:
         """Tuple of plan names matching this config's length."""
         if self.strategy_type == "direct_cubeful":
+            if len(self.paths) == 1:
+                return ("unified_dcfn",)
             return ("purerace", "contact_20h", "cubeful_dcfn")[:len(self.paths)]
         if self.strategy_type == "hybrid_funnel":
             return ("purerace", "contact_20h", "pc_dovn")[:len(self.paths)]

@@ -1,0 +1,23 @@
+{
+  "money_pr": 1.161,
+  "money_chk_pr": 1.217,
+  "money_cub_pr": 0.867,
+  "money_dbl_pr": 0.594,
+  "money_tak_pr": 1.779,
+  "purerace_chk_pr": 0.235,
+  "bdb_zone_chk_pr": 0.079,
+  "match5_pr": 1.142,
+  "match5_chk_pr": 1.154,
+  "match5_cub_pr": 1.054,
+  "snake_pr_ro": 16.48,
+  "eval_sec": 0.99,
+  "heldout_brier78_all_branches": 0.04147,
+  "heldout_brier78_nd": 0.05029,
+  "cl_val_brier6": 0.00303,
+  "cl_val_eq_mae": 0.0412,
+  "cl_val_win_mae": 0.0173,
+  "cl_val_gw_mae": 0.0135,
+  "dcfn_bytes": 12561688,
+  "w_a": 0.66,
+  "elapsed_sec": 45.2
+}

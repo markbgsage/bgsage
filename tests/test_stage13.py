@@ -29,6 +29,7 @@ from bgsage import (
     BgBotAnalyzer,
     DirectCubefulAnalyzer,
     IntuitiveCubefulAnalytics,
+    Probabilities,
     WeightConfig,
     WeightConfigPair,
     batch_checker_play,
@@ -75,6 +76,18 @@ def _assert_valid_outcomes78(out: IntuitiveCubefulAnalytics) -> None:
     assert "Settled Cube" in summary
 
 
+def _assert_valid_probs5(p: Probabilities | None, cl_eq: float | None, *, is_match: bool = False) -> None:
+    assert isinstance(p, Probabilities)
+    assert cl_eq is not None
+    assert 0.0 <= p.win <= 1.0
+    assert 0.0 <= p.backgammon_win <= p.gammon_win <= p.win + 1e-6
+    assert 0.0 <= p.backgammon_loss <= p.gammon_loss <= (1.0 - p.win) + 1e-6
+    if not is_match:
+        assert cl_eq == pytest.approx(p.equity, abs=1e-5)
+    else:
+        assert -4.0 <= cl_eq <= 4.0
+
+
 def test_stage13_registered_as_experimental_and_stage12_stays_production():
     assert PRODUCTION_MODEL == "stage12"
     assert "stage13" in MODELS
@@ -85,14 +98,14 @@ def test_stage13_registered_as_experimental_and_stage12_stays_production():
     assert isinstance(w, WeightConfigPair)
     w.validate()
     assert w.strategy_type == "direct_cubeful"
-    assert w.plan_names == ("purerace", "contact_20h", "cubeful_dcfn")
-    assert len(w.weight_paths_list) == 3
-    assert w.hidden_sizes_list == [128, 160, 128]
+    assert w.plan_names == ("unified_dcfn",)
+    assert len(w.weight_paths_list) == 1
+    assert w.hidden_sizes_list == [640]
     total_bytes = sum(Path(p).stat().st_size for p in w.weight_paths_list)
-    assert 8_000_000 < total_bytes < 12_500_000
+    assert 10_000_000 < total_bytes < 25_000_000
 
 
-def test_stage13_invariants_no_cubeless_no_bearoff_db_and_direct_parity():
+def test_stage13_invariants_direct_cubeful_readout_probs_no_bearoff_db_and_direct_parity():
     w13 = WeightConfig.from_model("stage13")
 
     with pytest.raises(ValueError, match="cubeful=False"):
@@ -111,8 +124,13 @@ def test_stage13_invariants_no_cubeless_no_bearoff_db_and_direct_parity():
     for b in (STARTING_BOARD, CONTACT, RACE, SNAKE, BEAROFF):
         ca = az.cube_action(b)
         dca = daz.cube_action(b)
-        assert ca.probs is None
-        assert ca.cubeless_equity is None
+        _assert_valid_probs5(ca.probs, ca.cubeless_equity)
+        _assert_valid_probs5(dca.probs, dca.cubeless_equity)
+        assert ca.probs.to_list() == pytest.approx(dca.probs.to_list(), abs=1e-6)
+        assert ca.cubeless_equity == pytest.approx(dca.cubeless_equity, abs=1e-6)
+        if b is BEAROFF:
+            assert ca.probs.backgammon_win == 0.0
+            assert ca.probs.backgammon_loss == 0.0
         assert ca.equity_nd == pytest.approx(dca.equity_nd, abs=1e-6)
         assert ca.equity_dt == pytest.approx(dca.equity_dt, abs=1e-6)
         assert ca.optimal_equity == pytest.approx(dca.optimal_equity, abs=1e-6)
@@ -124,8 +142,10 @@ def test_stage13_invariants_no_cubeless_no_bearoff_db_and_direct_parity():
         dchk = daz.checker_play(b, 5, 3)
         assert len(chk.moves) == len(dchk)
         for m, dm in zip(chk.moves, dchk):
-            assert m.probs is None
-            assert m.cubeless_equity is None
+            _assert_valid_probs5(m.probs, m.cubeless_equity)
+            _assert_valid_probs5(dm.probs, dm.cubeless_equity)
+            assert m.probs.to_list() == pytest.approx(dm.probs.to_list(), abs=1e-6)
+            assert m.cubeless_equity == pytest.approx(dm.cubeless_equity, abs=1e-6)
             assert m.player_game_plan is not None
             assert m.opponent_game_plan is not None
             assert m.equity == pytest.approx(dm.equity, abs=1e-6)
@@ -153,10 +173,13 @@ def test_stage13_1ply_scalar_batch_and_post_move_parity(board, rules):
     batch_kw = {k: rules[k] for k in ("jacoby", "beaver") if k in rules}
     pos_rules = {k: v for k, v in rules.items() if k not in ("jacoby", "beaver")}
 
+    is_match = rules.get("away1", 0) > 0 or rules.get("away2", 0) > 0
     ca = az.cube_action(board, **rules)
     bca = batch_cube_action([dict(board=list(board), **pos_rules)], weights=w13, **batch_kw)[0]
-    assert bca.probs is None
-    assert bca.cubeless_equity is None
+    _assert_valid_probs5(ca.probs, ca.cubeless_equity, is_match=is_match)
+    _assert_valid_probs5(bca.probs, bca.cubeless_equity, is_match=is_match)
+    assert ca.probs.to_list() == pytest.approx(bca.probs.to_list(), abs=2e-6)
+    assert ca.cubeless_equity == pytest.approx(bca.cubeless_equity, abs=2e-6)
     assert ca.optimal_action == bca.optimal_action
     assert ca.equity_nd == pytest.approx(bca.equity_nd, abs=2e-6)
     assert ca.equity_dt == pytest.approx(bca.equity_dt, abs=2e-6)
@@ -164,8 +187,9 @@ def test_stage13_1ply_scalar_batch_and_post_move_parity(board, rules):
     assert ca.outcomes_optimal.probs78 == pytest.approx(bca.outcomes_optimal.probs78, abs=2e-6)
 
     ev = batch_evaluate([dict(board=list(board), **pos_rules)], weights=w13, **batch_kw)[0]
-    assert ev.probs is None
-    assert ev.cubeless_equity is None
+    _assert_valid_probs5(ev.probs, ev.cubeless_equity, is_match=is_match)
+    assert ev.probs.to_list() == pytest.approx(ca.probs.to_list(), abs=2e-6)
+    assert ev.cubeless_equity == pytest.approx(ca.cubeless_equity, abs=2e-6)
     assert ev.cubeful_equity == pytest.approx(ca.equity_nd, abs=2e-6)
     _assert_valid_outcomes78(ev.outcomes_optimal)
 
@@ -182,8 +206,11 @@ def test_stage13_1ply_scalar_batch_and_post_move_parity(board, rules):
     bpm = batch_post_move_evaluate(
         [dict(board=flip_board(list(board)), **post_pos_rules)], weights=w13, **batch_kw
     )[0]
-    assert pm.probs is None and pm.cubeless_equity is None
-    assert bpm.probs is None and bpm.cubeless_equity is None
+    _assert_valid_probs5(pm.probs, pm.cubeless_equity, is_match=is_match)
+    _assert_valid_probs5(bpm.probs, bpm.cubeless_equity, is_match=is_match)
+    assert pm.probs.to_list() == pytest.approx(bpm.probs.to_list(), abs=2e-6)
+    assert pm.cubeless_equity == pytest.approx(-ca.cubeless_equity, abs=2e-5)
+    assert bpm.cubeless_equity == pytest.approx(pm.cubeless_equity, abs=2e-6)
     assert pm.cubeful_equity == pytest.approx(-ca.optimal_equity, abs=2e-6)
     assert bpm.cubeful_equity == pytest.approx(pm.cubeful_equity, abs=2e-6)
     assert pm.outcomes.probs78 == pytest.approx(
@@ -199,8 +226,10 @@ def test_stage13_1ply_scalar_batch_and_post_move_parity(board, rules):
     if chk.moves:
         assert chk.moves[0].board == bchk.moves[0].board
         for m_s, m_b in zip(chk.moves, bchk.moves):
-            assert m_s.probs is None and m_b.probs is None
-            assert m_s.cubeless_equity is None and m_b.cubeless_equity is None
+            _assert_valid_probs5(m_s.probs, m_s.cubeless_equity, is_match=is_match)
+            _assert_valid_probs5(m_b.probs, m_b.cubeless_equity, is_match=is_match)
+            assert m_s.probs.to_list() == pytest.approx(m_b.probs.to_list(), abs=1e-5)
+            assert m_s.cubeless_equity == pytest.approx(m_b.cubeless_equity, abs=1e-5)
             assert m_s.equity == pytest.approx(m_b.equity, abs=1e-5)
             assert m_s.outcomes.probs78 == pytest.approx(m_b.outcomes.probs78, abs=1e-5)
 
@@ -242,6 +271,7 @@ def test_stage13_multipy_rollout_and_force_boards(level):
 
     ca = az.cube_action(SNAKE, away1=3, away2=5)
     assert -3.0 <= ca.optimal_equity <= 3.0
+    _assert_valid_probs5(ca.probs, ca.cubeless_equity, is_match=True)
     _assert_valid_outcomes78(ca.outcomes_optimal)
     if level in ("truncated1", "rollout"):
         assert ca.eval_level == "Rollout"
@@ -258,6 +288,7 @@ def test_stage13_multipy_rollout_and_force_boards(level):
     forced_entry = next(m for m in chk.moves if m.board == worst_board)
     expected_lvl = "Rollout" if level in ("truncated1", "rollout") else f"{level[0]}-ply"
     assert forced_entry.eval_level == expected_lvl
+    _assert_valid_probs5(forced_entry.probs, forced_entry.cubeless_equity, is_match=False)
     _assert_valid_outcomes78(forced_entry.outcomes)
 
 
