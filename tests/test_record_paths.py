@@ -23,7 +23,7 @@ import pytest
 from . import record_paths_regression_cases as cases  # sets up the import paths
 
 import bgbot_cpp  # noqa: E402
-from bgsage import STARTING_BOARD, BgBotAnalyzer, TrialEvalConfig  # noqa: E402
+from bgsage import STARTING_BOARD, BgBotAnalyzer, TrialEvalConfig, WeightConfig  # noqa: E402
 
 SEED = 4242
 OPENING = list(STARTING_BOARD)
@@ -47,6 +47,7 @@ def analyzer(ply, cube_ply=None, n_trials=144, threads=8, db=True, cube_vig=None
     key = (ply, cube_ply or ply, n_trials, threads, db, cube_vig)
     if key not in _ANALYZERS:
         _ANALYZERS[key] = BgBotAnalyzer(
+            weights=WeightConfig.from_model("stage12"),
             eval_level="rollout", n_trials=n_trials, truncation_depth=0, decision_ply=1,
             checker=TrialEvalConfig(ply=ply), cube=TrialEvalConfig(ply=cube_ply or ply),
             ultra_late_threshold=9999, seed=SEED, parallel_threads=threads, bearoff_db=db,
@@ -89,12 +90,19 @@ RECORDED = [
     ("dt_branch_1p", cases.CONTACT, 1,
      dict(cube_value=2, cube_owner="opponent", basis_cube_value=1)),
     ("race_2p", cases.RACE, 2, {}),
+    ("direct_contact_2p", cases.CONTACT, 2, {}),
+    ("direct_match_1p", cases.PRIMING, 1, dict(away1=5, away2=3)),
+    ("direct_dt_1p", cases.CONTACT, 1, dict(cube_value=2, cube_owner="opponent", basis_cube_value=1)),
 ]
 
 
 @pytest.fixture(scope="module", params=RECORDED, ids=[r[0] for r in RECORDED])
 def rec(request):
     name, board, ply, kw = request.param
+    if name.startswith("direct_"):
+        az = BgBotAnalyzer(weights=WeightConfig.from_model("stage13"), eval_level="rollout",
+                           n_trials=72, decision_ply=ply, parallel_threads=4, seed=SEED)
+        return board, ply, az.record_paths(board, **kw)
     return board, ply, record(name, board, ply, **kw)
 
 
@@ -393,15 +401,15 @@ def test_match_values_are_mwc():
 
 
 def test_preconditions_are_enforced():
-    truncated = BgBotAnalyzer(eval_level="truncated1", parallel_threads=2)
+    truncated = BgBotAnalyzer(weights=WeightConfig.from_model("stage12"), eval_level="truncated1", parallel_threads=2)
     with pytest.raises(ValueError):
         truncated.record_paths(OPENING)
-    odd = BgBotAnalyzer(eval_level="rollout", n_trials=40, truncation_depth=0,
+    odd = BgBotAnalyzer(weights=WeightConfig.from_model("stage12"), eval_level="rollout", n_trials=40, truncation_depth=0,
                         checker=TrialEvalConfig(ply=1), cube=TrialEvalConfig(ply=1),
                         ultra_late_threshold=9999, parallel_threads=2)
     with pytest.raises(ValueError):
         odd.record_paths(OPENING)
-    drop = BgBotAnalyzer(eval_level="rollout", n_trials=36, truncation_depth=0,
+    drop = BgBotAnalyzer(weights=WeightConfig.from_model("stage12"), eval_level="rollout", n_trials=36, truncation_depth=0,
                          checker=TrialEvalConfig(ply=1), cube=TrialEvalConfig(ply=1),
                          ultra_late_threshold=2, parallel_threads=2)
     with pytest.raises(ValueError):

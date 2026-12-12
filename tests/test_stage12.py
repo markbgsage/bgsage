@@ -23,7 +23,6 @@ if os.name == "nt" and os.environ.get("CUDA_PATH"):
 
 import bgbot_cpp as native
 from bgsage import (
-    PRODUCTION_MODEL,
     STARTING_BOARD,
     BgBotAnalyzer,
     WeightConfig,
@@ -31,7 +30,6 @@ from bgsage import (
     batch_cube_action,
     batch_evaluate,
     batch_post_move_evaluate,
-    default_weights,
     flip_board,
 )
 
@@ -41,9 +39,8 @@ SNAKE = [0, 0, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 2, 3, 3, 2, 2, 1, -
 BEAROFF = [0, 1, 0, 2, 3, 4, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -6, -3, -2, -2, 0, 0, 0]
 
 
-def test_stage12_is_production_default_and_compact():
-    assert PRODUCTION_MODEL == "stage12"
-    w = default_weights()
+def test_stage12_is_compact():
+    w = WeightConfig.from_model("stage12")
     w.validate()
     assert w.strategy_type == "hybrid_funnel"
     assert len(w.weight_paths_list) == 2
@@ -68,8 +65,9 @@ def test_stage12_is_production_default_and_compact():
 )
 @pytest.mark.parametrize("board", [STARTING_BOARD, CONTACT, RACE, BEAROFF])
 def test_stage12_1ply_scalar_batch_and_post_move_parity(board, rules):
-    az = BgBotAnalyzer(eval_level="1ply")
+    az = BgBotAnalyzer(weights=WeightConfig.from_model("stage12"), eval_level="1ply")
     batch_kw = {k: rules[k] for k in ("jacoby", "beaver") if k in rules}
+    batch_kw["weights"] = WeightConfig.from_model("stage12")
     pos_rules = {k: v for k, v in rules.items() if k not in ("jacoby", "beaver")}
 
     ca = az.cube_action(board, **rules)
@@ -114,7 +112,7 @@ def test_stage12_1ply_scalar_batch_and_post_move_parity(board, rules):
     ],
 )
 def test_stage12_2ply_money_match_and_capped(rules):
-    az2 = BgBotAnalyzer(eval_level="2ply", parallel_threads=2)
+    az2 = BgBotAnalyzer(weights=WeightConfig.from_model("stage12"), eval_level="2ply", parallel_threads=2)
     ca = az2.cube_action(CONTACT, **rules)
     assert -3.0 <= ca.optimal_equity <= 3.0
     chk = az2.checker_play(CONTACT, 4, 2, **rules)
@@ -123,7 +121,7 @@ def test_stage12_2ply_money_match_and_capped(rules):
 
 
 def test_stage12_snake_root_pinning_and_toggle():
-    w = default_weights()
+    w = WeightConfig.from_model("stage12")
     hf = native.HybridFunnelStrategy(w.weight_paths_list, w.hidden_sizes_list, "branch_net")
     assert hf.root_pinned() == [18]
     assert hf.root_pin_for(SNAKE) == 18
@@ -136,7 +134,7 @@ def test_stage12_snake_root_pinning_and_toggle():
 
 
 def test_stage12_truncated_rollout_and_legacy_models_intact():
-    ro = BgBotAnalyzer(eval_level="truncated1", n_trials=36, parallel_threads=2)
+    ro = BgBotAnalyzer(weights=WeightConfig.from_model("stage12"), eval_level="truncated1", n_trials=36, parallel_threads=2)
     res = ro.cube_action(CONTACT)
     assert -3.0 <= res.optimal_equity <= 3.0
 
@@ -150,9 +148,9 @@ def test_stage12_double_pass_cash_settles_checker_and_1t_cube_rollout():
     # Stage 12 settles cashing candidates at -1.0 and ranks by cubeless gammon-saving
     # merit rather than routing-head drift, keeping 1T shared-trajectory DT rollouts accurate.
     underdog = [0, 0, 1, -2, 0, 2, 4, 2, 2, 2, 0, 0, 0, -1, 0, 0, 0, -2, -3, -3, -2, -2, 0, 1, 1, 0]
-    az1 = BgBotAnalyzer(eval_level="1ply", cubeful=True)
+    az1 = BgBotAnalyzer(weights=WeightConfig.from_model("stage12"), eval_level="1ply", cubeful=True)
     scalar = az1.checker_play(underdog, 5, 3, cube_value=1, cube_owner="centered", jacoby=True, beaver=True)
-    batch = batch_checker_play([dict(board=underdog, die1=5, die2=3, cube_value=1, cube_owner="centered")])[0]
+    batch = batch_checker_play([dict(board=underdog, die1=5, die2=3, cube_value=1, cube_owner="centered")], weights=WeightConfig.from_model("stage12"))[0]
     assert scalar.moves[0].board == batch.moves[0].board
     assert scalar.moves[0].equity == pytest.approx(-1.0, abs=1e-6)
     assert batch.moves[0].equity == pytest.approx(-1.0, abs=1e-6)
@@ -160,7 +158,7 @@ def test_stage12_double_pass_cash_settles_checker_and_1t_cube_rollout():
     assert scalar.moves[0].probs.gammon_loss < 0.32
 
     priming_double = [0, -1, -1, 0, 2, 2, 3, 2, 2, 1, 0, 0, 0, 1, 0, 0, -2, -2, -2, -4, -2, 0, 2, -1, 0, 0]
-    az_1t = BgBotAnalyzer(eval_level="truncated1", cubeful=True, parallel_threads=2)
+    az_1t = BgBotAnalyzer(weights=WeightConfig.from_model("stage12"), eval_level="truncated1", cubeful=True, parallel_threads=2)
     ca_1t = az_1t.cube_action(priming_double, cube_value=1, cube_owner="centered", jacoby=True, beaver=True)
     assert ca_1t.should_double and ca_1t.should_take
     assert ca_1t.equity_dt < 0.90
@@ -169,8 +167,8 @@ def test_stage12_double_pass_cash_settles_checker_and_1t_cube_rollout():
 def test_stage12_dual_stem_backgame_specialist_0ulp_determinism():
     massive = [0, -2, -2, -2, -3, -2, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 3, 3, 2, 2, 0, -3, -3, 0, 0]
     deep_31 = [0, -2, -2, -3, -2, -2, -2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 2, 2, 2, 0, 0, 0, 2, 0, 3, 0]
-    a1 = BgBotAnalyzer(eval_level="2ply", parallel_threads=1)
-    a4 = BgBotAnalyzer(eval_level="2ply", parallel_threads=4)
+    a1 = BgBotAnalyzer(weights=WeightConfig.from_model("stage12"), eval_level="2ply", parallel_threads=1)
+    a4 = BgBotAnalyzer(weights=WeightConfig.from_model("stage12"), eval_level="2ply", parallel_threads=4)
     for bd in (SNAKE, massive, deep_31):
         r1 = a1.checker_play(bd, 6, 2)
         r4 = a4.checker_play(bd, 6, 2)

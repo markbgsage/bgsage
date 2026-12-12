@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from bgsage import BgBotAnalyzer, GameConfig, simulate_game
+from bgsage import BgBotAnalyzer, GameConfig, simulate_game, WeightConfig
 from bgsage import h2h
 
 
@@ -191,8 +191,8 @@ def test_explicit_single_thread_applies_to_multipy_and_rollout_prefilter(monkeyp
         return create_multipy(*args, **kwargs)
 
     monkeypatch.setattr(h2h.bgbot_cpp, "create_multipy", capture_threads)
-    BgBotAnalyzer(eval_level="2ply", parallel_threads=1)
-    BgBotAnalyzer(eval_level="truncated2", parallel_threads=1)
+    BgBotAnalyzer(weights=WeightConfig.from_model("stage12"), eval_level="2ply", parallel_threads=1)
+    BgBotAnalyzer(weights=WeightConfig.from_model("stage12"), eval_level="truncated2", parallel_threads=1)
     assert requests == [1, 1]
 
 

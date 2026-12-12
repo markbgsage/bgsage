@@ -674,6 +674,7 @@ class DirectCubefulAnalyzer:
         jacoby: bool,
         beaver: bool,
         max_cube_value: int,
+        is_beaver: bool,
     ) -> dict[str, list[dict[str, Any]]]:
         """Builds the 21-roll ND (and legal DT) per-roll cubeful equity table for roll_luck / h2h."""
         sub_ply = max(1, (self._code - 1) if self._mode == "ply" else 1)
@@ -733,8 +734,7 @@ class DirectCubefulAnalyzer:
 
                 if scale_to_root == "dt":
                     if not is_m:
-                        mult = 4.0 if (eff_bev and (max_cube_value == 0 or cube_value <= max_cube_value // 4) and eq_b < 0.0) else 2.0
-                        eq_b *= mult
+                        eq_b *= 4.0 if is_beaver else 2.0
                     else:
                         mwc = float(bgbot_cpp.eq2mwc(eq_b, away1, away2, cv_b, is_crawford))
                         eq_b = float(bgbot_cpp.mwc2eq(mwc, away1, away2, cube_value, is_crawford))
@@ -743,6 +743,7 @@ class DirectCubefulAnalyzer:
                     "die1": lo,
                     "die2": hi,
                     "board": best_b,
+                    "checkers": best_b,
                     "cubeful_equity": eq_b,
                 })
             return rows
@@ -753,7 +754,9 @@ class DirectCubefulAnalyzer:
             and (max_cube_value == 0 or cube_value < max_cube_value)
             and (not is_m or (not is_crawford and away1 > cube_value))
         )
-        dt_rows = branch_table(2 * cube_value, "opponent", False, "dt") if can_dbl else []
+        # The receiver decides before the dice are known.
+        dt_cube = (4 if is_beaver else 2) * cube_value
+        dt_rows = branch_table(dt_cube, "opponent", False, "dt") if can_dbl else []
         return {"nd": nd_rows, "dt": dt_rows}
 
     def cube_action(
@@ -810,6 +813,7 @@ class DirectCubefulAnalyzer:
                 cubeless_equity=(cl_eq if has_cl else None),
             )
         ow_str = _normalize_owner_str(cube_owner)
+        captured = {} if incl_2ply_details and self._mode == "ply" else None
         if self._mode == "ply":
             cd = self._engine.cube_action(
                 board,
@@ -823,6 +827,7 @@ class DirectCubefulAnalyzer:
                 max_cube_value=max_cube_value,
                 n_plies=self._code,
                 n_threads=self._threads,
+                details=captured,
             )
         else:
             req = dict(
@@ -851,7 +856,7 @@ class DirectCubefulAnalyzer:
             nd_se = float(cd.equity_nd_se)
             dt_se = float(cd.equity_dt_se)
 
-        details = (
+        details = captured or (
             self._compute_2ply_details(
                 board,
                 cube_value=cube_value,
@@ -862,6 +867,7 @@ class DirectCubefulAnalyzer:
                 jacoby=eff_jac,
                 beaver=eff_bev,
                 max_cube_value=max_cube_value,
+                is_beaver=bool(cd.is_beaver),
             )
             if incl_2ply_details
             else None
@@ -986,6 +992,7 @@ class DirectCubefulAnalyzer:
         beaver: bool = True,
         max_cube_value: int = 0,
         n_trials_override: int = 0,
+        progress: Any = None,
     ) -> DirectPostMoveResult:
         """Evaluates a completed checker play (mover's perspective) including opponent's optimal cube option."""
         opp_board = list(bgbot_cpp.flip_board(board))
@@ -1001,6 +1008,7 @@ class DirectCubefulAnalyzer:
             beaver=beaver,
             max_cube_value=max_cube_value,
             n_trials_override=n_trials_override,
+            progress=progress,
         )
         se: float | None = None
         if self._mode == "rollout":

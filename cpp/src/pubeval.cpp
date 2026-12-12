@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Mark Higgins
 #include "bgbot/pubeval.h"
 #include "bgbot/board.h"
+#include <algorithm>
 #include <cstring>
 
 namespace bgbot {
@@ -75,6 +76,47 @@ static constexpr double RACE_LISTNET[122] = {
     -0.000478, -0.005448, -0.043000,  0.010968,  0.013205, -0.003821, -0.020889,  0.060000,  0.014303,
      0.008269, -0.014379, -0.045499,  0.050000,  0.683018
 };
+
+namespace {
+// The 5 features of a point have at most two nonzero contributions.
+// Keep those separate to preserve the order of additions for tied plays.
+struct PointWeights {
+    double first, second;
+};
+constexpr auto candidate_table(const double* w) {
+    std::array<std::array<PointWeights, 18>, 24> table{};
+    for (int i = 0; i < 24; ++i, w += 5) {
+        // Index n + 2. Opponent stacks of two or more all contribute zero.
+        table[i][1].first = w[0];
+        table[i][3].first = w[1];
+        for (int n = 2; n <= 15; ++n) {
+            table[i][n + 2].first = w[2];
+            if (n == 3) table[i][n + 2].second = w[3];
+            if (n >= 4) table[i][n + 2].second = w[4] * ((n - 3) / 2.0);
+        }
+    }
+    return table;
+}
+constexpr auto contact_table = candidate_table(CONTACT_TESAURO);
+constexpr auto race_table = candidate_table(RACE_TESAURO);
+} // namespace
+
+double PubEval::score_candidate(const Board& board, bool race) {
+    const auto& table = race ? race_table : contact_table;
+    const auto* w = race ? RACE_TESAURO : CONTACT_TESAURO;
+    int remaining = board[25];
+    double score = 0.0;
+    for (int i = 0; i < 24; ++i) {
+        const int n = board[24 - i];
+        remaining += std::max(0, n);
+        const auto& term = table[i][std::clamp(n, -2, 15) + 2];
+        score += term.first;
+        score += term.second;
+    }
+    if (!remaining) return 1e30;
+    score += w[120] * (board[0] / 2.0);
+    return score + w[121] * ((15 - remaining) / 15.0);
+}
 
 PubEval::PubEval(WeightSource src) {
     const double* wc;

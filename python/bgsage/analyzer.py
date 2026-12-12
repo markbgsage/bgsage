@@ -135,7 +135,7 @@ def _match_cubeless_equity(probs, away1, away2, cube_value, is_crawford):
 def _direct_progress(progress_callback):
     """Adapt a ``callback(completed, total, partial)`` to the Stage 13 engine's
     ``(completed, total)``. Partial move results are not available there."""
-    if progress_callback is None:
+    if progress_callback is None or progress_callback is False:
         return None
     return lambda completed, total: progress_callback(completed, total, [])
 
@@ -1477,6 +1477,14 @@ class BgBotAnalyzer:
             self._cubeful_trial_moves = True
             self._cubeful_late_threshold = 0
             self._bearoff_db = None
+            # The direct model never consults the database for evaluations.
+            # Keep it available on demand for Sage Pro's standalone EPC tool.
+            self._epc_source = bearoff_db
+            self._record_full_depth = (
+                ultra_late_threshold >= 200
+                and (cubeful_late_threshold == 0 or cubeful_late_threshold >= 200)
+                and cubeful_trial_moves
+            )
             self._analyzer = None
             self._scalar_cube_strategy = None
             plies = _direct_rollout_plies(
@@ -1706,6 +1714,9 @@ class BgBotAnalyzer:
         Returns:
             EPC as a float, or None if the position is not in the bearoff DB.
         """
+        if self._direct_analyzer is not None and self._epc_source:
+            self._bearoff_db = _load_bearoff_db(self._epc_source)
+            self._epc_source = False
         if self._bearoff_db is None or not self._bearoff_db.is_bearoff(board):
             return None
         return self._bearoff_db.lookup_epc(board, player)
@@ -1922,17 +1933,21 @@ class BgBotAnalyzer:
             jacoby = False
             beaver = False
         if self._direct_analyzer is not None:
-            dpm = self._direct_analyzer.post_move_analytics(
-                board,
-                cube_owner=cube_owner,
-                cube_value=cube_value,
-                away1=away1,
-                away2=away2,
-                is_crawford=is_crawford,
-                jacoby=jacoby,
-                beaver=beaver,
-                max_cube_value=max_cube_value,
-            )
+            try:
+                dpm = self._direct_analyzer.post_move_analytics(
+                    board,
+                    cube_owner=cube_owner,
+                    cube_value=cube_value,
+                    away1=away1,
+                    away2=away2,
+                    is_crawford=is_crawford,
+                    jacoby=jacoby,
+                    beaver=beaver,
+                    max_cube_value=max_cube_value,
+                    progress=_direct_progress(progress_callback),
+                )
+            except bgbot_cpp.RolloutCancelled:
+                raise RolloutCancelled() from None
             return PostMoveAnalysis(
                 probs=dpm.probs,
                 cubeless_equity=dpm.cubeless_equity,
@@ -2094,12 +2109,11 @@ class BgBotAnalyzer:
             beaver: If True, opponent can beaver (redouble while retaining
                 ownership) after being doubled. Money games only.
                 Auto-disabled for match play.
-            incl_2ply_details: If True, include per-roll details for the
-                first two turns under both ND and DT scenarios. Requires
-                2-ply or higher evaluation. At 2-ply only the player-roll
-                level is captured (per-roll equities at 1-ply, no
-                opponent_rolls); the headline equities match the plain
-                2-ply call.
+            incl_2ply_details: Capture player rolls for ND and legal DT.
+                Direct N-ply results use the actual first-roll choices and
+                backed-up equities. Probabilities come from the 1-ply head
+                on each chosen board. Legacy 3-ply and deeper searches may
+                also return opponent rolls.
         """
         if max_cube_value != 0 or max_cube_value is False:
             _validate_cube_limit(cube_value, max_cube_value)
@@ -2207,14 +2221,11 @@ class BgBotAnalyzer:
     ) -> dict:
         """Play ``n_trials`` games of one cubeful branch out and keep them all.
 
-        A recorded rollout (the Rollout Simulator's engine): the same trial
-        driver, dice, caches and policy as :meth:`cube_action`'s rollout, but
-        with ONE cube branch, and every game returned as flat numpy arrays.
-        Requires ``eval_level="rollout"`` with ``truncation_depth=0`` (the
-        engine also requires ``ultra_late_threshold >= 200``, VR, cube-aware
-        trial moves, N-ply checker/cube evaluators and ``n_trials`` a multiple
-        of 36; it raises ``ValueError`` otherwise). See ROLLOUT.md "Recorded
-        rollouts".
+        The Rollout Simulator plays one branch using the rollout's dice and
+        decision policy and returns the games as flat numpy arrays. A direct
+        single branch can choose different moves from a fused ND/DT rollout.
+        Requires a full rollout, a positive multiple of 36 trials, cube-aware
+        moves and N-ply evaluators. See ROLLOUT.md "Recorded rollouts".
 
         Args:
             board: 26-element PRE-ROLL board; the player on roll is the
@@ -2320,17 +2331,38 @@ class BgBotAnalyzer:
           * ``cand_board`` int8 [C, 26]: post-move board, mover view.
           * ``cand_equity`` float32: cubeful value, mover view (money: equity
             per current cube; match: MWC), under the cube the play was chosen
-            with: the cube after the step's cube action, except at step 1,
-            whose plays come from the move-1 reply table, built under the
-            cube from BEFORE that step's cube action.
-          * ``cand_probs`` float32 [C, 5]: post-move probs, mover view, at the
-            same depth as the value.
+              with. Direct rollouts use the cube after the action. Legacy
+              step 1 uses the cube before the action.
+          * ``cand_probs`` float32 [C, 5]: post-move probabilities, mover
+              view. Direct rollouts keep the 1-ply probability head when
+              the top two candidate equities are rescored more deeply.
           * ``cand_ply`` uint8: 1 = 1-ply (the 1-ply checker, or the N-ply
             selection's 1-ply screen), N = rescored at N-ply, 255 = exact
             probabilities (terminal or bearoff database).
         """
         if self._direct_analyzer is not None:
-            raise ValueError("record_paths is not supported for direct_cubeful models")
+            direct = self._direct_analyzer
+            if direct._mode != "rollout" or direct._code != 0:
+                raise ValueError("record_paths requires eval_level='rollout'")
+            if direct._truncation_depth != 0:
+                raise ValueError("record_paths requires truncation_depth=0")
+            if not self._record_full_depth:
+                raise ValueError("record_paths requires cube-aware trial moves through step 200")
+            _validate_cube_limit(cube_value, max_cube_value)
+            if away1 > 0 or away2 > 0:
+                jacoby = beaver = False
+            basis = int(cube_value if basis_cube_value is None else basis_cube_value)
+            try:
+                return direct.engine.record_paths(
+                    board, int(cube_value), resolve_owner(cube_owner),
+                    away1, away2, is_crawford, jacoby, beaver, max_cube_value,
+                    basis, direct._n_trials, direct._seed, direct._threads,
+                    direct._decision_ply, direct._late_ply, direct._late_threshold,
+                    direct._cube_ply, direct._cube_late_ply, direct._truncation_ply,
+                    progress_callback,
+                )
+            except bgbot_cpp.RolloutCancelled:
+                raise RolloutCancelled() from None
         inner = self._analyzer
         if isinstance(inner, _CubefulAnalyzer):
             inner = inner._inner

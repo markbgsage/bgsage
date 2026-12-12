@@ -88,8 +88,8 @@ def _assert_valid_probs5(p: Probabilities | None, cl_eq: float | None, *, is_mat
         assert -4.0 <= cl_eq <= 4.0
 
 
-def test_stage13_registered_as_experimental_and_stage12_stays_production():
-    assert PRODUCTION_MODEL == "stage12"
+def test_stage13_is_production_default():
+    assert PRODUCTION_MODEL == "stage13"
     assert "stage13" in MODELS
     assert is_direct_cubeful_model("stage13") is True
     assert is_direct_cubeful_model("stage12") is False
@@ -118,7 +118,8 @@ def test_stage13_invariants_direct_cubeful_readout_probs_no_bearoff_db_and_direc
     daz = DirectCubefulAnalyzer(eval_level="1ply")
 
     assert az._bearoff_db is None
-    assert az.epc(BEAROFF) is None
+    assert az.epc(BEAROFF) is not None
+    assert BgBotAnalyzer(weights=w13, bearoff_db=False).epc(BEAROFF) is None
     assert az.cube_vig == "direct"
 
     for b in (STARTING_BOARD, CONTACT, RACE, SNAKE, BEAROFF):
@@ -366,3 +367,95 @@ def test_stage13_rollout_cube_depth_changes_the_rollout():
 
     assert nd_dt(1) == nd_dt(1)
     assert nd_dt(1) != nd_dt(2)
+
+
+def test_stage13_capped_search_is_independent_of_analyzer_identity():
+    # Three live contexts collided in the previous two-way cache.
+    results = []
+    for _ in range(18):
+        az = BgBotAnalyzer(eval_level="2ply", parallel_threads=1)
+        cd = az.cube_action(CONTACT, max_cube_value=64)
+        results.append((cd.equity_nd, cd.equity_dt, cd.should_double))
+    assert len(set(results)) == 1
+
+
+@pytest.mark.parametrize("level", ["2ply", "3ply", "4ply"])
+@pytest.mark.parametrize("rules", [{"max_cube_value": 64}, {"away1": 3, "away2": 5}, {}])
+def test_stage13_roll_details_reconstruct_search(level, rules):
+    az = BgBotAnalyzer(eval_level=level, parallel_threads=4)
+    cd = az.cube_action(CONTACT, incl_2ply_details=True, **rules)
+    fast = az.cube_action(CONTACT, **rules)
+    for key in ("nd", "dt"):
+        rows = cd.details[key]
+        assert len(rows) == 21
+        assert all(len(r["checkers"]) == 26 and len(r["probs"]) == 5 for r in rows)
+        avg = sum(r["cubeful_equity"] * (1 if r["die1"] == r["die2"] else 2)
+                  for r in rows) / 36
+        assert avg == pytest.approx(getattr(fast, "equity_" + key), abs=2e-6)
+
+
+@pytest.mark.parametrize("trials", [36, 100])
+def test_stage13_post_move_progress_and_stratified_error(trials):
+    az = BgBotAnalyzer(eval_level="rollout", truncation_depth=1,
+                       n_trials=trials, parallel_threads=4)
+    progress = []
+    post = az.post_move_analytics(flip_board(CONTACT), cube_owner="player", cube_value=2,
+                                  progress_callback=lambda n, total, _: progress.append((n, total)))
+    assert progress[-1] == (trials, trials)
+    if trials == 36:
+        assert post.cubeful_se == 0
+
+
+def test_stage13_record_paths_replay_seed_and_basis():
+    import numpy as np
+    from bgsage import RolloutCancelled
+
+    def record(threads, basis):
+        az = BgBotAnalyzer(eval_level="rollout", n_trials=36, parallel_threads=threads)
+        az.cancel()
+        with pytest.raises(RolloutCancelled):
+            az.record_paths(CONTACT)
+        az.reset_cancel()
+        az.set_seed(113)
+        progress = []
+        data = az.record_paths(CONTACT, cube_value=2, cube_owner="opponent",
+                               basis_cube_value=basis, progress_callback=lambda n, t: progress.append((n, t)))
+        assert progress[-1] == (36, 36)
+        assert progress == sorted(progress)
+        assert data["seed"] == 113
+        return data
+
+    first, second = record(1, 1), record(4, 2)
+    for key in ("dice", "board_after", "cube_action", "cand_board", "winner", "luck_cl"):
+        np.testing.assert_array_equal(first[key], second[key])
+    for key in ("raw", "luck", "value_after"):
+        np.testing.assert_allclose(first[key], 2 * second[key], equal_nan=True)
+    opening = first["step_offset"]
+    assert abs(first["luck"][opening].sum()) < 1e-9
+    assert np.abs(first["luck_cl"][opening].sum(axis=0)).max() < 1e-9
+
+
+@pytest.mark.parametrize("level", ["1ply", "2ply", "3ply", "4ply", "truncated1", "rollout"])
+def test_stage13_beaver_uses_the_capped_branch(level):
+    board = [0, 0, 0, 0, 0, -2, 5, 0, 5, 0, 0, 0, -3, 3, 0, 0, -2, -2, 0, -4, -2, 0, 1, 0, 1, 0]
+    az = BgBotAnalyzer(eval_level=level, n_trials=72, truncation_depth=3, parallel_threads=4)
+    cd = az.cube_action(board, max_cube_value=4)
+    assert cd.is_beaver
+    assert cd.outcomes_dt.cube_probs == pytest.approx((0, 0, 1, 0, 0, 0), abs=1e-6)
+    if level == "rollout":
+        fixed = az.cube_action(board, cube_value=4, cube_owner="opponent", max_cube_value=4)
+        assert cd.equity_dt == pytest.approx(4 * fixed.equity_nd)
+        assert cd.equity_dt_se == pytest.approx(4 * fixed.equity_nd_se)
+
+
+@pytest.mark.parametrize("checker,cube", [(1, 1), (2, 2), (1, 3), (3, 3)])
+def test_stage13_simulator_reconstructs_no_double(checker, cube):
+    from bgsage import TrialEvalConfig
+
+    az = BgBotAnalyzer(eval_level="rollout", n_trials=36, parallel_threads=4,
+                       checker=TrialEvalConfig(ply=checker), cube=TrialEvalConfig(ply=cube))
+    rec = az.record_paths(CONTACT)
+    vr = rec["raw"].sum() - rec["luck"][rec["luck_valid"]].sum()
+    assert vr / 36 == pytest.approx(az.cube_action(CONTACT).equity_nd, abs=2e-6)
+    assert set(rec["end_kind"]) == {1, 2}
+    assert not rec["luck_valid"][rec["step_offset"]].any()

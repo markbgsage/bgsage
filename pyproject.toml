@@ -78,6 +78,7 @@ sdist.include = [
     "models/sl_s11r_*.weights.best",
     "models/sl_s11r3_*.weights.best",
     "models/sl_s12_*.hnfl",
+    "models/sl_s13_*.dcfn",
 ]
 
 # ---------------------------------------------------------------------------

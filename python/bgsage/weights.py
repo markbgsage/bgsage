@@ -199,7 +199,7 @@ MODELS: dict[str, dict[str, Any]] = {
 }
 
 # *** THE production model — change this single line to promote a new model ***
-PRODUCTION_MODEL: str = "stage12"
+PRODUCTION_MODEL: str = "stage13"
 
 _PLANS = ("purerace", "racing", "attacking", "priming", "anchoring")
 

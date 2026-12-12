@@ -6420,7 +6420,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                                bool beaver,
                                int max_cube_value,
                                int n_plies,
-                               int n_threads) {
+                               int n_threads, py::object details) {
             Board b{};
             if (PyList_CheckExact(board_obj.ptr()) && PyList_GET_SIZE(board_obj.ptr()) == 26) {
                 for (int i = 0; i < 26; ++i) b[i] = static_cast<int>(PyLong_AsLong(PyList_GET_ITEM(board_obj.ptr(), i)));
@@ -6435,12 +6435,42 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             if (n_plies <= 1) {
                 return eng.evaluate_cube_1ply(b, ci, true);
             }
-            py::gil_scoped_release release;
-            return eng.evaluate_cube_nply(b, ci, n_plies, true, n_threads);
+            std::unique_ptr<DirectRollDetails> rolls;
+            if (!details.is_none() && eng.is_v6() && !dcfn_detail::exact_board_award(b))
+                rolls = std::make_unique<DirectRollDetails>();
+            DirectCubeDecision cd;
+            {
+                py::gil_scoped_release release;
+                cd = eng.evaluate_cube_nply(b, ci, n_plies, true, n_threads, rolls.get());
+            }
+            if (rolls) {
+                auto table = [&](int branch, float scale) {
+                    py::list rows;
+                    for (int r = 0; r < 21; ++r) {
+                        const auto& roll = dcfn_detail::ROLLS_21[r];
+                        const float v = rolls->value[branch][r];
+                        py::dict row;
+                        row["die1"] = roll.d2;
+                        row["die2"] = roll.d1;
+                        const auto post = board_to_list(rolls->board[branch][r]);
+                        row["board"] = post;
+                        row["checkers"] = post;
+                        row["probs"] = rolls->probs[branch][r];
+                        row["cubeful_equity"] = is_m ? mwc2eq(v, away1, away2, cube_value, is_crawford) : scale * v;
+                        rows.append(row);
+                    }
+                    return rows;
+                };
+                details["nd"] = table(0, 1.0f);
+                details["dt"] = can_double(ci)
+                    ? table(cd.is_beaver && max_cube_value > 0 ? 2 : 1, cd.is_beaver ? 4.0f : 2.0f)
+                    : py::list();
+            }
+            return cd;
         }, py::arg("board"), py::arg("cube_value") = 1, py::arg("cube_owner") = "centered",
            py::arg("away1") = 0, py::arg("away2") = 0, py::arg("is_crawford") = false,
            py::arg("jacoby") = true, py::arg("beaver") = true, py::arg("max_cube_value") = 0,
-           py::arg("n_plies") = 1, py::arg("n_threads") = 1)
+           py::arg("n_plies") = 1, py::arg("n_threads") = 1, py::arg("details") = py::none())
         .def("cube_action_fast", [](const DirectCubefulEngine& eng,
                                     const py::handle& board_obj,
                                     int cube_value,
@@ -7524,6 +7554,33 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             return py::make_tuple(tidx_arr, offs_arr, cand_arr, eq_arr);
         }, py::arg("boards"), py::arg("dice"), py::arg("ctx"),
            py::arg("top_k") = 4, py::arg("foil_k") = 2, py::arg("seed") = 42, py::arg("n_threads") = 24)
+        .def("record_paths", [](const DirectCubefulEngine& eng, const std::vector<int>& checkers,
+                                int cv, CubeOwner owner, int a1, int a2, bool crawford, bool jacoby,
+                                bool beaver, int cap, int basis, int trials, uint32_t seed, int threads,
+                                int checker, int late, int threshold, int cube, int cube_late, int leaf,
+                                const py::object& progress) {
+            const Board board = list_to_board(checkers);
+            const CubeInfo ci{cv, owner, {a1, a2, crawford}, -1.0f, jacoby, beaver, cap};
+            ProgressBridge bridge(progress, [&eng]() { eng.cancel(); });
+            DirectCubefulEngine::RolloutHooks hooks;
+            hooks.progress = bridge.callback();
+            RolloutStrategy::RecordedPaths paths;
+            {
+                py::gil_scoped_release release;
+                paths = eng.record_paths(board, ci, basis, trials, seed, threads, checker, late,
+                                         threshold, cube, cube_late, leaf, hooks);
+            }
+            if (bridge.failed()) {
+                eng.reset_cancel();
+                bridge.rethrow_if_failed();
+            }
+            if (eng.is_cancelled()) throw RolloutCancelled();
+            return recorded_paths_to_dict(paths);
+        }, py::arg("board"), py::arg("cube_value"), py::arg("cube_owner"), py::arg("away1"),
+           py::arg("away2"), py::arg("is_crawford"), py::arg("jacoby"), py::arg("beaver"),
+           py::arg("max_cube_value"), py::arg("basis_cube"), py::arg("n_trials"), py::arg("seed"),
+           py::arg("n_threads"), py::arg("decision_ply"), py::arg("late_ply"), py::arg("late_threshold"),
+           py::arg("cube_ply"), py::arg("cube_late_ply"), py::arg("truncation_ply"), py::arg("progress") = py::none())
         .def("batch_rollout_cube", [](const DirectCubefulEngine& eng,
                                       const py::list& positions,
                                       int level_code,
