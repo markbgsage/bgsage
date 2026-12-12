@@ -6085,9 +6085,11 @@ private:
         }
 
         // Zero-copy L1-resident 32-board stack-tiled trunk + multi-context readout!
-        // Pinning contact VR/1P rollout children to the parent's exact `par_spec` keeps 100% of
-        // contact children on ONE L1-resident stem + ONE L2-resident specialist (zero cache thrash,
-        // exact zero-bias VR control variate; 2P/3P/4P escalations remain 100% unpinned!).
+        // The fan also selects checker plays and can supply a 2P cube search.
+        // In two-anchor backgames a move that breaks an anchor may leave the
+        // parent's specialist. Route all candidates before taking the top two:
+        // a pinned score can otherwise bypass the deeper search entirely.
+        const bool backgame = root_regime20 >= 13 && root_regime20 <= 16;
         const int n_uniq = static_cast<int>(tls_uniq_pb.size());
         if (n_uniq > 0) {
             if (static_cast<int>(tls_eq.size()) < n_uniq * n_ctx) {
@@ -6097,7 +6099,7 @@ private:
             dcfn_v6::CompiledCtxV6* cctx_ptrs[4]{};
             for (int c = 0; c < n_ctx; ++c) cctx_ptrs[c] = &get_compiled_ctx_v6(opp_ci[c], opp_ica[c]);
 
-            const int pin_arg = (!pre_race) ? (100 + par_spec) : -1;
+            const int pin_arg = (!pre_race && !backgame) ? (100 + par_spec) : -1;
             alignas(64) float tile_h0[32 * dcfn_v6::MAX_S];
             alignas(64) dcfn_v6::BoardSummaryV6 tile_sum[32];
             for (int ts = 0; ts < n_uniq; ts += 32) {
@@ -6122,7 +6124,12 @@ private:
                             v6_.race_stems[static_cast<size_t>(r_sid)].compute_h0_direct(pb, g51, h0_dst);
                         }
                     } else {
-                        v6_.cont_stems[static_cast<size_t>(par_stem_id)].apply_full_delta_to_h0(roller_b, par_bo4, par_g51, pb, g51, p0_base, h0_dst);
+                        const int c_sid = v6_.cont_stem_for_spec(sum.spec_id);
+                        if (c_sid == par_stem_id) {
+                            v6_.cont_stems[static_cast<size_t>(par_stem_id)].apply_full_delta_to_h0(roller_b, par_bo4, par_g51, pb, g51, p0_base, h0_dst);
+                        } else {
+                            v6_.cont_stems[static_cast<size_t>(c_sid)].compute_h0_direct(pb, g51, h0_dst);
+                        }
                     }
                 }
                 run_v6_grouped_trunks(tile_h0, tc, nullptr, tile_sum, /*need_cl6=*/Recording);

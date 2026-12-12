@@ -435,6 +435,38 @@ def test_stage13_record_paths_replay_seed_and_basis():
     assert np.abs(first["luck_cl"][opening].sum(axis=0)).max() < 1e-9
 
 
+@pytest.mark.parametrize("reply", [False, True])
+def test_stage13_backgame_fan_scores_anchor_breaks_as_contact(reply):
+    # In a 3-1 backgame the pinned fan used to prefer 22/16 7/3 by > .03,
+    # skipping the deeper search. 7/1 7/3 keeps both anchors.
+    holder = [0, 0, 1, 0, 3, 2, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -2, -3, -2, -4, 2, -4, 2, 0]
+    expected = BgBotAnalyzer(eval_level="1ply").checker_play(holder, 6, 4).moves[0]
+    assert expected.board[22] == expected.board[24] == 2
+
+    # The preceding forced 5-4 reaches the same position in the reply table.
+    before = [0, -2, 2, -2, 4, 2, 4, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -3, -2, -2, -3, 0, -1, 0, 0]
+    start = before if reply else holder
+    az = BgBotAnalyzer(
+        eval_level="rollout", decision_ply=3 if reply else 1, n_trials=36, seed=3, parallel_threads=4,
+    )
+    rec = az.record_paths(start)
+    seen = 0
+    for offset, length in zip(rec["step_offset"], rec["n_steps"]):
+        if reply and (length < 2 or sorted(rec["dice"][offset]) != [4, 5]):
+            continue
+        step = offset + int(reply)
+        if sorted(rec["dice"][step]) != [4, 6]:
+            continue
+        if reply:
+            assert flip_board(rec["board_after"][offset].tolist()) == holder
+        assert rec["board_after"][step].tolist() == expected.board
+        assert rec["cand_equity"][rec["cand_offset"][step]] == pytest.approx(expected.equity, abs=2e-6)
+        seen += 1
+    assert seen
+    corrected = rec["raw"].sum() - rec["luck"][rec["luck_valid"]].sum()
+    assert az.cube_action(start).equity_nd == pytest.approx(corrected / 36, abs=2e-6)
+
+
 @pytest.mark.parametrize("level", ["1ply", "2ply", "3ply", "4ply", "truncated1", "rollout"])
 def test_stage13_beaver_uses_the_capped_branch(level):
     board = [0, 0, 0, 0, 0, -2, 5, 0, 5, 0, 0, 0, -3, 3, 0, 0, -2, -2, 0, -4, -2, 0, 1, 0, 1, 0]
