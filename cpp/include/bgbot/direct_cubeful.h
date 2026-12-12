@@ -31,6 +31,7 @@
 #include <cstdint>
 #include <cstring>
 #include <fstream>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <random>
@@ -1048,6 +1049,44 @@ public:
 
     bool is_v4() const { return is_v4_; }
     bool is_v5() const { return is_v5_; }
+
+    // Rollout progress for evaluate_cube_rollout / evaluate_checker_rollout.
+    // Trials are counted against `total`; `progress(completed, total)` is called
+    // from the trial worker threads about every 1% of the total, with a 0/total
+    // tick when the total is known and a final total/total tick.
+    struct RolloutHooks {
+        std::function<void(int, int)> progress;
+        std::atomic<int> done{0};
+        std::atomic<int> total{0};
+        std::atomic<int> next_report{0};
+        // Set by a caller that adds the whole total up front (checker play:
+        // one rollout per candidate), so the cube rollouts it runs add none.
+        bool fixed_total = false;
+
+        void add_total(int n) { total.fetch_add(n, std::memory_order_relaxed); }
+        void report_start() {
+            if (progress) progress(0, total.load(std::memory_order_relaxed));
+        }
+        void trials_done(int k) {
+            const int d = done.fetch_add(k, std::memory_order_relaxed) + k;
+            if (!progress) return;
+            const int t = total.load(std::memory_order_relaxed);
+            if (d >= t) { progress(t, t); return; }
+            int nr = next_report.load(std::memory_order_relaxed);
+            if (d < nr) return;
+            if (!next_report.compare_exchange_strong(nr, d + std::max(1, t / 100),
+                                                     std::memory_order_relaxed)) return;
+            progress(d, t);
+        }
+    };
+
+    // Cancellation of an in-progress rollout (thread-safe). Trial loops stop at
+    // their next trial; the rollout then returns a meaningless value, so the
+    // caller must check is_cancelled() and discard it (the Python bindings raise
+    // RolloutCancelled). The flag stays set until reset_cancel().
+    void cancel() const { cancel_flag_.store(true, std::memory_order_relaxed); }
+    void reset_cancel() const { cancel_flag_.store(false, std::memory_order_relaxed); }
+    bool is_cancelled() const { return cancel_flag_.load(std::memory_order_relaxed); }
     bool is_v6() const { return is_v6_; }
     bool has_cubeless_head() const {
         return (is_v4_ && v4_.has_cubeless6) ||
@@ -2232,13 +2271,17 @@ public:
         int dec_ply_override = -1,
         int late_ply_override = -1,
         int late_thresh_override = -1,
-        int leaf_ply_override = -1) const
+        int leaf_ply_override = -1,
+        RolloutHooks* hooks = nullptr) const
     {
         const int award = dcfn_detail::exact_board_award(roller_board);
         if (award != 0) return evaluate_cube_1ply(roller_board, roller_ci, true);
 
-        const int default_trials = (level_code == 0) ? 1296 : ((level_code >= 2) ? 360 : 72);
-        const int n_trials = (n_trials_override > 0) ? std::max(36, (n_trials_override / 36) * 36) : default_trials;
+        const int n_trials = rollout_n_trials(level_code, n_trials_override);
+        if (hooks && !hooks->fixed_total) {
+            hooks->add_total(rollout_trial_units(roller_board, roller_ci, level_code, n_trials_override));
+            hooks->report_start();
+        }
         int trunc_depth = (level_code == 0) ? 200 : ((level_code >= 2) ? 7 : 5);
         if (trunc_depth_override >= 0) trunc_depth = (trunc_depth_override == 0) ? 200 : trunc_depth_override;
 
@@ -2257,7 +2300,7 @@ public:
         if (is_v6_) {
             return rollout_cube_fused_v6(
                 roller_board, roller_ci, n_trials, trunc_depth,
-                dec_ply, late_ply, late_thresh, leaf_ply, seed, n_inner_threads);
+                dec_ply, late_ply, late_thresh, leaf_ply, seed, n_inner_threads, hooks);
         }
 
         CubefulOutcomes o_nd{};
@@ -2266,7 +2309,7 @@ public:
         float se_nd = 0.0f;
         const float nd = rollout_branch_value(
             roller_board, roller_ci, n_trials, trunc_depth, dec_ply, late_ply, late_thresh, leaf_ply, seed,
-            &o_nd, n_inner_threads, &se_nd, want_cl ? &cl_nd : nullptr);
+            &o_nd, n_inner_threads, &se_nd, want_cl ? &cl_nd : nullptr, hooks);
         if (!can_double(roller_ci)) {
             DirectCubeDecision cd{nd, nd, 1.0f, nd, false, true, false, o_nd, o_nd, o_nd, se_nd, 0.0f};
             if (want_cl) {
@@ -2282,7 +2325,8 @@ public:
         CubefulOutcomes o_tk{};
         float se_tk = 0.0f;
         const float tk = rollout_branch_value(
-            roller_board, taken, n_trials, trunc_depth, dec_ply, late_ply, late_thresh, leaf_ply, seed, &o_tk, n_inner_threads, &se_tk);
+            roller_board, taken, n_trials, trunc_depth, dec_ply, late_ply, late_thresh, leaf_ply, seed, &o_tk, n_inner_threads, &se_tk,
+            nullptr, hooks);
         auto cd = dcfn_detail::combine_nd_take_direct(
             nd, tk, roller_ci, std::numeric_limits<float>::infinity(), &o_nd, &o_tk);
         cd.equity_nd_se = se_nd;
@@ -2302,6 +2346,20 @@ public:
         return cd;
     }
 
+    static int rollout_n_trials(int level_code, int n_trials_override) {
+        const int default_trials = (level_code == 0) ? 1296 : ((level_code >= 2) ? 360 : 72);
+        return (n_trials_override > 0) ? std::max(36, (n_trials_override / 36) * 36) : default_trials;
+    }
+
+    // Trials evaluate_cube_rollout runs for this position (for progress totals).
+    int rollout_trial_units(const Board& roller_board, const CubeInfo& roller_ci,
+                            int level_code, int n_trials_override) const {
+        if (dcfn_detail::exact_board_award(roller_board) != 0) return 0;
+        const int n = rollout_n_trials(level_code, n_trials_override);
+        if (is_v6_) return n;
+        return can_double(roller_ci) ? 2 * n : n;
+    }
+
     std::vector<DirectMoveEval> evaluate_checker_rollout(
         const Board& mover_board, int die1, int die2, const CubeInfo& mover_ci,
         int level_code, int n_trials_override = 0, uint32_t seed = 42,
@@ -2312,7 +2370,8 @@ public:
         int late_ply_override = -1,
         int late_thresh_override = -1,
         int leaf_ply_override = -1,
-        const std::vector<Board>* force_boards = nullptr) const
+        const std::vector<Board>* force_boards = nullptr,
+        RolloutHooks* hooks = nullptr) const
     {
         const int screen_ply = (level_code >= 2 || level_code == 0) ? 2 : 1;
         auto moves = evaluate_checker_nply(mover_board, die1, die2, mover_ci, screen_ply, 8, 0.16f, true, nullptr, n_inner_threads);
@@ -2338,7 +2397,22 @@ public:
             }
         }
 
+        // Progress counts the trials of every candidate rolled out, known up front.
+        auto candidate_units = [&](int idx) {
+            const Board opp_b = flip(moves[idx].board);
+            if (check_game_over(opp_b) != GameResult::NOT_OVER) return 0;
+            return rollout_trial_units(opp_b, opp_ci, level_code, n_trials_override);
+        };
+        if (hooks) {
+            hooks->fixed_total = true;
+            for (int i = 0; i < n; ++i) {
+                if (to_roll[i]) hooks->add_total(candidate_units(i));
+            }
+            hooks->report_start();
+        }
+
         auto rollout_one = [&](int idx) {
+            if (is_cancelled()) return;
             const Board opp_b = flip(moves[idx].board);
             const GameResult over = check_game_over(opp_b);
             moves[idx].eval_ply = 0; // Rollout
@@ -2358,7 +2432,8 @@ public:
             }
             const auto cd = evaluate_cube_rollout(
                 opp_b, opp_ci, level_code, n_trials_override, seed, n_inner_threads,
-                trunc_depth_override, dec_ply_override, late_ply_override, late_thresh_override, leaf_ply_override);
+                trunc_depth_override, dec_ply_override, late_ply_override, late_thresh_override, leaf_ply_override,
+                hooks);
             moves[idx].equity = -cd.optimal_equity;
             moves[idx].outcomes = dcfn_detail::flip_outcomes(cd.outcomes_optimal);
             moves[idx].std_error = (!cd.should_double) ? cd.equity_nd_se : (cd.should_take ? cd.equity_dt_se : 0.0f);
@@ -2380,7 +2455,8 @@ public:
             for (int i = 1; i < n; ++i) {
                 if (moves[i].equity > moves[best1].equity) best1 = i;
             }
-            if (to_roll[best1]) break;
+            if (to_roll[best1] || is_cancelled()) break;
+            if (hooks) hooks->add_total(candidate_units(best1));
             rollout_one(best1);
             to_roll[best1] = true;
         }
@@ -2400,6 +2476,7 @@ private:
 
     inline static std::atomic<uint64_t> next_id_{1};
     mutable std::atomic<uint64_t> cache_gen_{1};
+    mutable std::atomic<bool> cancel_flag_{false};
 
     uint64_t engine_id_ = 0;
     DcfnHeader hdr_{};
@@ -6103,7 +6180,8 @@ private:
         int late_thresh,
         int leaf_ply,
         uint32_t seed,
-        int n_inner_threads) const
+        int n_inner_threads,
+        RolloutHooks* hooks = nullptr) const
     {
         const bool is_money = roller_ci.is_money();
         const bool legal_root = can_double(roller_ci);
@@ -6355,6 +6433,7 @@ private:
                  tr0 < n_trials;
                  tr0 = next_tr.fetch_add(chunk_sz, std::memory_order_relaxed))
             {
+                if (is_cancelled()) break;
                 const int tr1 = std::min(n_trials, tr0 + chunk_sz);
                 for (int tr = tr0; tr < tr1; ++tr) {
                     std::mt19937 rng(seed + static_cast<uint32_t>(tr) * 2654435761u);
@@ -6747,6 +6826,7 @@ private:
                         for (int k = 0; k < 5; ++k) acc.cl5[k] += static_cast<double>(trial_cl[k]);
                     }
                 }
+                if (hooks) hooks->trials_done(tr1 - tr0);
             }
         };
 
@@ -6852,7 +6932,8 @@ private:
         CubefulOutcomes* out_mc_outcomes = nullptr,
         int n_inner_threads = 1,
         float* out_se = nullptr,
-        std::array<float, 5>* out_mc_cl_probs = nullptr) const
+        std::array<float, 5>* out_mc_cl_probs = nullptr,
+        RolloutHooks* hooks = nullptr) const
     {
         const bool is_money = branch_ci.is_money();
         const int basis_cv = branch_ci.cube_value;
@@ -7111,6 +7192,7 @@ private:
                  tr0 < n_trials;
                  tr0 = next_tr.fetch_add(chunk_sz, std::memory_order_relaxed))
             {
+                if (is_cancelled()) break;
                 const int tr1 = std::min(n_trials, tr0 + chunk_sz);
                 for (int tr = tr0; tr < tr1; ++tr) {
                     std::mt19937 rng(seed + static_cast<uint32_t>(tr) * 2654435761u);
@@ -7365,6 +7447,7 @@ private:
                         for (int k = 0; k < 5; ++k) loc_cl5[k] += static_cast<double>(trial_sp_cl[k]);
                     }
                 }
+                if (hooks) hooks->trials_done(tr1 - tr0);
             }
         };
 

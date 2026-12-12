@@ -7537,7 +7537,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                                       int decision_ply,
                                       int late_ply,
                                       int late_threshold,
-                                      int truncation_ply) {
+                                      int truncation_ply,
+                                      const py::object& progress) {
             struct Req { Board b; CubeInfo ci; };
             const size_t n = py::len(positions);
             std::vector<Req> reqs(n);
@@ -7564,13 +7565,18 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 reqs[i].ci = CubeInfo{cv, ow, {a1, a2, cr}, -1.0f, is_m ? false : jac, is_m ? false : bev, cap};
             }
             std::vector<DirectCubeDecision> res(n);
+            // Progress is reported for a single position (the analyzer's case).
+            ProgressBridge bridge(progress, [&eng]() { eng.cancel(); });
+            DirectCubefulEngine::RolloutHooks hooks;
+            hooks.progress = bridge.callback();
             {
                 py::gil_scoped_release release;
                 const int tot_t = std::max(1, n_threads <= 0 ? 6 : n_threads);
                 if (n == 1) {
                     res[0] = eng.evaluate_cube_rollout(
                         reqs[0].b, reqs[0].ci, level_code, n_trials_override, seed, tot_t,
-                        truncation_depth, decision_ply, late_ply, late_threshold, truncation_ply);
+                        truncation_depth, decision_ply, late_ply, late_threshold, truncation_ply,
+                        hooks.progress ? &hooks : nullptr);
                 } else if (n > 1) {
                     const int nw = std::max(1, std::min(static_cast<int>(n), tot_t));
                     const int inner_t = std::max(1, tot_t / nw);
@@ -7594,11 +7600,17 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                     }
                 }
             }
+            if (bridge.failed()) {
+                eng.reset_cancel();
+                bridge.rethrow_if_failed();
+            }
+            if (eng.is_cancelled()) throw RolloutCancelled();
             return res;
         }, py::arg("positions"), py::arg("level_code") = 1, py::arg("n_trials_override") = 0,
            py::arg("n_threads") = 6, py::arg("jacoby") = true, py::arg("beaver") = true, py::arg("seed") = 42,
            py::arg("max_cube_value") = 0, py::arg("truncation_depth") = -1, py::arg("decision_ply") = -1,
-           py::arg("late_ply") = -1, py::arg("late_threshold") = -1, py::arg("truncation_ply") = -1)
+           py::arg("late_ply") = -1, py::arg("late_threshold") = -1, py::arg("truncation_ply") = -1,
+           py::arg("progress") = py::none())
         .def("batch_rollout_checker", [](const DirectCubefulEngine& eng,
                                          const py::list& positions,
                                          int level_code,
@@ -7615,7 +7627,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                                          int late_ply,
                                          int late_threshold,
                                          int truncation_ply,
-                                         const py::object& force_boards_obj) {
+                                         const py::object& force_boards_obj,
+                                         const py::object& progress) {
             struct Req { Board b; int d1; int d2; CubeInfo ci; };
             const size_t n = py::len(positions);
             std::vector<Req> reqs(n);
@@ -7650,6 +7663,10 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 }
             }
             std::vector<std::vector<DirectMoveEval>> res(n);
+            // Progress is reported for a single position (the analyzer's case).
+            ProgressBridge bridge(progress, [&eng]() { eng.cancel(); });
+            DirectCubefulEngine::RolloutHooks hooks;
+            hooks.progress = bridge.callback();
             {
                 py::gil_scoped_release release;
                 const int tot_t = std::max(1, n_threads <= 0 ? 6 : n_threads);
@@ -7658,7 +7675,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                         reqs[0].b, reqs[0].d1, reqs[0].d2, reqs[0].ci, level_code, n_trials_override, seed,
                         filter_max_moves, filter_threshold, tot_t,
                         truncation_depth, decision_ply, late_ply, late_threshold, truncation_ply,
-                        fb_vec.empty() ? nullptr : &fb_vec);
+                        fb_vec.empty() ? nullptr : &fb_vec,
+                        hooks.progress ? &hooks : nullptr);
                 } else if (n > 1) {
                     const int nw = std::max(1, std::min(static_cast<int>(n), tot_t));
                     const int inner_t = std::max(1, tot_t / nw);
@@ -7686,13 +7704,23 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                     }
                 }
             }
+            if (bridge.failed()) {
+                eng.reset_cancel();
+                bridge.rethrow_if_failed();
+            }
+            if (eng.is_cancelled()) throw RolloutCancelled();
             return res;
         }, py::arg("positions"), py::arg("level_code") = 1, py::arg("n_trials_override") = 0,
            py::arg("n_threads") = 6, py::arg("jacoby") = true, py::arg("beaver") = true, py::arg("seed") = 42,
            py::arg("max_cube_value") = 0, py::arg("filter_max_moves") = 5, py::arg("filter_threshold") = 0.08f,
            py::arg("truncation_depth") = -1, py::arg("decision_ply") = -1,
            py::arg("late_ply") = -1, py::arg("late_threshold") = -1, py::arg("truncation_ply") = -1,
-           py::arg("force_boards") = py::none());
+           py::arg("force_boards") = py::none(), py::arg("progress") = py::none())
+        .def("cancel", &DirectCubefulEngine::cancel,
+             "Stop an in-progress rollout (thread-safe); it raises RolloutCancelled. "
+             "Stays set until reset_cancel().")
+        .def("reset_cancel", &DirectCubefulEngine::reset_cancel)
+        .def("is_cancelled", &DirectCubefulEngine::is_cancelled);
 
     // Fast parallel C++ sparse NNUE + exact tactical globals encoder for End-to-End PyTorch GPU training!
     // Takes roller_boards [N, 26] (int8), computes post_b = flip(roller_b), and extracts:

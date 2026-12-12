@@ -132,6 +132,14 @@ def _match_cubeless_equity(probs, away1, away2, cube_value, is_crawford):
     return bgbot_cpp.mwc2eq(mwc, away1, away2, cube_value, is_crawford)
 
 
+def _direct_progress(progress_callback):
+    """Adapt a ``callback(completed, total, partial)`` to the Stage 13 engine's
+    ``(completed, total)``. Partial move results are not available there."""
+    if progress_callback is None:
+        return None
+    return lambda completed, total: progress_callback(completed, total, [])
+
+
 class RolloutCancelled(Exception):
     """Raised when a rollout is cancelled via cancel()."""
     pass
@@ -1617,6 +1625,9 @@ class BgBotAnalyzer:
         cube_action() call will raise :class:`RolloutCancelled`.
         Call :meth:`reset_cancel` before reusing the analyzer.
         """
+        if self._direct_analyzer is not None:
+            self._direct_analyzer.cancel()
+            return
         inner = self._analyzer
         if isinstance(inner, _CubefulAnalyzer):
             inner = inner._inner
@@ -1625,6 +1636,9 @@ class BgBotAnalyzer:
 
     def reset_cancel(self):
         """Clear cancellation flag so the analyzer can be reused."""
+        if self._direct_analyzer is not None:
+            self._direct_analyzer.reset_cancel()
+            return
         inner = self._analyzer
         if isinstance(inner, _CubefulAnalyzer):
             inner = inner._inner
@@ -1762,20 +1776,24 @@ class BgBotAnalyzer:
                     die2=die2,
                     eval_level=eval_level,
                 )
-            dmoves = da.checker_play(
-                board,
-                die1,
-                die2,
-                cube_value=cube_value,
-                cube_owner=cube_owner,
-                away1=away1,
-                away2=away2,
-                is_crawford=is_crawford,
-                jacoby=jacoby,
-                beaver=beaver,
-                max_cube_value=max_cube_value,
-                force_boards=force_boards,
-            )
+            try:
+                dmoves = da.checker_play(
+                    board,
+                    die1,
+                    die2,
+                    cube_value=cube_value,
+                    cube_owner=cube_owner,
+                    away1=away1,
+                    away2=away2,
+                    is_crawford=is_crawford,
+                    jacoby=jacoby,
+                    beaver=beaver,
+                    max_cube_value=max_cube_value,
+                    force_boards=force_boards,
+                    progress=_direct_progress(progress_callback),
+                )
+            except bgbot_cpp.RolloutCancelled:
+                raise RolloutCancelled()
             moves = []
             for m in dmoves:
                 pgp, ogp = _classify_move_game_plans(m.board) if include_game_plans else (None, None)
@@ -2048,18 +2066,22 @@ class BgBotAnalyzer:
                     jacoby, beaver, max_cube_value, da._code, da._threads,
                     da._level_label, self._fast_cube_cls,
                 )
-            dca = da.cube_action(
-                board,
-                cube_value=cube_value,
-                cube_owner=cube_owner,
-                away1=away1,
-                away2=away2,
-                is_crawford=is_crawford,
-                jacoby=jacoby,
-                beaver=beaver,
-                max_cube_value=max_cube_value,
-                incl_2ply_details=incl_2ply_details,
-            )
+            try:
+                dca = da.cube_action(
+                    board,
+                    cube_value=cube_value,
+                    cube_owner=cube_owner,
+                    away1=away1,
+                    away2=away2,
+                    is_crawford=is_crawford,
+                    jacoby=jacoby,
+                    beaver=beaver,
+                    max_cube_value=max_cube_value,
+                    incl_2ply_details=incl_2ply_details,
+                    progress=_direct_progress(progress_callback),
+                )
+            except bgbot_cpp.RolloutCancelled:
+                raise RolloutCancelled()
             return CubeActionResult(
                 probs=dca.probs,
                 cubeless_equity=dca.cubeless_equity,

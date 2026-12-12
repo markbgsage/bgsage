@@ -617,6 +617,15 @@ class DirectCubefulAnalyzer:
     def level_label(self) -> str:
         return self._level_label
 
+    def cancel(self) -> None:
+        """Stop an in-progress rollout (thread-safe). The call raises
+        ``bgbot_cpp.RolloutCancelled``, and so does every later rollout until
+        reset_cancel()."""
+        self._engine.cancel()
+
+    def reset_cancel(self) -> None:
+        self._engine.reset_cancel()
+
     def set_seed(self, seed: int) -> None:
         self._seed = int(seed)
 
@@ -748,7 +757,10 @@ class DirectCubefulAnalyzer:
         max_cube_value: int = 0,
         n_trials_override: int = 0,
         incl_2ply_details: bool = False,
+        progress: Any = None,
     ) -> DirectCubeResult:
+        """Cube action. At rollout levels ``progress(completed, total)`` reports
+        trials as they finish, and a cancel() raises ``bgbot_cpp.RolloutCancelled``."""
         _validate_direct_cube_limit(cube_value, max_cube_value)
         if incl_2ply_details and self._mode == "ply" and self._code < 2:
             raise ValueError("incl_2ply_details requires at least 2-ply evaluation")
@@ -820,6 +832,7 @@ class DirectCubefulAnalyzer:
                 beaver=eff_bev,
                 seed=self._seed,
                 max_cube_value=max_cube_value,
+                progress=progress,
                 **ro_kw,
             )[0]
             nd_se = float(cd.equity_nd_se)
@@ -876,7 +889,11 @@ class DirectCubefulAnalyzer:
         max_cube_value: int = 0,
         n_trials_override: int = 0,
         force_boards: list[list[int]] | None = None,
+        progress: Any = None,
     ) -> list[DirectCheckerMove]:
+        """Checker play. At rollout levels ``progress(completed, total)`` reports
+        trials as they finish (across every candidate rolled out), and a cancel()
+        raises ``bgbot_cpp.RolloutCancelled``."""
         _validate_direct_cube_limit(cube_value, max_cube_value)
         is_m = away1 > 0 or away2 > 0
         eff_jac = False if is_m else jacoby
@@ -926,6 +943,7 @@ class DirectCubefulAnalyzer:
             filter_max_moves=self._filter_max_moves,
             filter_threshold=self._filter_threshold,
             force_boards=force_boards,
+            progress=progress,
             **ro_kw,
         )[0]
         return [
