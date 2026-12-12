@@ -67,6 +67,7 @@
      "equity_diff": 0.0,
      "eval_level": "Rollout",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": [
       0.007189463824033737,
@@ -118,6 +119,7 @@
      "equity_diff": -0.4922916889190674,
      "eval_level": "Rollout",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": [
       0.011120273731648922,
@@ -169,6 +171,7 @@
      "equity_diff": -0.5969910025596619,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -214,6 +217,7 @@
      "equity_diff": -0.6477693915367126,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -259,6 +263,7 @@
      "equity_diff": -0.6558651030063629,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -304,6 +309,7 @@
      "equity_diff": -0.6801120340824127,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -349,6 +355,7 @@
      "equity_diff": -0.7840335518121719,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -394,6 +401,7 @@
      "equity_diff": -0.7842212468385696,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -439,6 +447,7 @@
      "equity_diff": -0.8389599770307541,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -484,6 +493,7 @@
      "equity_diff": -0.8472200334072113,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -529,6 +539,7 @@
      "equity_diff": -0.8753188103437424,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -574,6 +585,7 @@
      "equity_diff": -0.8755982518196106,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -619,6 +631,7 @@
      "equity_diff": -0.9091668948531151,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -664,6 +677,7 @@
      "equity_diff": -1.0038779294118285,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -709,6 +723,7 @@
      "equity_diff": -1.0282467044889927,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -754,6 +769,7 @@
      "equity_diff": -1.053317315876484,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -799,6 +815,7 @@
      "equity_diff": -1.0843327343463898,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -844,6 +861,7 @@
      "equity_diff": -1.0964598879218102,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -889,6 +907,7 @@
      "equity_diff": -1.1395025253295898,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -934,6 +953,7 @@
      "equity_diff": -1.1772899329662323,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -1010,10 +1030,11 @@
       0
      ],
      "cubeless_equity": 0.5621352195739746,
-     "equity": 1.0014716386795044,
+     "equity": 1.0014715194702148,
      "equity_diff": 0.0,
      "eval_level": "Rollout",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": [
       0.0068441759794950485,
@@ -1060,11 +1081,12 @@
       0,
       0
      ],
-     "cubeless_equity": 0.3243909478187561,
+     "cubeless_equity": 0.3243909180164337,
      "equity": 0.4569810628890991,
-     "equity_diff": -0.5444905757904053,
+     "equity_diff": -0.5444904565811157,
      "eval_level": "Rollout",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": [
       0.00935661792755127,
@@ -1113,9 +1135,10 @@
      ],
      "cubeless_equity": 0.2912360189948231,
      "equity": 0.4220961928367615,
-     "equity_diff": -0.5793754458427429,
+     "equity_diff": -0.5793753266334534,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -1158,9 +1181,10 @@
      ],
      "cubeless_equity": 0.2549316235817969,
      "equity": 0.3713178038597107,
-     "equity_diff": -0.6301538348197937,
+     "equity_diff": -0.6301537156105042,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -1203,9 +1227,10 @@
      ],
      "cubeless_equity": 0.25092699041124433,
      "equity": 0.3632220923900604,
-     "equity_diff": -0.638249546289444,
+     "equity_diff": -0.6382494270801544,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -1248,9 +1273,10 @@
      ],
      "cubeless_equity": 0.23088927939534187,
      "equity": 0.3389751613140106,
-     "equity_diff": -0.6624964773654938,
+     "equity_diff": -0.6624963581562042,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -1293,9 +1319,10 @@
      ],
      "cubeless_equity": 0.16520842735189945,
      "equity": 0.2350536435842514,
-     "equity_diff": -0.766417995095253,
+     "equity_diff": -0.7664178758859634,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -1338,9 +1365,10 @@
      ],
      "cubeless_equity": 0.16607415571343154,
      "equity": 0.2348659485578537,
-     "equity_diff": -0.7666056901216507,
+     "equity_diff": -0.7666055709123611,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -1383,9 +1411,10 @@
      ],
      "cubeless_equity": 0.127732771798037,
      "equity": 0.18012721836566925,
-     "equity_diff": -0.8213444203138351,
+     "equity_diff": -0.8213443011045456,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -1428,9 +1457,10 @@
      ],
      "cubeless_equity": 0.12407731101848185,
      "equity": 0.17186716198921204,
-     "equity_diff": -0.8296044766902924,
+     "equity_diff": -0.8296043574810028,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -1473,9 +1503,10 @@
      ],
      "cubeless_equity": 0.10199201677460223,
      "equity": 0.14376838505268097,
-     "equity_diff": -0.8577032536268234,
+     "equity_diff": -0.8577031344175339,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -1518,9 +1549,10 @@
      ],
      "cubeless_equity": 0.1043414066080004,
      "equity": 0.14348894357681274,
-     "equity_diff": -0.8579826951026917,
+     "equity_diff": -0.8579825758934021,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -1563,9 +1595,10 @@
      ],
      "cubeless_equity": 0.08047704468481243,
      "equity": 0.10992030054330826,
-     "equity_diff": -0.8915513381361961,
+     "equity_diff": -0.8915512189269066,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -1608,9 +1641,10 @@
      ],
      "cubeless_equity": 0.011466533644124866,
      "equity": 0.015209265984594822,
-     "equity_diff": -0.9862623726949096,
+     "equity_diff": -0.98626225348562,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -1653,9 +1687,10 @@
      ],
      "cubeless_equity": -0.018431222764775157,
      "equity": -0.009159509092569351,
-     "equity_diff": -1.0106311477720737,
+     "equity_diff": -1.0106310285627842,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -1698,9 +1733,10 @@
      ],
      "cubeless_equity": -0.041368148755282164,
      "equity": -0.03423012048006058,
-     "equity_diff": -1.035701759159565,
+     "equity_diff": -1.0357016399502754,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -1743,9 +1779,10 @@
      ],
      "cubeless_equity": -0.06350636202841997,
      "equity": -0.06524553894996643,
-     "equity_diff": -1.0667171776294708,
+     "equity_diff": -1.0667170584201813,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -1788,9 +1825,10 @@
      ],
      "cubeless_equity": -0.07259816327132285,
      "equity": -0.07737269252538681,
-     "equity_diff": -1.0788443312048912,
+     "equity_diff": -1.0788442119956017,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -1833,9 +1871,10 @@
      ],
      "cubeless_equity": -0.08596409123856574,
      "equity": -0.1204153299331665,
-     "equity_diff": -1.121886968612671,
+     "equity_diff": -1.1218868494033813,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -1878,9 +1917,10 @@
      ],
      "cubeless_equity": -0.11373554612509906,
      "equity": -0.15820273756980896,
-     "equity_diff": -1.1596743762493134,
+     "equity_diff": -1.1596742570400238,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -1961,9 +2001,10 @@
      "equity_diff": 0.0,
      "eval_level": "Rollout",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": [
-      0.0016265935264527798,
+      0.0016265936428681016,
       0.003005144651979208,
       0.0003068769001401961,
       0.0009402302093803883,
@@ -1976,7 +2017,7 @@
       "gammon_win": 0.06156718730926514,
       "win": 0.7592060565948486
      },
-     "std_error": 0.002805743568709001
+     "std_error": 0.0028057437280826314
     },
     {
      "board": [
@@ -2012,9 +2053,10 @@
      "equity_diff": -0.4186325669288635,
      "eval_level": "Rollout",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": [
-      0.003631636733189225,
+      0.0036316365003585815,
       0.0029561768751591444,
       0.00027189875254407525,
       0.002065521664917469,
@@ -2027,7 +2069,7 @@
       "gammon_win": 0.13955670595169067,
       "win": 0.6420677900314331
      },
-     "std_error": 0.008727215436942852
+     "std_error": 0.008727215355449356
     },
     {
      "board": [
@@ -2063,6 +2105,7 @@
      "equity_diff": -0.5057903528213501,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -2108,6 +2151,7 @@
      "equity_diff": -0.5230188071727753,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -2153,6 +2197,7 @@
      "equity_diff": -0.5270810127258301,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -2198,6 +2243,7 @@
      "equity_diff": -0.5820694267749786,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -2243,6 +2289,7 @@
      "equity_diff": -0.7062336951494217,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -2288,6 +2335,7 @@
      "equity_diff": -0.722558781504631,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -2333,6 +2381,7 @@
      "equity_diff": -0.8200608789920807,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -2378,6 +2427,7 @@
      "equity_diff": -0.8209563940763474,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -2423,6 +2473,7 @@
      "equity_diff": -0.8317373171448708,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -2468,6 +2519,7 @@
      "equity_diff": -0.8476072922348976,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -2513,6 +2565,7 @@
      "equity_diff": -0.8943391107022762,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -2558,6 +2611,7 @@
      "equity_diff": -0.8983219414949417,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -2603,6 +2657,7 @@
      "equity_diff": -1.0209745690226555,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -2648,6 +2703,7 @@
      "equity_diff": -1.0324932113289833,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -2693,6 +2749,7 @@
      "equity_diff": -1.0667735114693642,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -2738,6 +2795,7 @@
      "equity_diff": -1.0718955770134926,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -2783,6 +2841,7 @@
      "equity_diff": -1.0800494104623795,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -2828,6 +2887,7 @@
      "equity_diff": -1.1807466000318527,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -2903,11 +2963,12 @@
       0,
       0
      ],
-     "cubeless_equity": 0.2017231285572052,
+     "cubeless_equity": 0.2017231583595276,
      "equity": 0.332725465297699,
      "equity_diff": 0.0,
      "eval_level": "Rollout",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": [
       0.007623086217790842,
@@ -2959,6 +3020,7 @@
      "equity_diff": -0.08355455100536346,
      "eval_level": "Rollout",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": [
       0.011488409712910652,
@@ -3010,6 +3072,7 @@
      "equity_diff": -0.20135349035263062,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -3055,6 +3118,7 @@
      "equity_diff": -0.21682942658662796,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -3100,6 +3164,7 @@
      "equity_diff": -0.2270878404378891,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -3145,6 +3210,7 @@
      "equity_diff": -0.29484227672219276,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -3190,6 +3256,7 @@
      "equity_diff": -0.3877748176455498,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -3235,6 +3302,7 @@
      "equity_diff": -0.4022241607308388,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -3280,6 +3348,7 @@
      "equity_diff": -0.4620657116174698,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -3325,6 +3394,7 @@
      "equity_diff": -0.4667138308286667,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -3370,6 +3440,7 @@
      "equity_diff": -0.466735303401947,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -3415,6 +3486,7 @@
      "equity_diff": -0.5162602514028549,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -3460,6 +3532,7 @@
      "equity_diff": -0.5500342547893524,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -3505,6 +3578,7 @@
      "equity_diff": -0.5748777836561203,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -3550,6 +3624,7 @@
      "equity_diff": -0.5749775320291519,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -3595,6 +3670,7 @@
      "equity_diff": -0.5785193890333176,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -3640,6 +3716,7 @@
      "equity_diff": -0.6183830499649048,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -3685,6 +3762,7 @@
      "equity_diff": -0.6328510940074921,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -3730,6 +3808,7 @@
      "equity_diff": -0.6474292874336243,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -3775,6 +3854,7 @@
      "equity_diff": -0.6485500931739807,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -3820,6 +3900,7 @@
      "equity_diff": -0.6850824654102325,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -3865,6 +3946,7 @@
      "equity_diff": -0.6970567405223846,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -3910,6 +3992,7 @@
      "equity_diff": -0.7138419151306152,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -3955,6 +4038,7 @@
      "equity_diff": -0.7167395353317261,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -4000,6 +4084,7 @@
      "equity_diff": -0.757717102766037,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -4045,6 +4130,7 @@
      "equity_diff": -0.7903813719749451,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -4090,6 +4176,7 @@
      "equity_diff": -0.7933496534824371,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -4135,6 +4222,7 @@
      "equity_diff": -0.7983635067939758,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -4180,6 +4268,7 @@
      "equity_diff": -0.815907895565033,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -4225,6 +4314,7 @@
      "equity_diff": -0.8187722861766815,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -4270,6 +4360,7 @@
      "equity_diff": -0.8299014270305634,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -4315,6 +4406,7 @@
      "equity_diff": -0.8395724296569824,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -4360,6 +4452,7 @@
      "equity_diff": -0.8893585205078125,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -4405,6 +4498,7 @@
      "equity_diff": -0.9763073921203613,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -4450,6 +4544,7 @@
      "equity_diff": -1.047645926475525,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -4525,11 +4620,12 @@
       0,
       0
      ],
-     "cubeless_equity": 0.2311898022890091,
+     "cubeless_equity": 0.2311897724866867,
      "equity": 0.3920274078845978,
      "equity_diff": 0.0,
      "eval_level": "Rollout",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": [
       0.007619725540280342,
@@ -4581,6 +4677,7 @@
      "equity_diff": -0.13376599550247192,
      "eval_level": "Rollout",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": [
       0.010469233617186546,
@@ -4632,6 +4729,7 @@
      "equity_diff": -0.2606554329395294,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -4677,6 +4775,7 @@
      "equity_diff": -0.27613136917352676,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -4722,6 +4821,7 @@
      "equity_diff": -0.2863897830247879,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -4767,6 +4867,7 @@
      "equity_diff": -0.35414421930909157,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -4812,6 +4913,7 @@
      "equity_diff": -0.4470767602324486,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -4857,6 +4959,7 @@
      "equity_diff": -0.4615261033177376,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -4902,6 +5005,7 @@
      "equity_diff": -0.5213676542043686,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -4947,6 +5051,7 @@
      "equity_diff": -0.5260157734155655,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -4992,6 +5097,7 @@
      "equity_diff": -0.5260372459888458,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -5037,6 +5143,7 @@
      "equity_diff": -0.5755621939897537,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -5082,6 +5189,7 @@
      "equity_diff": -0.6093361973762512,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -5127,6 +5235,7 @@
      "equity_diff": -0.6341797262430191,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -5172,6 +5281,7 @@
      "equity_diff": -0.6342794746160507,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -5217,6 +5327,7 @@
      "equity_diff": -0.6378213316202164,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -5262,6 +5373,7 @@
      "equity_diff": -0.6776849925518036,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -5307,6 +5419,7 @@
      "equity_diff": -0.6921530365943909,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -5352,6 +5465,7 @@
      "equity_diff": -0.7067312300205231,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -5397,6 +5511,7 @@
      "equity_diff": -0.7078520357608795,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -5442,6 +5557,7 @@
      "equity_diff": -0.7443844079971313,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -5487,6 +5603,7 @@
      "equity_diff": -0.7563586831092834,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -5532,6 +5649,7 @@
      "equity_diff": -0.773143857717514,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -5577,6 +5695,7 @@
      "equity_diff": -0.7760414779186249,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -5622,6 +5741,7 @@
      "equity_diff": -0.8170190453529358,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -5667,6 +5787,7 @@
      "equity_diff": -0.8496833145618439,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -5712,6 +5833,7 @@
      "equity_diff": -0.8526515960693359,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -5757,6 +5879,7 @@
      "equity_diff": -0.8576654493808746,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -5802,6 +5925,7 @@
      "equity_diff": -0.8752098381519318,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -5847,6 +5971,7 @@
      "equity_diff": -0.8780742287635803,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -5892,6 +6017,7 @@
      "equity_diff": -0.8892033696174622,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -5937,6 +6063,7 @@
      "equity_diff": -0.8988743722438812,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -5982,6 +6109,7 @@
      "equity_diff": -0.9486604630947113,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -6027,6 +6155,7 @@
      "equity_diff": -1.0356093347072601,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -6072,6 +6201,7 @@
      "equity_diff": -1.1069478690624237,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -6147,11 +6277,12 @@
       2,
       0
      ],
-     "cubeless_equity": 0.1890922635793686,
+     "cubeless_equity": 0.18909229338169098,
      "equity": 0.3077387511730194,
      "equity_diff": 0.0,
      "eval_level": "Rollout",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": [
       0.007426184602081776,
@@ -6199,10 +6330,11 @@
       0
      ],
      "cubeless_equity": 0.005247019696980715,
-     "equity": 0.030280428007245064,
-     "equity_diff": -0.27745832316577435,
+     "equity": 0.030280400067567825,
+     "equity_diff": -0.2774583511054516,
      "eval_level": "Rollout",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": [
       0.01138637587428093,
@@ -6254,6 +6386,7 @@
      "equity_diff": -0.3177838008850813,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -6299,6 +6432,7 @@
      "equity_diff": -0.3213700046762824,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -6344,6 +6478,7 @@
      "equity_diff": -0.32723402231931686,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -6389,6 +6524,7 @@
      "equity_diff": -0.329615481197834,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -6434,6 +6570,7 @@
      "equity_diff": -0.34794260933995247,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -6479,6 +6616,7 @@
      "equity_diff": -0.3966042697429657,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -6524,6 +6662,7 @@
      "equity_diff": -0.41024185717105865,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -6569,6 +6708,7 @@
      "equity_diff": -0.4140425994992256,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -6614,6 +6754,7 @@
      "equity_diff": -0.4168184995651245,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -6659,6 +6800,7 @@
      "equity_diff": -0.4372786581516266,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -6704,6 +6846,7 @@
      "equity_diff": -0.45490722358226776,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -6749,6 +6892,7 @@
      "equity_diff": -0.47619614005088806,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -6794,6 +6938,7 @@
      "equity_diff": -0.5070338845252991,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -6839,6 +6984,7 @@
      "equity_diff": -0.5661062598228455,
      "eval_level": "1-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -6919,6 +7065,7 @@
      "equity_diff": 0.0,
      "eval_level": "Rollout",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": [
       4.3566404883677023e-07,
@@ -6970,6 +7117,7 @@
      "equity_diff": -8.940696716308594e-07,
      "eval_level": "Rollout",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": [
       3.250679299071635e-07,
@@ -7021,6 +7169,7 @@
      "equity_diff": -1.0132789611816406e-06,
      "eval_level": "Rollout",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": [
       3.0844000775687164e-07,
@@ -7072,6 +7221,7 @@
      "equity_diff": -1.430511474609375e-06,
      "eval_level": "Rollout",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": [
       2.6374718231636507e-07,
@@ -7123,6 +7273,7 @@
      "equity_diff": -1.9669532775878906e-06,
      "eval_level": "Rollout",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": [
       1.980942414547826e-07,
@@ -7174,6 +7325,7 @@
      "equity_diff": -0.005613803863525391,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -7219,6 +7371,7 @@
      "equity_diff": -0.005737662315368652,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -7260,10 +7413,11 @@
       0
      ],
      "cubeless_equity": -1.0059164562262595,
-     "equity": -1.0057979822158813,
-     "equity_diff": -0.005801558494567871,
+     "equity": -1.0057978630065918,
+     "equity_diff": -0.00580143928527832,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -7309,6 +7463,7 @@
      "equity_diff": -0.005864620208740234,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -7354,6 +7509,7 @@
      "equity_diff": -0.006055355072021484,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -7395,10 +7551,11 @@
       0
      ],
      "cubeless_equity": -1.0062405075877905,
-     "equity": -1.0061464309692383,
-     "equity_diff": -0.006150007247924805,
+     "equity": -1.0061465501785278,
+     "equity_diff": -0.0061501264572143555,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -7444,6 +7601,7 @@
      "equity_diff": -0.006266117095947266,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -7485,10 +7643,11 @@
       0
      ],
      "cubeless_equity": -1.0074890851974487,
-     "equity": -1.0073951482772827,
-     "equity_diff": -0.007398724555969238,
+     "equity": -1.0073952674865723,
+     "equity_diff": -0.007398843765258789,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -7534,6 +7693,7 @@
      "equity_diff": -0.007704019546508789,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -7575,10 +7735,11 @@
       0
      ],
      "cubeless_equity": -1.0131958909332752,
-     "equity": -1.0130672454833984,
-     "equity_diff": -0.013070821762084961,
+     "equity": -1.013067364692688,
+     "equity_diff": -0.013070940971374512,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -7624,6 +7785,7 @@
      "equity_diff": -0.013846397399902344,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -7665,10 +7827,11 @@
       0
      ],
      "cubeless_equity": -1.0141411637887359,
-     "equity": -1.0140165090560913,
-     "equity_diff": -0.014020085334777832,
+     "equity": -1.0140163898468018,
+     "equity_diff": -0.014019966125488281,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -7710,10 +7873,11 @@
       0
      ],
      "cubeless_equity": -1.014127410016954,
-     "equity": -1.0140248537063599,
-     "equity_diff": -0.014028429985046387,
+     "equity": -1.0140249729156494,
+     "equity_diff": -0.014028549194335938,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -7754,11 +7918,12 @@
       -3,
       0
      ],
-     "cubeless_equity": -1.0142486924305558,
-     "equity": -1.0141448974609375,
-     "equity_diff": -0.014148473739624023,
+     "cubeless_equity": -1.0142485732212663,
+     "equity": -1.0141446590423584,
+     "equity_diff": -0.014148235321044922,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -7766,7 +7931,7 @@
       "backgammon_win": 0.0,
       "gammon_loss": 0.014988505281507969,
       "gammon_win": 0.0,
-      "win": 0.0003699064254760742
+      "win": 0.0003699660301208496
      },
      "std_error": null
     },
@@ -7800,10 +7965,11 @@
       0
      ],
      "cubeless_equity": -1.0146287763491273,
-     "equity": -1.0145295858383179,
-     "equity_diff": -0.014533162117004395,
+     "equity": -1.0145297050476074,
+     "equity_diff": -0.014533281326293945,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -7849,6 +8015,7 @@
      "equity_diff": -0.014774203300476074,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -7894,6 +8061,7 @@
      "equity_diff": -0.014942049980163574,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -7939,6 +8107,7 @@
      "equity_diff": -0.015665292739868164,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -7984,6 +8153,7 @@
      "equity_diff": -0.01571524143218994,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -8029,6 +8199,7 @@
      "equity_diff": -0.017030954360961914,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -8074,6 +8245,7 @@
      "equity_diff": -0.017734646797180176,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -8119,6 +8291,7 @@
      "equity_diff": -0.0184401273727417,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -8160,10 +8333,11 @@
       0
      ],
      "cubeless_equity": -1.0188675913959742,
-     "equity": -1.0187981128692627,
-     "equity_diff": -0.01880168914794922,
+     "equity": -1.0187979936599731,
+     "equity_diff": -0.018801569938659668,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -8209,6 +8383,7 @@
      "equity_diff": -0.019690632820129395,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -8250,10 +8425,11 @@
       0
      ],
      "cubeless_equity": -1.036012265831232,
-     "equity": -1.0359222888946533,
-     "equity_diff": -0.035925865173339844,
+     "equity": -1.0359221696853638,
+     "equity_diff": -0.03592574596405029,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -8299,6 +8475,7 @@
      "equity_diff": -0.0359727144241333,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -8344,6 +8521,7 @@
      "equity_diff": -0.03609597682952881,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -8389,6 +8567,7 @@
      "equity_diff": -0.03684890270233154,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -8434,6 +8613,7 @@
      "equity_diff": -0.03713250160217285,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -8475,10 +8655,11 @@
       0
      ],
      "cubeless_equity": -1.0379187352955341,
-     "equity": -1.0378530025482178,
-     "equity_diff": -0.0378565788269043,
+     "equity": -1.0378531217575073,
+     "equity_diff": -0.03785669803619385,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -8524,6 +8705,7 @@
      "equity_diff": -0.038068532943725586,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -8569,6 +8751,7 @@
      "equity_diff": -0.03851127624511719,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -8614,6 +8797,7 @@
      "equity_diff": -0.03881680965423584,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -8655,10 +8839,11 @@
       0
      ],
      "cubeless_equity": -1.0389870442450047,
-     "equity": -1.0389225482940674,
-     "equity_diff": -0.038926124572753906,
+     "equity": -1.038922667503357,
+     "equity_diff": -0.03892624378204346,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -8704,6 +8889,7 @@
      "equity_diff": -0.03957974910736084,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -8749,6 +8935,7 @@
      "equity_diff": -0.039695143699645996,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -8790,10 +8977,11 @@
       0
      ],
      "cubeless_equity": -1.0400857292115688,
-     "equity": -1.0399937629699707,
-     "equity_diff": -0.03999733924865723,
+     "equity": -1.0399938821792603,
+     "equity_diff": -0.03999745845794678,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -8839,6 +9027,7 @@
      "equity_diff": -0.04324913024902344,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -8884,6 +9073,7 @@
      "equity_diff": -0.04608762264251709,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -8929,6 +9119,7 @@
      "equity_diff": -0.046303749084472656,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -8974,6 +9165,7 @@
      "equity_diff": -0.04670584201812744,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -9019,6 +9211,7 @@
      "equity_diff": -0.04843735694885254,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -9064,6 +9257,7 @@
      "equity_diff": -0.057916879653930664,
      "eval_level": "2-ply",
      "opponent_game_plan": null,
+     "outcomes": null,
      "player_game_plan": null,
      "prob_std_errors": null,
      "probs": {
@@ -9078,11 +9272,12 @@
    ]
   },
   "cube_contact_1p": {
-   "cubeless_equity": 0.3347257971763611,
+   "cubeless_equity": 0.3347257673740387,
    "cubeless_se": 0.018390246284020913,
    "details": null,
+   "equity_double_gap_se": 0.025444600731134415,
    "equity_dp": 1.0,
-   "equity_dt": 0.3838275969028473,
+   "equity_dt": 0.3838276267051697,
    "equity_dt_se": 0.049074411392211914,
    "equity_nd": 0.45337679982185364,
    "equity_nd_se": 0.03658393770456314,
@@ -9090,6 +9285,9 @@
    "is_beaver": false,
    "optimal_action": "No Double",
    "optimal_equity": 0.45337679982185364,
+   "outcomes_dt": null,
+   "outcomes_nd": null,
+   "outcomes_optimal": null,
    "probs": {
     "backgammon_loss": 0.00646595424041152,
     "backgammon_win": 0.009148835204541683,
@@ -9101,9 +9299,10 @@
    "should_take": true
   },
   "cube_contact_1t": {
-   "cubeless_equity": 0.32855895161628723,
+   "cubeless_equity": 0.32855892181396484,
    "cubeless_se": 0.015064932583798636,
    "details": null,
+   "equity_double_gap_se": 0.015995455905795097,
    "equity_dp": 1.0,
    "equity_dt": 0.33994537591934204,
    "equity_dt_se": 0.034146104007959366,
@@ -9113,6 +9312,9 @@
    "is_beaver": false,
    "optimal_action": "No Double",
    "optimal_equity": 0.44091472029685974,
+   "outcomes_dt": null,
+   "outcomes_nd": null,
+   "outcomes_optimal": null,
    "probs": {
     "backgammon_loss": 0.005714334547519684,
     "backgammon_win": 0.00785719696432352,
@@ -9127,15 +9329,19 @@
    "cubeless_equity": 0.3179625868797302,
    "cubeless_se": 0.02662911324117475,
    "details": null,
+   "equity_double_gap_se": 0.04000013321638107,
    "equity_dp": 1.0,
-   "equity_dt": 0.31837812066078186,
+   "equity_dt": 0.31837815046310425,
    "equity_dt_se": 0.06677936017513275,
-   "equity_nd": 0.4484734535217285,
+   "equity_nd": 0.44847342371940613,
    "equity_nd_se": 0.045860614627599716,
    "eval_level": "Rollout",
    "is_beaver": false,
    "optimal_action": "No Double",
-   "optimal_equity": 0.4484734535217285,
+   "optimal_equity": 0.44847342371940613,
+   "outcomes_dt": null,
+   "outcomes_nd": null,
+   "outcomes_optimal": null,
    "probs": {
     "backgammon_loss": 0.007052099797874689,
     "backgammon_win": 0.008495195768773556,
@@ -9150,6 +9356,7 @@
    "cubeless_equity": 0.31707763671875,
    "cubeless_se": 0.02827120874806705,
    "details": null,
+   "equity_double_gap_se": 0.04540308564901352,
    "equity_dp": 1.0,
    "equity_dt": 0.37800508737564087,
    "equity_dt_se": 0.08338525891304016,
@@ -9159,6 +9366,9 @@
    "is_beaver": false,
    "optimal_action": "No Double",
    "optimal_equity": 0.45546016097068787,
+   "outcomes_dt": null,
+   "outcomes_nd": null,
+   "outcomes_optimal": null,
    "probs": {
     "backgammon_loss": 0.007278129458427429,
     "backgammon_win": 0.006692486349493265,
@@ -9170,11 +9380,12 @@
    "should_take": true
   },
   "cube_contact_owned_1p": {
-   "cubeless_equity": 0.3313640058040619,
+   "cubeless_equity": 0.3313639760017395,
    "cubeless_se": 0.02861103876481474,
    "details": null,
+   "equity_double_gap_se": 0.054297950118780136,
    "equity_dp": 1.0,
-   "equity_dt": 0.4012939929962158,
+   "equity_dt": 0.40129396319389343,
    "equity_dt_se": 0.07108916342258453,
    "equity_nd": 0.5626192688941956,
    "equity_nd_se": 0.0323534719645977,
@@ -9182,6 +9393,9 @@
    "is_beaver": false,
    "optimal_action": "No Double",
    "optimal_equity": 0.5626192688941956,
+   "outcomes_dt": null,
+   "outcomes_nd": null,
+   "outcomes_optimal": null,
    "probs": {
     "backgammon_loss": 0.006317636463791132,
     "backgammon_win": 0.008588360622525215,
@@ -9193,18 +9407,22 @@
    "should_take": true
   },
   "cube_match_1p": {
-   "cubeless_equity": 0.5196758508682251,
+   "cubeless_equity": 0.5196759104728699,
    "cubeless_se": 0.018948841793358834,
    "details": null,
+   "equity_double_gap_se": 0.029519349336624146,
    "equity_dp": 1.0,
    "equity_dt": 0.9903743863105774,
    "equity_dt_se": 0.04216068983078003,
    "equity_nd": 0.8638597130775452,
-   "equity_nd_se": 0.028740763664245605,
+   "equity_nd_se": 0.028740765526890755,
    "eval_level": "Rollout",
    "is_beaver": false,
    "optimal_action": "Double/Take",
    "optimal_equity": 0.9903743863105774,
+   "outcomes_dt": null,
+   "outcomes_nd": null,
+   "outcomes_optimal": null,
    "probs": {
     "backgammon_loss": 0.008780506439507008,
     "backgammon_win": 0.010400984436273575,
@@ -9216,9 +9434,10 @@
    "should_take": true
   },
   "cube_match_2p": {
-   "cubeless_equity": 0.537274956703186,
+   "cubeless_equity": 0.5372748970985413,
    "cubeless_se": 0.028162771473587273,
    "details": null,
+   "equity_double_gap_se": 0.050279319286346436,
    "equity_dp": 1.0,
    "equity_dt": 1.0226060152053833,
    "equity_dt_se": 0.06954094767570496,
@@ -9228,6 +9447,9 @@
    "is_beaver": false,
    "optimal_action": "Double/Pass",
    "optimal_equity": 1.0,
+   "outcomes_dt": null,
+   "outcomes_nd": null,
+   "outcomes_optimal": null,
    "probs": {
     "backgammon_loss": 0.0038666436448693275,
     "backgammon_win": 0.015268349088728428,
@@ -9239,18 +9461,22 @@
    "should_take": false
   },
   "cube_opening_1p": {
-   "cubeless_equity": 0.07577928155660629,
+   "cubeless_equity": 0.0757792666554451,
    "cubeless_se": 0.018028501276036644,
    "details": null,
+   "equity_double_gap_se": 0.08752968162298203,
    "equity_dp": 1.0,
    "equity_dt": -0.5150190591812134,
    "equity_dt_se": 0.06090058758854866,
-   "equity_nd": 0.09288159012794495,
+   "equity_nd": 0.09288159757852554,
    "equity_nd_se": 0.04223373904824257,
    "eval_level": "Rollout",
    "is_beaver": true,
    "optimal_action": "No Double",
-   "optimal_equity": 0.09288159012794495,
+   "optimal_equity": 0.09288159757852554,
+   "outcomes_dt": null,
+   "outcomes_nd": null,
+   "outcomes_optimal": null,
    "probs": {
     "backgammon_loss": 0.004445347469300032,
     "backgammon_win": 0.007155424915254116,
@@ -9265,15 +9491,19 @@
    "cubeless_equity": 0.09004832804203033,
    "cubeless_se": 0.024454937947163375,
    "details": null,
+   "equity_double_gap_se": 0.10942061990499496,
    "equity_dp": 1.0,
-   "equity_dt": -0.5531565546989441,
+   "equity_dt": -0.5531566143035889,
    "equity_dt_se": 0.0728386640548706,
-   "equity_nd": 0.11156369000673294,
-   "equity_nd_se": 0.05301455780863762,
+   "equity_nd": 0.11156366765499115,
+   "equity_nd_se": 0.05301455408334732,
    "eval_level": "Rollout",
    "is_beaver": true,
    "optimal_action": "No Double",
-   "optimal_equity": 0.11156369000673294,
+   "optimal_equity": 0.11156366765499115,
+   "outcomes_dt": null,
+   "outcomes_nd": null,
+   "outcomes_optimal": null,
    "probs": {
     "backgammon_loss": 0.0034358357079327106,
     "backgammon_win": 0.0075501627288758755,
@@ -9285,9 +9515,10 @@
    "should_take": true
   },
   "cube_race_1p": {
-   "cubeless_equity": 0.2529445290565491,
+   "cubeless_equity": 0.25294458866119385,
    "cubeless_se": 0.015357513723697586,
    "details": null,
+   "equity_double_gap_se": 0.017870597541332245,
    "equity_dp": 1.0,
    "equity_dt": 0.28107696771621704,
    "equity_dt_se": 0.04040706902742386,
@@ -9297,6 +9528,9 @@
    "is_beaver": false,
    "optimal_action": "No Double",
    "optimal_equity": 0.3914681077003479,
+   "outcomes_dt": null,
+   "outcomes_nd": null,
+   "outcomes_optimal": null,
    "probs": {
     "backgammon_loss": 0.0,
     "backgammon_win": 0.0,
@@ -9311,6 +9545,7 @@
    "cubeless_equity": 0.25193965435028076,
    "cubeless_se": 0.021762611542010746,
    "details": null,
+   "equity_double_gap_se": 0.025077370926737785,
    "equity_dp": 1.0,
    "equity_dt": 0.2647605240345001,
    "equity_dt_se": 0.05542520061135292,
@@ -9320,6 +9555,9 @@
    "is_beaver": false,
    "optimal_action": "No Double",
    "optimal_equity": 0.38198691606521606,
+   "outcomes_dt": null,
+   "outcomes_nd": null,
+   "outcomes_optimal": null,
    "probs": {
     "backgammon_loss": 0.0,
     "backgammon_win": 0.0,
@@ -9352,10 +9590,11 @@
   },
   "postmove_contact_1p": {
    "cubeful_equity": 0.6495920419692993,
-   "cubeful_se": 0.033502642065286636,
-   "cubeless_equity": 0.412085622549057,
+   "cubeful_se": 0.033502645790576935,
+   "cubeless_equity": 0.4120856523513794,
    "cubeless_se": 0.015241883005230106,
    "eval_level": "Rollout",
+   "outcomes": null,
    "probs": {
     "backgammon_loss": 0.005168992094695568,
     "backgammon_win": 0.0063567799516022205,
@@ -9367,9 +9606,10 @@
   "postmove_match_2p": {
    "cubeful_equity": -0.177063450217247,
    "cubeful_se": 0.06821855902671814,
-   "cubeless_equity": -0.1725146770477295,
+   "cubeless_equity": -0.17251461744308472,
    "cubeless_se": 0.029820722744030356,
    "eval_level": "Rollout",
+   "outcomes": null,
    "probs": {
     "backgammon_loss": 0.004253262188285589,
     "backgammon_win": 0.013454204425215721,

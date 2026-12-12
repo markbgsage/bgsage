@@ -142,6 +142,7 @@ class CubeActionResult:
     outcomes_nd: Any | None = None       # 78-way IntuitiveCubefulAnalytics on ND branch
     outcomes_dt: Any | None = None       # 78-way IntuitiveCubefulAnalytics on DT/DB branch
     outcomes_optimal: Any | None = None  # 78-way IntuitiveCubefulAnalytics under optimal action
+    equity_double_gap_se: float | None = None  # Paired rollout SE of equity_dt - equity_nd
 
 
 @dataclass

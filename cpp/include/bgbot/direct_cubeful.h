@@ -437,6 +437,7 @@ struct DirectCubeDecision {
     bool has_cubeless = false;
     std::array<float, 5> probs{};
     float cubeless_equity = 0.0f;
+    float equity_double_gap_se = 0.0f;
 };
 
 struct DirectMoveEval {
@@ -2345,11 +2346,13 @@ public:
         CubefulOutcomes o_nd{};
         std::array<float, 5> cl_nd{};
         const bool want_cl = has_cubeless_head();
+        // Older direct models run the two branches separately with paired seeds.
+        std::vector<double> nd_trials(can_double(roller_ci) ? n_trials : 0);
         float se_nd = 0.0f;
         const float nd = rollout_branch_value(
             roller_board, roller_ci, n_trials, trunc_depth, dec_ply, late_ply, late_thresh, leaf_ply,
             cube_ply, cube_late_ply, seed,
-            &o_nd, n_inner_threads, &se_nd, want_cl ? &cl_nd : nullptr, hooks);
+            &o_nd, n_inner_threads, &se_nd, want_cl ? &cl_nd : nullptr, hooks, nd_trials.empty() ? nullptr : nd_trials.data());
         if (!can_double(roller_ci)) {
             DirectCubeDecision cd{nd, nd, 1.0f, nd, false, true, false, o_nd, o_nd, o_nd, se_nd, 0.0f};
             if (want_cl) {
@@ -2363,13 +2366,18 @@ public:
         taken.cube_value = 2 * roller_ci.cube_value;
         taken.owner = CubeOwner::OPPONENT;
         CubefulOutcomes o_tk{};
+        std::vector<double> tk_trials(n_trials);
         float se_tk = 0.0f;
         const float tk = rollout_branch_value(
             roller_board, taken, n_trials, trunc_depth, dec_ply, late_ply, late_thresh, leaf_ply,
             cube_ply, cube_late_ply, seed, &o_tk, n_inner_threads, &se_tk,
-            nullptr, hooks);
+            nullptr, hooks, tk_trials.data());
         auto cd = dcfn_detail::combine_nd_take_direct(
             nd, tk, roller_ci, std::numeric_limits<float>::infinity(), &o_nd, &o_tk);
+        const double scale = roller_ci.is_money() ? (cd.is_beaver ? 4.0 : 2.0) : 1.0;
+        RolloutMoments gap;
+        for (int tr = 0; tr < n_trials; ++tr) gap.add(scale * tk_trials[tr] - nd_trials[tr], 0);
+        cd.equity_double_gap_se = gap_se_in_equity(gap.se(n_trials, false, trunc_depth), roller_ci);
         cd.equity_nd_se = se_nd;
         if (roller_ci.is_money()) {
             cd.equity_dt_se = (cd.is_beaver ? 4.0f : 2.0f) * se_tk;
@@ -6632,6 +6640,55 @@ public:
 
 private:
 
+    // Use the same sampling estimator for the branches and their paired
+    // difference. Only v6 stratifies by first roll when estimating errors.
+    struct RolloutMoments {
+        double sum = 0.0, sq = 0.0;
+        double first_sum[21]{}, first_sq[21]{};
+
+        void add(double x, int roll) {
+            sum += x;
+            sq += x * x;
+            first_sum[roll] += x;
+            first_sq[roll] += x * x;
+        }
+
+        void merge(const RolloutMoments& other) {
+            sum += other.sum;
+            sq += other.sq;
+            for (int r = 0; r < 21; ++r) {
+                first_sum[r] += other.first_sum[r];
+                first_sq[r] += other.first_sq[r];
+            }
+        }
+
+        double se(int n, bool complete, int depth) const {
+            if (n <= 1 || (complete && depth == 1)) return 0.0;
+            const double inv_n = 1.0 / n;
+            if (complete && n >= 72) {
+                double variance_sum = 0.0;
+                for (int r = 0; r < 21; ++r) {
+                    const double count = (n / 36) * dcfn_detail::ROLLS_21[r].weight;
+                    const double ss = first_sq[r] - first_sum[r] * first_sum[r] / count;
+                    variance_sum += std::max(0.0, ss) * count / (count - 1);
+                }
+                return std::sqrt(variance_sum) * inv_n;
+            }
+            // Incomplete blocks or singleton strata use the sample variance.
+            const double mean = sum * inv_n;
+            return std::sqrt(std::max(0.0, (sq - n * mean * mean) / (n - 1)) * inv_n);
+        }
+    };
+
+    static float gap_se_in_equity(double se, const CubeInfo& ci) {
+        if (ci.is_money()) return static_cast<float>(se);
+        // Both trial values are MWC. The affine offset cancels in DT - ND.
+        const auto& m = ci.match;
+        const double span = get_met_after(m.away1, m.away2, ci.cube_value, true, m.is_crawford)
+                          - get_met_after(m.away1, m.away2, ci.cube_value, false, m.is_crawford);
+        return span < 1e-10 ? 0.0f : static_cast<float>(2.0 * se / span);
+    }
+
     // Unified Fused ND+DT Shared-Board DCFN v6 Rollout Engine (`1T`, `2T`, `3T`, and `Rollout(1296, 3P)`!):
     //   1. Fuses ND and DT into ONE shared-board trial walk (2.0x faster + CRN variance reduction on DT-ND!).
     //   2. Parallel Step-0 + Move1Cache[21] prefill (exact Step-1 1P move cache matching Stage 12!).
@@ -6651,10 +6708,15 @@ private:
         int cube_late_ply,
         uint32_t seed,
         int n_inner_threads,
-        RolloutHooks* hooks = nullptr) const
+        RolloutHooks* hooks = nullptr,
+        double* fixed_trials = nullptr) const
     {
         const bool is_money = roller_ci.is_money();
         const bool legal_root = can_double(roller_ci);
+        // A capped beaver is a separate walk with the same seed. Only this
+        // case needs trial-indexed storage to pair the two worker pools.
+        const bool capped_beaver = legal_root && roller_ci.max_cube_value > 0 && can_beaver(roller_ci);
+        std::vector<double> nd_trials(capped_beaver ? n_trials : 0);
         const int n_branches = legal_root ? 2 : 1;
         const bool want_cl = has_cubeless_head();
         const uint64_t cur_gen = cache_gen_.load(std::memory_order_relaxed);
@@ -6862,10 +6924,7 @@ private:
         std::atomic<int> worker_slot_gen{0};
 
         struct WorkerAcc {
-            double sp[2]{0.0, 0.0};
-            double sp_sq[2]{0.0, 0.0};
-            double first_sum[2][21]{};
-            double first_sq[2][21]{};
+            RolloutMoments branch[2], take_gap, beaver_gap;
             double out78[2][dcfn_detail::OUT_CLASSES]{};
             double cl5[5]{0.0, 0.0, 0.0, 0.0, 0.0};
         };
@@ -7253,12 +7312,16 @@ private:
                         }
                     }
 
+                    const double nd = raw_sp[0] - luck_sp[0];
+                    if (fixed_trials) fixed_trials[tr] = nd;
+                    if (legal_root) {
+                        const double tk = raw_sp[1] - luck_sp[1];
+                        acc.take_gap.add((is_money ? 2.0 : 1.0) * tk - nd, r0);
+                        if (capped_beaver) nd_trials[tr] = nd;
+                        else if (can_beaver(roller_ci)) acc.beaver_gap.add(4.0 * tk - nd, r0);
+                    }
                     for (int b = 0; b < n_branches; ++b) {
-                        const double vr_val = raw_sp[b] - luck_sp[b];
-                        acc.sp[b] += vr_val;
-                        acc.sp_sq[b] += vr_val * vr_val;
-                        acc.first_sum[b][r0] += vr_val;
-                        acc.first_sq[b][r0] += vr_val * vr_val;
+                        acc.branch[b].add(raw_sp[b] - luck_sp[b], r0);
                         for (int k = 0; k < dcfn_detail::OUT_CLASSES; ++k) {
                             acc.out78[b][k] += static_cast<double>(trial_out[b].p[k]);
                         }
@@ -7277,14 +7340,15 @@ private:
             multipy_parallel_run(nt, worker_body);
         }
 
-        double tot_sp[2]{0.0, 0.0};
-        double tot_sp_sq[2]{0.0, 0.0};
+        RolloutMoments branch[2], take_gap, beaver_gap;
         double tot_out78[2][dcfn_detail::OUT_CLASSES]{};
         double tot_cl5[5]{};
         for (int t = 0; t < nt; ++t) {
+            const auto& acc = w_acc[static_cast<size_t>(t)];
+            take_gap.merge(acc.take_gap);
+            beaver_gap.merge(acc.beaver_gap);
             for (int b = 0; b < n_branches; ++b) {
-                tot_sp[b] += w_acc[static_cast<size_t>(t)].sp[b];
-                tot_sp_sq[b] += w_acc[static_cast<size_t>(t)].sp_sq[b];
+                branch[b].merge(acc.branch[b]);
                 for (int k = 0; k < dcfn_detail::OUT_CLASSES; ++k) {
                     tot_out78[b][k] += w_acc[static_cast<size_t>(t)].out78[b][k];
                 }
@@ -7302,29 +7366,8 @@ private:
             for (int k = 0; k < dcfn_detail::OUT_CLASSES; ++k) {
                 outs_b[b].p[k] = static_cast<float>(tot_out78[b][k] * inv_n);
             }
-            const double mean_d = tot_sp[b] * inv_n;
-            double se_d = 0.0;
-            // The first roll is stratified. Its between-roll spread is
-            // not sampling noise. For incomplete blocks or singleton strata
-            // retain the conservative unstratified estimate.
-            if (complete == n_trials && trunc_depth == 1) {
-                se_d = 0.0;
-            } else if (complete == n_trials && n_trials >= 72) {
-                double variance_sum = 0.0;
-                for (int r = 0; r < 21; ++r) {
-                    double sum = 0.0, sq = 0.0;
-                    for (const auto& acc : w_acc) {
-                        sum += acc.first_sum[b][r];
-                        sq += acc.first_sq[b][r];
-                    }
-                    const double count = (n_trials / 36) * dcfn_detail::ROLLS_21[r].weight;
-                    variance_sum += std::max(0.0, sq - sum * sum / count) * count / (count - 1);
-                }
-                se_d = std::sqrt(variance_sum) * inv_n;
-            } else if (n_trials > 1) {
-                const double var_d = std::max(0.0, (tot_sp_sq[b] - static_cast<double>(n_trials) * mean_d * mean_d) / static_cast<double>(n_trials - 1));
-                se_d = std::sqrt(var_d * inv_n);
-            }
+            const double mean_d = branch[b].sum * inv_n;
+            const double se_d = branch[b].se(n_trials, complete == n_trials, trunc_depth);
             if (is_money) {
                 eq_b[b] = static_cast<float>(mean_d);
                 se_b[b] = static_cast<float>(se_d);
@@ -7357,19 +7400,30 @@ private:
 
         DirectCubeDecision bv{};
         float bv_eq = std::numeric_limits<float>::infinity();
-        if (is_money && roller_ci.max_cube_value > 0 && can_beaver(roller_ci) && !is_cancelled()) {
+        if (capped_beaver && !is_cancelled()) {
+            std::vector<double> bv_trials(n_trials);
             CubeInfo bc = init_ci[1];
             bc.cube_value *= 2;
             // A beaver leaves the opponent owning the cube, so this call
             // has one fixed branch and cannot recursively offer a double.
             bv = rollout_cube_fused_v6(start_board, bc, n_trials, trunc_depth,
                 dec_ply, late_ply, late_thresh, leaf_ply, cube_ply, cube_late_ply,
-                seed, n_inner_threads, hooks);
+                seed, n_inner_threads, hooks, bv_trials.data());
             bv_eq = 4.0f * bv.equity_nd;
+            if (bv_eq < 2.0f * eq_b[1]) {
+                for (int tr = 0; tr < n_trials; ++tr) {
+                    // Incomplete blocks use the unstratified estimator.
+                    beaver_gap.add(4.0 * bv_trials[tr] - nd_trials[tr], dice.first(tr % 36));
+                }
+            }
         }
         auto cd = dcfn_detail::combine_nd_take_direct(
             eq_b[0], eq_b[1], roller_ci, bv_eq, &outs_b[0], &outs_b[1],
             roller_ci.max_cube_value > 0 ? &bv.outcomes_nd : nullptr);
+        const bool use_beaver = capped_beaver ? bv_eq < 2.0f * eq_b[1] : cd.is_beaver;
+        const auto& gap = use_beaver ? beaver_gap : take_gap;
+        cd.equity_double_gap_se = gap_se_in_equity(
+            gap.se(n_trials, complete == n_trials, trunc_depth), roller_ci);
         cd.equity_nd_se = se_b[0];
         if (is_money) {
             const float take_se = (cd.is_beaver && roller_ci.max_cube_value > 0) ? bv.equity_nd_se : se_b[1];
@@ -7407,7 +7461,8 @@ private:
         int n_inner_threads = 1,
         float* out_se = nullptr,
         std::array<float, 5>* out_mc_cl_probs = nullptr,
-        RolloutHooks* hooks = nullptr) const
+        RolloutHooks* hooks = nullptr,
+        double* trial_values = nullptr) const
     {
         const bool is_money = branch_ci.is_money();
         const int basis_cv = branch_ci.cube_value;
@@ -7910,6 +7965,7 @@ private:
                         }
                     }
                     const double vr_val = raw_sp - luck_sp;
+                    if (trial_values) trial_values[tr] = vr_val;
                     loc_sp += vr_val;
                     loc_sp_sq += vr_val * vr_val;
                     if (out_mc_outcomes) {

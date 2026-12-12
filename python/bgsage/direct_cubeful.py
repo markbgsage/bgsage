@@ -503,6 +503,7 @@ class DirectCubeResult:
     details: dict | None = None
     probs: Probabilities | None = None
     cubeless_equity: float | None = None
+    equity_double_gap_se: float | None = None
 
 
 @dataclass(frozen=True)
@@ -785,6 +786,7 @@ class DirectCubefulAnalyzer:
         eff_bev = False if is_m else beaver
         nd_se: float | None = None
         dt_se: float | None = None
+        gap_se: float | None = None
         if self._mode == "ply" and not incl_2ply_details:
             (
                 nd, dt, dp, opt_eq, dbl, tak, is_bev,
@@ -855,6 +857,7 @@ class DirectCubefulAnalyzer:
             )[0]
             nd_se = float(cd.equity_nd_se)
             dt_se = float(cd.equity_dt_se)
+            gap_se = getattr(cd, "equity_double_gap_se", None)
 
         details = captured or (
             self._compute_2ply_details(
@@ -887,6 +890,7 @@ class DirectCubefulAnalyzer:
             eval_level=self._level_label,
             equity_nd_se=nd_se,
             equity_dt_se=dt_se,
+            equity_double_gap_se=gap_se,
             details=details,
             probs=(Probabilities.from_list(list(cd.probs)) if has_cl else None),
             cubeless_equity=(float(cd.cubeless_equity) if has_cl else None),

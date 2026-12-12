@@ -10,6 +10,7 @@
 #include <array>
 #include <vector>
 #include <cstdint>
+#include <cmath>
 #include <atomic>
 #include <functional>
 #include <stdexcept>
@@ -224,6 +225,12 @@ public:
         double dt_se = 0.0;         // Standard error of DT
         double db_equity = 0.0;     // Independently priced fourfold branch for a finite cap.
         double db_se = 0.0;
+        // Covariances of the branch means with the ND mean. Every branch is
+        // scored on the same trial games, so they move together; these let a
+        // caller price the uncertainty of a *difference* between branches,
+        // which can be smaller than the branches' own SEs suggest.
+        double nd_dt_cov = 0.0;
+        double nd_db_cov = 0.0;
 
         bool prefers_beaver_to_take(const CubeInfo& cube) const {
             return can_beaver(cube) && (cube.max_cube_value ? db_equity < dt_equity : dt_equity < 0.0);
@@ -238,6 +245,18 @@ public:
         double effective_dt_se(const CubeInfo& cube) const {
             // Uncapped rollouts report the standard error of the ordinary take.
             return cube.max_cube_value && prefers_beaver_to_take(cube) ? db_se : dt_se;
+        }
+        // Standard error of effective_dt(cube) - nd_equity: the doubling
+        // question's own uncertainty. Uses the shared-trial covariance, so it
+        // is the SE of the paired difference, not sqrt(nd_se^2 + dt_se^2).
+        double double_gap_se(const CubeInfo& cube) const {
+            double a = 1.0, se = dt_se, cov = nd_dt_cov;
+            if (prefers_beaver_to_take(cube)) {
+                if (cube.max_cube_value) { se = db_se; cov = nd_db_cov; }
+                else a = 2.0;
+            }
+            double var = a * a * se * se + nd_se * nd_se - 2.0 * a * cov;
+            return std::sqrt(var > 0.0 ? var : 0.0);
         }
 
         // Cubeless pre-roll rollout (from player-on-roll's perspective)
