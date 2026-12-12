@@ -25,7 +25,11 @@ from typing import Any
 
 import bgbot_cpp
 
-from .direct_cubeful import DirectCubefulAnalyzer
+from .direct_cubeful import (
+    DirectCubefulAnalyzer,
+    _ArrayLazyIntuitiveCubefulAnalytics,
+    _eval_ply_to_label,
+)
 from .luck import roll_luck as _roll_luck
 from .types import (
     CheckerPlayResult,
@@ -1150,6 +1154,166 @@ def _optimal_action(should_double: bool, should_take: bool,
     return "Double/Pass"
 
 
+import struct as _struct
+
+
+def _make_fast_cube_cls(eng: Any):
+    class _FastCubeActionResult(CubeActionResult):
+        def __init__(
+            self,
+            cubeless_equity,
+            equity_nd,
+            equity_dt,
+            equity_dp,
+            should_double,
+            should_take,
+            optimal_equity,
+            optimal_action,
+            eval_level,
+            is_beaver,
+            pack_bytes,
+        ):
+            self.cubeless_equity = cubeless_equity
+            self.equity_nd = equity_nd
+            self.equity_dt = equity_dt
+            self.equity_dp = equity_dp
+            self.should_double = should_double
+            self.should_take = should_take
+            self.optimal_equity = optimal_equity
+            self.optimal_action = optimal_action
+            self.eval_level = eval_level
+            self.is_beaver = is_beaver
+            self.cubeless_se = None
+            self.equity_nd_se = None
+            self.equity_dt_se = None
+            self.details = None
+            self._pack = pack_bytes
+            self._probs_c = False
+            self._outs_c = None
+
+        @property
+        def probs(self) -> Probabilities | None:
+            v = self._probs_c
+            if v is not False:
+                return v
+            if self.cubeless_equity is None:
+                self._probs_c = None
+                return None
+            p = Probabilities(*_struct.unpack_from("<5f", self._pack, 4))
+            self._probs_c = p
+            return p
+
+        @probs.setter
+        def probs(self, val: Probabilities | None) -> None:
+            self._probs_c = val
+
+        def _ensure_outs(self):
+            outs = self._outs_c
+            if outs is not None:
+                return outs
+            pb = self._pack
+            if pb[0] == 1:
+                p78, sc0, so0, sc1, so1, sc2, so2 = eng.materialize_v6_cube_outcomes(pb)
+            else:
+                p78 = pb[24 : 24 + 936]
+                sc0, so0, sc1, so1, sc2, so2 = _struct.unpack_from("<6i", pb, 24 + 936)
+            outs = (
+                _ArrayLazyIntuitiveCubefulAnalytics(p78, 0, sc0, so0),
+                _ArrayLazyIntuitiveCubefulAnalytics(p78, 1, sc1, so1),
+                _ArrayLazyIntuitiveCubefulAnalytics(p78, 2, sc2, so2),
+            )
+            self._outs_c = outs
+            return outs
+
+        @property
+        def outcomes_nd(self):
+            return self._ensure_outs()[0]
+
+        @outcomes_nd.setter
+        def outcomes_nd(self, val) -> None:
+            o = self._ensure_outs()
+            self._outs_c = (val, o[1], o[2])
+
+        @property
+        def outcomes_dt(self):
+            return self._ensure_outs()[1]
+
+        @outcomes_dt.setter
+        def outcomes_dt(self, val) -> None:
+            o = self._ensure_outs()
+            self._outs_c = (o[0], val, o[2])
+
+        @property
+        def outcomes_optimal(self):
+            return self._ensure_outs()[2]
+
+        @outcomes_optimal.setter
+        def outcomes_optimal(self, val) -> None:
+            o = self._ensure_outs()
+            self._outs_c = (o[0], o[1], val)
+
+    return _FastCubeActionResult
+
+
+def _make_fast_move_cls(eng: Any):
+    class _FastMoveAnalysis(MoveAnalysis):
+        def __init__(self, board, equity, cubeless_equity, equity_diff, eval_level, pack_bytes, idx):
+            self.board = board
+            self.equity = equity
+            self.cubeless_equity = cubeless_equity
+            self.equity_diff = equity_diff
+            self.eval_level = eval_level
+            self.player_game_plan = None
+            self.opponent_game_plan = None
+            self.std_error = None
+            self.prob_std_errors = None
+            self._pack = pack_bytes
+            self._idx = idx
+            self._probs_c = False
+            self._out_c = None
+
+        @property
+        def probs(self) -> Probabilities | None:
+            v = self._probs_c
+            if v is not False:
+                return v
+            if self.cubeless_equity is None:
+                self._probs_c = None
+                return None
+            p = Probabilities(*eng.unpack_v6_move_probs5(self._pack, self._idx))
+            self._probs_c = p
+            return p
+
+        @probs.setter
+        def probs(self, val: Probabilities | None) -> None:
+            self._probs_c = val
+
+        @property
+        def outcomes(self):
+            o = self._out_c
+            if o is not None:
+                return o
+            pb = self._pack
+            idx = self._idx
+            if pb[0] == 1:
+                p78, sc, so = eng.materialize_v6_move_outcome(pb, idx)
+                o = _ArrayLazyIntuitiveCubefulAnalytics(p78, 0, sc, so)
+            else:
+                (nm,) = _struct.unpack_from("<I", pb, 4)
+                p78_end = 8 + nm * 312
+                prb_end = p78_end + nm * 20
+                sc, so = _struct.unpack_from("<2i", pb, prb_end + idx * 8)
+                o = _ArrayLazyIntuitiveCubefulAnalytics(memoryview(pb)[8:p78_end], idx, sc, so)
+            self._out_c = o
+            return o
+
+        @outcomes.setter
+        def outcomes(self, val) -> None:
+            self._out_c = val
+
+    return _FastMoveAnalysis
+
+
 class BgBotAnalyzer:
     """High-level interface to the Open Sage bot engine.
 
@@ -1275,6 +1439,8 @@ class BgBotAnalyzer:
                 late_threshold=late_threshold,
                 seed=seed,
             )
+            self._fast_cube_cls = _make_fast_cube_cls(self._direct_analyzer._engine)
+            self._fast_move_cls = _make_fast_move_cls(self._direct_analyzer._engine)
             return
         # Two-stage checker_play filter: 1-ply loose cull (prefilter_threshold)
         # then 2-ply TINY. Defaults to 0.15 for truncated2, truncated3, and
@@ -1550,12 +1716,53 @@ class BgBotAnalyzer:
                 ignored. Used by the app's expert re-evaluation so the move a
                 player actually made is always scored at the expert level.
         """
-        _validate_cube_limit(cube_value, max_cube_value)
+        if max_cube_value != 0 or max_cube_value is False:
+            _validate_cube_limit(cube_value, max_cube_value)
         if away1 > 0 or away2 > 0:
             jacoby = False
             beaver = False
         if self._direct_analyzer is not None:
-            dmoves = self._direct_analyzer.checker_play(
+            da = self._direct_analyzer
+            if da._mode == "ply" and not include_game_plans:
+                return da._engine.bgbot_checker_play_fast(
+                    board, die1, die2, cube_value, cube_owner, away1, away2, is_crawford,
+                    jacoby, beaver, max_cube_value, da._code,
+                    da._filter_max_moves, da._filter_threshold, force_boards, da._threads,
+                    da._level_label, CheckerPlayResult, self._fast_move_cls,
+                )
+            if da._mode == "ply":
+                rows, p78 = da._engine.checker_play_fast(
+                    board, die1, die2, cube_value, cube_owner, away1, away2, is_crawford,
+                    jacoby, beaver, max_cube_value, da._code,
+                    da._filter_max_moves, da._filter_threshold, force_boards, da._threads,
+                )
+                moves = []
+                for idx, (b_py, eq, eq_diff, eply, p_tup, cl_eq, has_cl, sc, so) in enumerate(rows):
+                    pgp, ogp = _classify_move_game_plans(b_py) if include_game_plans else (None, None)
+                    moves.append(
+                        MoveAnalysis(
+                            board=b_py,
+                            equity=eq,
+                            cubeless_equity=(cl_eq if has_cl else None),
+                            probs=(Probabilities(*p_tup) if has_cl else None),
+                            equity_diff=eq_diff,
+                            eval_level=_eval_ply_to_label(eply),
+                            player_game_plan=pgp,
+                            opponent_game_plan=ogp,
+                            std_error=None,
+                            prob_std_errors=None,
+                            outcomes=_ArrayLazyIntuitiveCubefulAnalytics(p78, idx, sc, so),
+                        )
+                    )
+                eval_level = moves[0].eval_level if moves else da.level_label
+                return CheckerPlayResult(
+                    moves=moves,
+                    board=board if isinstance(board, list) else list(board),
+                    die1=die1,
+                    die2=die2,
+                    eval_level=eval_level,
+                )
+            dmoves = da.checker_play(
                 board,
                 die1,
                 die2,
@@ -1643,7 +1850,8 @@ class BgBotAnalyzer:
                 rollout eval levels — N-ply and 1-ply paths return synchronously
                 and don't emit progress.
         """
-        _validate_cube_limit(cube_value, max_cube_value)
+        if max_cube_value != 0 or max_cube_value is False:
+            _validate_cube_limit(cube_value, max_cube_value)
         if away1 > 0 or away2 > 0:
             jacoby = False
             beaver = False
@@ -1827,12 +2035,20 @@ class BgBotAnalyzer:
                 opponent_rolls); the headline equities match the plain
                 2-ply call.
         """
-        _validate_cube_limit(cube_value, max_cube_value)
+        if max_cube_value != 0 or max_cube_value is False:
+            _validate_cube_limit(cube_value, max_cube_value)
         if away1 > 0 or away2 > 0:
             jacoby = False
             beaver = False
         if self._direct_analyzer is not None:
-            dca = self._direct_analyzer.cube_action(
+            da = self._direct_analyzer
+            if da._mode == "ply" and not incl_2ply_details:
+                return da._engine.bgbot_cube_action_fast(
+                    board, cube_value, cube_owner, away1, away2, is_crawford,
+                    jacoby, beaver, max_cube_value, da._code, da._threads,
+                    da._level_label, self._fast_cube_cls,
+                )
+            dca = da.cube_action(
                 board,
                 cube_value=cube_value,
                 cube_owner=cube_owner,

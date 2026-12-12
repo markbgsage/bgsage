@@ -22,15 +22,15 @@ from typing import Any
 
 MODELS: dict[str, dict[str, Any]] = {
     "stage13": {
-        # Stage 13 (experimental) — Single-file Unified Two-Phase Pure-Neural
-        # Direct Cubeful Engine (16.80 MB total, zero BearoffDB at runtime):
-        #   - sl_s13_cubeful.dcfn (.dcfn v5, 808-state NNUE + 101 O(1) BG80/Race14
-        #     globals + 23 Two-Phase Payoff Context -> S=640 ReGLU stem -> B=352,
-        #     M=480, L=5 full-coupled ResReGLU trunk -> 32-expert Phase x Context
-        #     bilinear direct cubeful equity readout + 78-way settled cube 1..32+ x
-        #     owner x pass/bearoff x outcome simplex + frozen-trunk read-only
-        #     6-class masked cubeless probability head).
-        "hidden": (640,),
+        # Stage 13 (experimental) — Single-file Hard-Routed Multi-Stem AVX-VNNI
+        # INT8 Direct Cubeful Engine (15.37 MB total, zero BearoffDB at runtime):
+        #   - sl_s13_cubeful.dcfn (.dcfn v6, 16 Contact FP16 NNUE stems S=160 +
+        #     2 Pure-Race FP16 NNUE stems S=128 + 34 INT8 VNNI specialist trunks:
+        #     32 race-lead/stage-split contact B=96/M=128/L=2 + 2 race B=64/M=96/L=2
+        #     -> Context-Factored ReGLU direct cubeful readout G=32, E=16, Rh=32 +
+        #     78-way settled cube 1..32+ x owner x pass/bearoff x outcome simplex +
+        #     read-only 6-class masked cubeless probability head).
+        "hidden": (160,),
         "files": ("sl_s13_cubeful.dcfn",),
         "plans": "direct_cubeful",
     },

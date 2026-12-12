@@ -1,0 +1,53 @@
+{
+  "money_pr": 1.219,
+  "money_chk_pr": 1.276,
+  "money_cub_pr": 0.928,
+  "money_dbl_pr": 0.541,
+  "money_tak_pr": 2.224,
+  "purerace_chk_pr": 0.207,
+  "bdb_zone_chk_pr": 0.087,
+  "match5_pr": 1.246,
+  "match5_chk_pr": 1.238,
+  "match5_cub_pr": 1.301,
+  "snake_pr_ro": 17.99,
+  "eval_sec": 0.533,
+  "heldout_brier78_all_branches": 0.07988,
+  "heldout_brier78_nd": 0.09626,
+  "cl_val_brier6": 0.00125,
+  "cl_val_eq_mae": 0.0227,
+  "cl_val_win_mae": 0.0091,
+  "cl_val_gw_mae": 0.0092,
+  "dcfn_bytes": 15365136,
+  "arch": "DCFN_v6_Routed34Spec_16c2rStems_VNNI_INT8_KD",
+  "n_cont_specs": 32,
+  "n_race_specs": 2,
+  "n_cont_stems": 16,
+  "n_race_stems": 2,
+  "has_ctx_res2": false,
+  "cont_dims": [
+    160,
+    96,
+    128,
+    2
+  ],
+  "race_dims": [
+    128,
+    64,
+    96,
+    2
+  ],
+  "gate_dim": 32,
+  "n_experts": 16,
+  "router_hidden": 32,
+  "distill_weight": 0.9,
+  "wise_ft_weights": [
+    0.0,
+    0.65,
+    0.35
+  ],
+  "max_cpp_parity_err": 1.788e-07,
+  "trn3p_chk_pr": 1.119,
+  "val3p_chk_pr": 1.294,
+  "val3p_cub_pr": 0.251,
+  "total_elapsed_min": 81.35
+}

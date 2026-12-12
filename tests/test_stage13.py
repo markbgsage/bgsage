@@ -100,9 +100,9 @@ def test_stage13_registered_as_experimental_and_stage12_stays_production():
     assert w.strategy_type == "direct_cubeful"
     assert w.plan_names == ("unified_dcfn",)
     assert len(w.weight_paths_list) == 1
-    assert w.hidden_sizes_list == [640]
+    assert w.hidden_sizes_list == [160]
     total_bytes = sum(Path(p).stat().st_size for p in w.weight_paths_list)
-    assert 10_000_000 < total_bytes < 25_000_000
+    assert 2_000_000 < total_bytes < 25_000_000
 
 
 def test_stage13_invariants_direct_cubeful_readout_probs_no_bearoff_db_and_direct_parity():

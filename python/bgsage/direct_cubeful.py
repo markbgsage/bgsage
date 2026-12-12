@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+import struct
 from typing import Any
 
 import bgbot_cpp
@@ -56,8 +57,41 @@ LEVEL_ALIASES: dict[str, tuple[str, int, str]] = {
 }
 
 
+_PLY_LABELS: tuple[str, ...] = ("Rollout", "1-ply", "2-ply", "3-ply", "4-ply", "5-ply", "6-ply")
+_OWNER_CODE_MAP: dict[str, int] = {
+    "centered": 0,
+    "player": 1,
+    "opponent": 2,
+    "CENTERED": 0,
+    "PLAYER": 1,
+    "OPPONENT": 2,
+}
+
+
 def _eval_ply_to_label(eval_ply: int) -> str:
-    return "Rollout" if eval_ply <= 0 else f"{eval_ply}-ply"
+    if eval_ply <= 0:
+        return "Rollout"
+    if eval_ply < len(_PLY_LABELS):
+        return _PLY_LABELS[eval_ply]
+    return f"{eval_ply}-ply"
+
+
+def _normalize_owner_code(owner: str | Any) -> int:
+    if isinstance(owner, str):
+        c = _OWNER_CODE_MAP.get(owner)
+        if c is not None:
+            return c
+        c = _OWNER_CODE_MAP.get(owner.lower())
+        if c is not None:
+            return c
+        raise KeyError(owner)
+    if owner == bgbot_cpp.CubeOwner.CENTERED:
+        return 0
+    if owner == bgbot_cpp.CubeOwner.PLAYER:
+        return 1
+    if owner == bgbot_cpp.CubeOwner.OPPONENT:
+        return 2
+    raise KeyError(owner)
 
 
 def _normalize_owner_str(owner: str | Any) -> str:
@@ -413,24 +447,26 @@ class _LazyIntuitiveCubefulAnalytics(IntuitiveCubefulAnalytics):
 
 
 class _ArrayLazyIntuitiveCubefulAnalytics(IntuitiveCubefulAnalytics):
-    """Zero-pybind-copy lazy proxy backed by a shared flat `float32[M, 78]` NumPy array from `batch_checker_play_arrays`."""
+    """Zero-pybind-copy lazy proxy backed by a shared `bytes` buffer (`cube_action_fast` / `checker_play_fast`)
+    or shared `float32[M, 78]` NumPy array (`batch_checker_play_arrays`).
+    """
 
     def __init__(self, p78_arr: Any, row_idx: int, start_cube: int, start_owner: int):
-        d = object.__getattribute__(self, "__dict__")
-        d["_p78_arr"] = p78_arr
-        d["_row_idx"] = row_idx
-        d["_sc"] = start_cube
-        d["_so"] = start_owner
-        d["_materialized"] = False
+        object.__getattribute__(self, "__dict__")["_raw"] = (p78_arr, row_idx, start_cube, start_owner)
 
     def _materialize(self) -> None:
         d = object.__getattribute__(self, "__dict__")
-        if d.get("_materialized", False):
+        raw = d.pop("_raw", None)
+        if raw is None:
             return
-        cpp_o = bgbot_cpp.CubefulOutcomes.from_probs78(d["_p78_arr"][d["_row_idx"]], d["_sc"], d["_so"])
+        p78_src, r_idx, sc, so = raw
+        if isinstance(p78_src, (bytes, bytearray, memoryview)):
+            vals78 = list(struct.unpack_from("<78f", p78_src, r_idx * 312))
+        else:
+            vals78 = p78_src[r_idx]
+        cpp_o = bgbot_cpp.CubefulOutcomes.from_probs78(vals78, sc, so)
         real = IntuitiveCubefulAnalytics._eager_from_cpp(cpp_o)
         d.update(real.__dict__)
-        d["_materialized"] = True
 
     def __getattr__(self, name: str) -> Any:
         if name.startswith("__") and name.endswith("__"):
@@ -714,7 +750,6 @@ class DirectCubefulAnalyzer:
         incl_2ply_details: bool = False,
     ) -> DirectCubeResult:
         _validate_direct_cube_limit(cube_value, max_cube_value)
-        ow_str = _normalize_owner_str(cube_owner)
         if incl_2ply_details and self._mode == "ply" and self._code < 2:
             raise ValueError("incl_2ply_details requires at least 2-ply evaluation")
         is_m = away1 > 0 or away2 > 0
@@ -722,6 +757,34 @@ class DirectCubefulAnalyzer:
         eff_bev = False if is_m else beaver
         nd_se: float | None = None
         dt_se: float | None = None
+        if self._mode == "ply" and not incl_2ply_details:
+            (
+                nd, dt, dp, opt_eq, dbl, tak, is_bev,
+                probs_tup, cl_eq, has_cl, p78,
+                sc_nd, so_nd, sc_dt, so_dt, sc_op, so_op,
+            ) = self._engine.cube_action_fast(
+                board, cube_value, cube_owner, away1, away2, is_crawford,
+                eff_jac, eff_bev, max_cube_value, self._code, self._threads,
+            )
+            return DirectCubeResult(
+                equity_nd=nd,
+                equity_dt=dt,
+                equity_dp=dp,
+                optimal_equity=opt_eq,
+                should_double=dbl,
+                should_take=tak,
+                is_beaver=is_bev,
+                outcomes_nd=_ArrayLazyIntuitiveCubefulAnalytics(p78, 0, sc_nd, so_nd),
+                outcomes_dt=_ArrayLazyIntuitiveCubefulAnalytics(p78, 1, sc_dt, so_dt),
+                outcomes_optimal=_ArrayLazyIntuitiveCubefulAnalytics(p78, 2, sc_op, so_op),
+                eval_level=self._level_label,
+                equity_nd_se=None,
+                equity_dt_se=None,
+                details=None,
+                probs=(Probabilities(*probs_tup) if has_cl else None),
+                cubeless_equity=(cl_eq if has_cl else None),
+            )
+        ow_str = _normalize_owner_str(cube_owner)
         if self._mode == "ply":
             cd = self._engine.cube_action(
                 board,
@@ -734,6 +797,7 @@ class DirectCubefulAnalyzer:
                 beaver=eff_bev,
                 max_cube_value=max_cube_value,
                 n_plies=self._code,
+                n_threads=self._threads,
             )
         else:
             req = dict(
@@ -814,58 +878,56 @@ class DirectCubefulAnalyzer:
         force_boards: list[list[int]] | None = None,
     ) -> list[DirectCheckerMove]:
         _validate_direct_cube_limit(cube_value, max_cube_value)
-        ow_str = _normalize_owner_str(cube_owner)
         is_m = away1 > 0 or away2 > 0
         eff_jac = False if is_m else jacoby
         eff_bev = False if is_m else beaver
         if self._mode == "ply":
-            mvs = self._engine.checker_play(
-                board,
-                die1,
-                die2,
-                cube_value=cube_value,
-                cube_owner=ow_str,
-                away1=away1,
-                away2=away2,
-                is_crawford=is_crawford,
-                jacoby=eff_jac,
-                beaver=eff_bev,
-                max_cube_value=max_cube_value,
-                n_plies=self._code,
-                filter_max_moves=self._filter_max_moves,
-                filter_threshold=self._filter_threshold,
-                force_boards=force_boards,
+            rows, p78 = self._engine.checker_play_fast(
+                board, die1, die2, cube_value, cube_owner, away1, away2, is_crawford,
+                eff_jac, eff_bev, max_cube_value, self._code,
+                self._filter_max_moves, self._filter_threshold, force_boards, self._threads,
             )
-            is_ro = False
-        else:
-            req = dict(
-                board=board,
-                die1=die1,
-                die2=die2,
-                cube_value=cube_value,
-                cube_owner=ow_str,
-                away1=away1,
-                away2=away2,
-                is_crawford=is_crawford,
-                jacoby=eff_jac,
-                beaver=eff_bev,
-                max_cube_value=max_cube_value,
-            )
-            ro_kw = self._rollout_overrides(n_trials_override)
-            mvs = self._engine.batch_rollout_checker(
-                [req],
-                level_code=self._code,
-                n_threads=self._threads,
-                jacoby=eff_jac,
-                beaver=eff_bev,
-                seed=self._seed,
-                max_cube_value=max_cube_value,
-                filter_max_moves=self._filter_max_moves,
-                filter_threshold=self._filter_threshold,
-                force_boards=force_boards,
-                **ro_kw,
-            )[0]
-            is_ro = True
+            return [
+                DirectCheckerMove(
+                    board=b_py,
+                    equity=eq,
+                    equity_diff=eq_diff,
+                    outcomes=_ArrayLazyIntuitiveCubefulAnalytics(p78, idx, sc, so),
+                    eval_level=_eval_ply_to_label(eply),
+                    std_error=None,
+                    probs=(Probabilities(*p_tup) if has_cl else None),
+                    cubeless_equity=(cl_eq if has_cl else None),
+                )
+                for idx, (b_py, eq, eq_diff, eply, p_tup, cl_eq, has_cl, sc, so) in enumerate(rows)
+            ]
+        ow_str = _normalize_owner_str(cube_owner)
+        req = dict(
+            board=board,
+            die1=die1,
+            die2=die2,
+            cube_value=cube_value,
+            cube_owner=ow_str,
+            away1=away1,
+            away2=away2,
+            is_crawford=is_crawford,
+            jacoby=eff_jac,
+            beaver=eff_bev,
+            max_cube_value=max_cube_value,
+        )
+        ro_kw = self._rollout_overrides(n_trials_override)
+        mvs = self._engine.batch_rollout_checker(
+            [req],
+            level_code=self._code,
+            n_threads=self._threads,
+            jacoby=eff_jac,
+            beaver=eff_bev,
+            seed=self._seed,
+            max_cube_value=max_cube_value,
+            filter_max_moves=self._filter_max_moves,
+            filter_threshold=self._filter_threshold,
+            force_boards=force_boards,
+            **ro_kw,
+        )[0]
         return [
             DirectCheckerMove(
                 board=list(m.board),
@@ -873,7 +935,7 @@ class DirectCubefulAnalyzer:
                 equity_diff=float(m.equity_diff),
                 outcomes=IntuitiveCubefulAnalytics.from_cpp(m.outcomes),
                 eval_level=_eval_ply_to_label(int(m.eval_ply)),
-                std_error=(float(m.std_error) if is_ro and int(m.eval_ply) == 0 else None),
+                std_error=(float(m.std_error) if int(m.eval_ply) == 0 else None),
                 probs=(Probabilities.from_list(list(m.probs)) if getattr(m, "has_cubeless", False) else None),
                 cubeless_equity=(float(m.cubeless_equity) if getattr(m, "has_cubeless", False) else None),
             )
