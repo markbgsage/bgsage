@@ -2272,6 +2272,8 @@ public:
         int late_ply_override = -1,
         int late_thresh_override = -1,
         int leaf_ply_override = -1,
+        int cube_ply_override = -1,
+        int cube_late_ply_override = -1,
         RolloutHooks* hooks = nullptr) const
     {
         const int award = dcfn_detail::exact_board_award(roller_board);
@@ -2297,10 +2299,21 @@ public:
         int leaf_ply = (level_code >= 3) ? 3 : ((level_code == 2) ? 2 : dec_ply);
         if (leaf_ply_override > 0) leaf_ply = leaf_ply_override;
 
+        // In-trial cube decisions get their own depth, before and after late_thresh, as the
+        // Stage 12 rollout's cube / cube_late TrialEvalConfigs do. Unset, they follow that
+        // engine's resolution: cube = dec_ply, cube_late = late_ply, except 2T, whose cube
+        // stays 2-ply throughout while its checker play drops to 1-ply. So 1T is 1P/1P,
+        // 2T 2P/2P and 3T 3P then 2P (the late cube depth matching its late checker depth).
+        int cube_ply = dec_ply;
+        if (cube_ply_override > 0) cube_ply = cube_ply_override;
+        int cube_late_ply = (cube_ply_override > 0 || level_code == 2) ? cube_ply : late_ply;
+        if (cube_late_ply_override > 0) cube_late_ply = cube_late_ply_override;
+
         if (is_v6_) {
             return rollout_cube_fused_v6(
                 roller_board, roller_ci, n_trials, trunc_depth,
-                dec_ply, late_ply, late_thresh, leaf_ply, seed, n_inner_threads, hooks);
+                dec_ply, late_ply, late_thresh, leaf_ply, cube_ply, cube_late_ply,
+                seed, n_inner_threads, hooks);
         }
 
         CubefulOutcomes o_nd{};
@@ -2308,7 +2321,8 @@ public:
         const bool want_cl = has_cubeless_head();
         float se_nd = 0.0f;
         const float nd = rollout_branch_value(
-            roller_board, roller_ci, n_trials, trunc_depth, dec_ply, late_ply, late_thresh, leaf_ply, seed,
+            roller_board, roller_ci, n_trials, trunc_depth, dec_ply, late_ply, late_thresh, leaf_ply,
+            cube_ply, cube_late_ply, seed,
             &o_nd, n_inner_threads, &se_nd, want_cl ? &cl_nd : nullptr, hooks);
         if (!can_double(roller_ci)) {
             DirectCubeDecision cd{nd, nd, 1.0f, nd, false, true, false, o_nd, o_nd, o_nd, se_nd, 0.0f};
@@ -2325,7 +2339,8 @@ public:
         CubefulOutcomes o_tk{};
         float se_tk = 0.0f;
         const float tk = rollout_branch_value(
-            roller_board, taken, n_trials, trunc_depth, dec_ply, late_ply, late_thresh, leaf_ply, seed, &o_tk, n_inner_threads, &se_tk,
+            roller_board, taken, n_trials, trunc_depth, dec_ply, late_ply, late_thresh, leaf_ply,
+            cube_ply, cube_late_ply, seed, &o_tk, n_inner_threads, &se_tk,
             nullptr, hooks);
         auto cd = dcfn_detail::combine_nd_take_direct(
             nd, tk, roller_ci, std::numeric_limits<float>::infinity(), &o_nd, &o_tk);
@@ -2370,6 +2385,8 @@ public:
         int late_ply_override = -1,
         int late_thresh_override = -1,
         int leaf_ply_override = -1,
+        int cube_ply_override = -1,
+        int cube_late_ply_override = -1,
         const std::vector<Board>* force_boards = nullptr,
         RolloutHooks* hooks = nullptr) const
     {
@@ -2433,7 +2450,7 @@ public:
             const auto cd = evaluate_cube_rollout(
                 opp_b, opp_ci, level_code, n_trials_override, seed, n_inner_threads,
                 trunc_depth_override, dec_ply_override, late_ply_override, late_thresh_override, leaf_ply_override,
-                hooks);
+                cube_ply_override, cube_late_ply_override, hooks);
             moves[idx].equity = -cd.optimal_equity;
             moves[idx].outcomes = dcfn_detail::flip_outcomes(cd.outcomes_optimal);
             moves[idx].std_error = (!cd.should_double) ? cd.equity_nd_se : (cd.should_take ? cd.equity_dt_se : 0.0f);
@@ -6183,6 +6200,8 @@ private:
         int late_ply,
         int late_thresh,
         int leaf_ply,
+        int cube_ply,
+        int cube_late_ply,
         uint32_t seed,
         int n_inner_threads,
         RolloutHooks* hooks = nullptr) const
@@ -6286,7 +6305,9 @@ private:
                     if (any_can_dbl) {
                         DirectCubeDecision cds1[2]{};
                         dcfn_v6::BoardSummaryV6 sum1{};
-                        eval_multi_branch_cube_v6(e.b1, m1_ci, m1_act, n_branches, dec_ply, /*is_leaf=*/false, cds1, &sum1);
+                        // Step 1's cube check (the opponent's first turn), at the step's cube depth.
+                        const int m1_cube_ply = (1 < late_thresh) ? cube_ply : cube_late_ply;
+                        eval_multi_branch_cube_v6(e.b1, m1_ci, m1_act, n_branches, m1_cube_ply, /*is_leaf=*/false, cds1, &sum1);
                         for (int b = 0; b < n_branches; ++b) {
                             if (!can_double(m1_ci[b]) || !cds1[b].should_double) continue;
                             if (!cds1[b].should_take) {
@@ -6534,9 +6555,10 @@ private:
                             if (any_dbl) {
                                 DirectCubeDecision cds[2]{};
                                 dcfn_v6::BoardSummaryV6 sum_c{};
+                                const int step_cube_ply = (step < late_thresh) ? cube_ply : cube_late_ply;
                                 eval_multi_branch_cube_v6(
-                                    cur_b, cur_ci, act_dbl, n_branches, dec_ply, /*is_leaf=*/false,
-                                    cds, &sum_c, alive_now, (dec_ply == 2) ? &vr2p : nullptr);
+                                    cur_b, cur_ci, act_dbl, n_branches, step_cube_ply, /*is_leaf=*/false,
+                                    cds, &sum_c, alive_now, (step_cube_ply == 2) ? &vr2p : nullptr);
                                 for (int b = 0; b < n_branches; ++b) {
                                     if (settled[b]) continue;
                                     if (!act_dbl[b] || !cds[b].should_double) {
@@ -6932,6 +6954,8 @@ private:
         int late_ply,
         int late_thresh,
         int leaf_ply,
+        int cube_ply,
+        int cube_late_ply,
         uint32_t seed,
         CubefulOutcomes* out_mc_outcomes = nullptr,
         int n_inner_threads = 1,
@@ -7211,7 +7235,8 @@ private:
 
                     for (int step = 0; step < trunc_depth; ++step) {
                         if (step > 0 && can_double(cur_ci)) {
-                            const DirectCubeDecision cd = eval_cd_cached(cur_b, cur_ci, dec_ply);
+                            const int step_cube_ply = (step < late_thresh) ? cube_ply : cube_late_ply;
+                            const DirectCubeDecision cd = eval_cd_cached(cur_b, cur_ci, step_cube_ply);
                             if (cd.should_double) {
                                 if (!cd.should_take) {
                                     raw_sp = sp_value_from_mover_eq(1.0f, cur_ci, sp_turn);

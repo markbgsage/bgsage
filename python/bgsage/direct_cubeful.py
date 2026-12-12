@@ -585,7 +585,14 @@ class DirectCubefulAnalyzer:
         late_ply: int = -1,
         late_threshold: int = 20,
         seed: int = 42,
+        cube_ply: int = -1,
+        cube_late_ply: int = -1,
     ):
+        """``cube_ply`` / ``cube_late_ply`` set the depth of the cube decisions made
+        inside a full rollout's trials, before and after ``late_threshold``
+        (-1 = the engine's default: ``cube_ply`` follows ``decision_ply``, and
+        ``cube_late_ply`` follows ``cube_ply`` when that is set, else ``late_ply``).
+        They apply to ``eval_level="rollout"`` only; 1T-3T use their fixed settings."""
         key = eval_level.strip().lower()
         if key not in LEVEL_ALIASES:
             raise ValueError(
@@ -605,6 +612,8 @@ class DirectCubefulAnalyzer:
         self._truncation_ply = int(truncation_ply)
         self._late_ply = int(late_ply)
         self._late_threshold = int(late_threshold)
+        self._cube_ply = int(cube_ply)
+        self._cube_late_ply = int(cube_late_ply)
         self._seed = int(seed)
         self._engine = bgbot_cpp.DirectCubefulEngine(r_p, c_p, d_p)
         self._engine.set_bifurcation_policy(int(bifurcation_policy), 0.005)
@@ -639,6 +648,8 @@ class DirectCubefulAnalyzer:
                 late_ply=self._late_ply if self._late_ply > 0 else self._decision_ply,
                 late_threshold=self._late_threshold,
                 truncation_ply=self._truncation_ply if self._truncation_ply > 0 else self._decision_ply,
+                cube_ply=self._cube_ply if self._cube_ply > 0 else -1,
+                cube_late_ply=self._cube_late_ply if self._cube_late_ply > 0 else -1,
             )
         return dict(
             n_trials_override=n_trials_override,
@@ -647,6 +658,8 @@ class DirectCubefulAnalyzer:
             late_ply=-1,
             late_threshold=-1,
             truncation_ply=-1,
+            cube_ply=-1,
+            cube_late_ply=-1,
         )
 
     def _compute_2ply_details(

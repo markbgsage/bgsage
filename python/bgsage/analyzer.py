@@ -140,6 +140,52 @@ def _direct_progress(progress_callback):
     return lambda completed, total: progress_callback(completed, total, [])
 
 
+def _direct_rollout_plies(
+    eval_level, decision_ply, late_ply, truncation_ply,
+    checker, checker_late, cube, cube_late,
+) -> dict:
+    """Map a full rollout's per-purpose ``TrialEvalConfig``s onto the Stage 13
+    engine's in-trial depths, by the Stage 12 engine's own rules
+    (``build_rollout_strategies`` in ``rollout.cpp``), so the same arguments mean
+    the same rollout on either engine:
+
+    * checker play: ``checker`` (else ``decision_ply``) before ``late_threshold``,
+      then ``checker_late``, else ``checker``, else ``late_ply``, else ``decision_ply``;
+    * cube decisions: ``cube`` (else ``decision_ply``), then ``cube_late``, else
+      ``cube``, else the same late fallback;
+    * truncation: ``truncation_ply``, else ``decision_ply``.
+
+    The Stage 13 engine has no truncated rollout as an in-trial evaluator, so a
+    ``TrialEvalConfig`` with ``rollout_trials`` (1T) raises rather than being
+    silently replaced. 1T-3T keep their fixed settings and ignore all of this.
+    """
+    if str(eval_level).strip().lower() not in ("rollout", "r"):
+        return dict(decision_ply=decision_ply, late_ply=late_ply, truncation_ply=truncation_ply)
+
+    def ply_of(cfg, name):
+        if cfg is None or not cfg.is_set():
+            return 0
+        if cfg.is_rollout():
+            raise ValueError(
+                f"Stage 13 rollouts cannot use a truncated rollout as the in-trial {name} "
+                "evaluation; choose an N-ply depth (1-4) instead"
+            )
+        return int(cfg.ply)
+
+    c = ply_of(checker, "checker")
+    c_late = ply_of(checker_late, "late checker")
+    q = ply_of(cube, "cube")
+    q_late = ply_of(cube_late, "late cube")
+    late_base = late_ply if late_ply >= 1 else decision_ply
+    return dict(
+        decision_ply=c or decision_ply,
+        late_ply=c_late or c or late_base,
+        truncation_ply=truncation_ply if truncation_ply > 0 else decision_ply,
+        cube_ply=q or decision_ply,
+        cube_late_ply=q_late or q or late_base,
+    )
+
+
 class RolloutCancelled(Exception):
     """Raised when a rollout is cancelled via cancel()."""
     pass
@@ -1433,6 +1479,10 @@ class BgBotAnalyzer:
             self._bearoff_db = None
             self._analyzer = None
             self._scalar_cube_strategy = None
+            plies = _direct_rollout_plies(
+                eval_level, decision_ply, late_ply, truncation_ply,
+                checker, checker_late, cube, cube_late,
+            )
             self._direct_analyzer = DirectCubefulAnalyzer(
                 weights=weights,
                 eval_level=eval_level,
@@ -1441,11 +1491,9 @@ class BgBotAnalyzer:
                 parallel_threads=parallel_threads,
                 n_trials=n_trials,
                 truncation_depth=truncation_depth,
-                decision_ply=decision_ply,
-                truncation_ply=truncation_ply,
-                late_ply=late_ply,
                 late_threshold=late_threshold,
                 seed=seed,
+                **plies,
             )
             self._fast_cube_cls = _make_fast_cube_cls(self._direct_analyzer._engine)
             self._fast_move_cls = _make_fast_move_cls(self._direct_analyzer._engine)

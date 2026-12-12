@@ -7538,6 +7538,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                                       int late_ply,
                                       int late_threshold,
                                       int truncation_ply,
+                                      int cube_ply,
+                                      int cube_late_ply,
                                       const py::object& progress) {
             struct Req { Board b; CubeInfo ci; };
             const size_t n = py::len(positions);
@@ -7576,7 +7578,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                     res[0] = eng.evaluate_cube_rollout(
                         reqs[0].b, reqs[0].ci, level_code, n_trials_override, seed, tot_t,
                         truncation_depth, decision_ply, late_ply, late_threshold, truncation_ply,
-                        hooks.progress ? &hooks : nullptr);
+                        cube_ply, cube_late_ply, hooks.progress ? &hooks : nullptr);
                 } else if (n > 1) {
                     const int nw = std::max(1, std::min(static_cast<int>(n), tot_t));
                     const int inner_t = std::max(1, tot_t / nw);
@@ -7585,7 +7587,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                         for (size_t i = 0; i < n; ++i) {
                             res[i] = eng.evaluate_cube_rollout(
                                 reqs[i].b, reqs[i].ci, level_code, n_trials_override, seed, inner_t,
-                                truncation_depth, decision_ply, late_ply, late_threshold, truncation_ply);
+                                truncation_depth, decision_ply, late_ply, late_threshold, truncation_ply,
+                                cube_ply, cube_late_ply);
                         }
                     } else {
                         multipy_parallel_run(nw, [&]() {
@@ -7594,7 +7597,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                                 if (i >= n) break;
                                 res[i] = eng.evaluate_cube_rollout(
                                     reqs[i].b, reqs[i].ci, level_code, n_trials_override, seed, inner_t,
-                                    truncation_depth, decision_ply, late_ply, late_threshold, truncation_ply);
+                                    truncation_depth, decision_ply, late_ply, late_threshold, truncation_ply,
+                                    cube_ply, cube_late_ply);
                             }
                         });
                     }
@@ -7610,6 +7614,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
            py::arg("n_threads") = 6, py::arg("jacoby") = true, py::arg("beaver") = true, py::arg("seed") = 42,
            py::arg("max_cube_value") = 0, py::arg("truncation_depth") = -1, py::arg("decision_ply") = -1,
            py::arg("late_ply") = -1, py::arg("late_threshold") = -1, py::arg("truncation_ply") = -1,
+           py::arg("cube_ply") = -1, py::arg("cube_late_ply") = -1,
            py::arg("progress") = py::none())
         .def("batch_rollout_checker", [](const DirectCubefulEngine& eng,
                                          const py::list& positions,
@@ -7627,6 +7632,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                                          int late_ply,
                                          int late_threshold,
                                          int truncation_ply,
+                                         int cube_ply,
+                                         int cube_late_ply,
                                          const py::object& force_boards_obj,
                                          const py::object& progress) {
             struct Req { Board b; int d1; int d2; CubeInfo ci; };
@@ -7675,6 +7682,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                         reqs[0].b, reqs[0].d1, reqs[0].d2, reqs[0].ci, level_code, n_trials_override, seed,
                         filter_max_moves, filter_threshold, tot_t,
                         truncation_depth, decision_ply, late_ply, late_threshold, truncation_ply,
+                        cube_ply, cube_late_ply,
                         fb_vec.empty() ? nullptr : &fb_vec,
                         hooks.progress ? &hooks : nullptr);
                 } else if (n > 1) {
@@ -7687,6 +7695,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                                 reqs[i].b, reqs[i].d1, reqs[i].d2, reqs[i].ci, level_code, n_trials_override, seed,
                                 filter_max_moves, filter_threshold, inner_t,
                                 truncation_depth, decision_ply, late_ply, late_threshold, truncation_ply,
+                                cube_ply, cube_late_ply,
                                 fb_vec.empty() ? nullptr : &fb_vec);
                         }
                     } else {
@@ -7698,6 +7707,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                                     reqs[i].b, reqs[i].d1, reqs[i].d2, reqs[i].ci, level_code, n_trials_override, seed,
                                     filter_max_moves, filter_threshold, inner_t,
                                     truncation_depth, decision_ply, late_ply, late_threshold, truncation_ply,
+                                    cube_ply, cube_late_ply,
                                     fb_vec.empty() ? nullptr : &fb_vec);
                             }
                         });
@@ -7715,6 +7725,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
            py::arg("max_cube_value") = 0, py::arg("filter_max_moves") = 5, py::arg("filter_threshold") = 0.08f,
            py::arg("truncation_depth") = -1, py::arg("decision_ply") = -1,
            py::arg("late_ply") = -1, py::arg("late_threshold") = -1, py::arg("truncation_ply") = -1,
+           py::arg("cube_ply") = -1, py::arg("cube_late_ply") = -1,
            py::arg("force_boards") = py::none(), py::arg("progress") = py::none())
         .def("cancel", &DirectCubefulEngine::cancel,
              "Stop an in-progress rollout (thread-safe); it raises RolloutCancelled. "

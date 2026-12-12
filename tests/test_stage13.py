@@ -321,3 +321,48 @@ def test_stage13_roll_luck_simulation_and_h2h_end_to_end():
     )
     assert len(h2h_res["games"]) == 4
     assert "adjusted" in h2h_res["summary"]
+
+
+def test_stage13_rollout_plies_follow_stage12_resolution():
+    """Full-rollout checker/cube TrialEvalConfigs map onto Stage 13's in-trial depths
+    by the Stage 12 engine's rules (build_rollout_strategies)."""
+    import bgbot_cpp
+    from bgsage.analyzer import _direct_rollout_plies
+
+    T = bgbot_cpp.TrialEvalConfig
+    # Checker and cube set (the app's full rollout): each keeps its own depth throughout.
+    assert _direct_rollout_plies("rollout", 1, -1, -1, T(ply=3), None, T(ply=2), None) == dict(
+        decision_ply=3, late_ply=3, truncation_ply=1, cube_ply=2, cube_late_ply=2)
+    # Nothing set: everything follows decision_ply, then late_ply after late_threshold.
+    assert _direct_rollout_plies("rollout", 3, 2, -1, None, None, None, None) == dict(
+        decision_ply=3, late_ply=2, truncation_ply=3, cube_ply=3, cube_late_ply=2)
+    # Late configs win over the early ones.
+    assert _direct_rollout_plies("rollout", 1, -1, 2, T(ply=3), T(ply=2), T(ply=4), T(ply=1)) == dict(
+        decision_ply=3, late_ply=2, truncation_ply=2, cube_ply=4, cube_late_ply=1)
+    # Truncated levels keep their fixed settings.
+    assert _direct_rollout_plies("truncated3", 1, -1, -1, T(ply=4), None, T(ply=4), None) == dict(
+        decision_ply=1, late_ply=-1, truncation_ply=-1)
+    # A 1T in-trial evaluator is refused, not silently replaced.
+    with pytest.raises(ValueError, match="truncated rollout"):
+        _direct_rollout_plies("rollout", 1, -1, -1, T(ply=3), None, T(rollout_trials=72), None)
+
+
+def test_stage13_rollout_cube_depth_changes_the_rollout():
+    """The in-trial cube depth reaches the engine: the same rollout at a different cube
+    depth (same seed, same checker depth) gives a different answer."""
+    import bgbot_cpp
+
+    w13 = WeightConfig.from_model("stage13")
+    board = [0, 2, 0, 2, 2, -2, 4, 0, 2, 0, 0, 0, -2, 3, 0, 0, 0, -2, 0, -4, -2, 0, 0, -2, -1, 0]
+
+    def nd_dt(cube_ply):
+        az = BgBotAnalyzer(
+            weights=w13, eval_level="rollout", parallel_threads=4, n_trials=72,
+            truncation_depth=0, decision_ply=1,
+            checker=bgbot_cpp.TrialEvalConfig(ply=1), cube=bgbot_cpp.TrialEvalConfig(ply=cube_ply),
+        )
+        ca = az.cube_action(board)
+        return ca.equity_nd, ca.equity_dt
+
+    assert nd_dt(1) == nd_dt(1)
+    assert nd_dt(1) != nd_dt(2)
