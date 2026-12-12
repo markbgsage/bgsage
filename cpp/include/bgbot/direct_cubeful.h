@@ -4246,7 +4246,11 @@ private:
 
             const int n_live = static_cast<int>(loc_live_uids.size());
             if (n_live > 0) {
-                run_v6_grouped_trunks(loc_h0.data(), n_live, nullptr, loc_live_sum.data(), /*need_cl6=*/false);
+                // The cubeless logits are read back from these summaries below
+                // (readout_cubeless5_from_summary), so compute them whenever
+                // probabilities are wanted; skipping them left the readout on an
+                // empty buffer (a uniform 50/33/17 spread at 2-ply).
+                run_v6_grouped_trunks(loc_h0.data(), n_live, nullptr, loc_live_sum.data(), /*need_cl6=*/want_cl);
                 for (int k = 0; k < n_live; ++k) {
                     auto& u = loc_uniq[static_cast<size_t>(loc_live_uids[static_cast<size_t>(k)])];
                     const auto& lsum = loc_live_sum[static_cast<size_t>(k)];
