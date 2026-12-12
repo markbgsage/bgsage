@@ -2747,7 +2747,7 @@ private:
         bool has_base_aux80 = false;
         alignas(64) float par224[dcfn_v4::IN_DIM]{};
         alignas(64) float par_glob101[dcfn_v5::GLOB_DIM]{};
-        alignas(64) float par_v6_g51[dcfn_v6::CONT_GLOB_DIM]{};
+        alignas(64) float par_v6_g51[dcfn_v6::MAX_GLOB_DIM]{};
         int par_bar_off4[4]{};
         alignas(64) float p0_board[dcfn_v5::MAX_STEM_2S]{};
         std::vector<float> v4_p0_slot; // allocated lazily [24 * MAX_HID] ONLY when is_v4_!
@@ -3166,7 +3166,7 @@ private:
                 const Board opp_b = flip(post_b);
                 auto& sum = st.v6_summaries[static_cast<size_t>(uid)];
                 bool contact_free = false;
-                alignas(64) float g51[dcfn_v6::CONT_GLOB_DIM];
+                alignas(64) float g51[dcfn_v6::MAX_GLOB_DIM];
                 sum.spec_id = static_cast<int16_t>(v6_.classify_board_v6(
                     opp_b, post_b, contact_free, g51, &sum.limits,
                     base_aux80 ? &st.board : nullptr, base_aux80, st.base_front,
@@ -3855,7 +3855,7 @@ private:
             int root_regime20 = -1;
             int par_stem_id = 0;
             int par_bo4[4]{};
-            alignas(64) float par_g51[dcfn_v6::CONT_GLOB_DIM]{};
+            alignas(64) float par_g51[dcfn_v6::MAX_GLOB_DIM]{};
             alignas(64) float p0_base[dcfn_v6::MAX_S2]{};
         };
         static thread_local std::vector<RootBaseV6> tls_rbase;
@@ -4131,7 +4131,7 @@ private:
                         }
                         auto& lsum = loc_live_sum[k_live];
                         bool cf = false;
-                        alignas(64) float g51[dcfn_v6::CONT_GLOB_DIM];
+                        alignas(64) float g51[dcfn_v6::MAX_GLOB_DIM];
                         lsum.spec_id = static_cast<int16_t>(v6_.classify_board_v6(
                             ob, pb, cf, g51, &lsum.limits,
                             rb_aux80 ? &rb.board : nullptr, rb_aux80, rb.base_front,
@@ -5693,7 +5693,7 @@ private:
         int root_regime20 = -1;
         int par_bo4[4]{};
         alignas(64) float p0_base[dcfn_v6::MAX_S2];
-        alignas(64) float par_g51[dcfn_v6::CONT_GLOB_DIM];
+        alignas(64) float par_g51[dcfn_v6::MAX_GLOB_DIM];
         const int par_spec = v6_.classify_board_v6(par_opp_b, roller_b, pre_race, par_g51, nullptr, nullptr, nullptr, 0, &base_front, -1, &root_regime20);
         const int par_stem_id = pre_race ? v6_.race_stem_for_spec(par_spec) : v6_.cont_stem_for_spec(par_spec);
         if (!pre_race) {
@@ -5858,7 +5858,7 @@ private:
                     const Board ob = flip(pb);
                     auto& sum = tile_sum[i];
                     bool cf = false;
-                    alignas(64) float g51[dcfn_v6::CONT_GLOB_DIM];
+                    alignas(64) float g51[dcfn_v6::MAX_GLOB_DIM];
                     sum.spec_id = static_cast<int16_t>(v6_.classify_board_v6(
                         ob, pb, cf, g51, &sum.limits,
                         base_aux80 ? &roller_b : nullptr, base_aux80, base_front,
@@ -9169,7 +9169,7 @@ public:
     {
         const Board post_b = flip(roller_board);
         dcfn_v6::BoardSummaryV6 sum{};
-        v6_.encode_single_board_summary(roller_board, post_b, sum);
+        v6_.encode_single_board_summary(roller_board, post_b, sum, -1, /*use_deep_cube=*/true);
         return eval_cube_from_summary_v6(sum, roller_ci, with_outcomes);
     }
 
@@ -9247,7 +9247,7 @@ public:
                     const Board opp_b = flip(post_b);
                     auto& sum = tls_sum[static_cast<size_t>(slot)];
                     bool cf = false;
-                    alignas(64) float g51[dcfn_v6::CONT_GLOB_DIM];
+                    alignas(64) float g51[dcfn_v6::MAX_GLOB_DIM];
                     sum.spec_id = static_cast<int16_t>(v6_.classify_board_v6(opp_b, post_b, cf, g51, &sum.limits));
                     std::memcpy(sum.phase16, g51, dcfn_v6::PHASE_DIM * sizeof(float));
                     float* h0_dst = tls_h0.data() + static_cast<size_t>(slot) * dcfn_v6::MAX_S;
@@ -9264,7 +9264,7 @@ public:
                 int base_front = 0;
                 int par_bo4[4]{};
                 alignas(64) float p0_base[dcfn_v6::MAX_S2];
-                alignas(64) float par_g51[dcfn_v6::CONT_GLOB_DIM];
+                alignas(64) float par_g51[dcfn_v6::MAX_GLOB_DIM];
                 const int par_spec = v6_.classify_board_v6(par_opp_b, mover_board, pre_race, par_g51, nullptr, nullptr, nullptr, 0, &base_front);
                 const int par_stem_id = pre_race ? v6_.race_stem_for_spec(par_spec) : v6_.cont_stem_for_spec(par_spec);
                 if (!pre_race) {
@@ -9279,7 +9279,7 @@ public:
                     const Board opp_b = flip(post_b);
                     auto& sum = tls_sum[static_cast<size_t>(slot)];
                     bool cf = false;
-                    alignas(64) float g51[dcfn_v6::CONT_GLOB_DIM];
+                    alignas(64) float g51[dcfn_v6::MAX_GLOB_DIM];
                     sum.spec_id = static_cast<int16_t>(v6_.classify_board_v6(
                         opp_b, post_b, cf, g51, &sum.limits,
                         base_aux80 ? &mover_board : nullptr, base_aux80, base_front));
@@ -9388,7 +9388,7 @@ public:
         out_pack.mode = 1;
         out_pack.roller_ci = roller_ci;
         const Board post_b = flip(roller_board);
-        v6_.encode_single_board_summary(roller_board, post_b, out_pack.sum);
+        v6_.encode_single_board_summary(roller_board, post_b, out_pack.sum, -1, /*use_deep_cube=*/true);
 
         const bool legal = can_double(roller_ci);
         const bool has_cap_bev = legal && roller_ci.is_money() && roller_ci.max_cube_value > 0 && can_beaver(roller_ci);
@@ -9565,7 +9565,7 @@ public:
                     const Board opp_b = flip(post_b);
                     auto& sum = tls_sum[static_cast<size_t>(slot)];
                     bool cf = false;
-                    alignas(64) float g51[dcfn_v6::CONT_GLOB_DIM];
+                    alignas(64) float g51[dcfn_v6::MAX_GLOB_DIM];
                     sum.spec_id = static_cast<int16_t>(v6_.classify_board_v6(opp_b, post_b, cf, g51, &sum.limits));
                     std::memcpy(sum.phase16, g51, dcfn_v6::PHASE_DIM * sizeof(float));
                     float* h0_dst = tls_h0.data() + static_cast<size_t>(slot) * dcfn_v6::MAX_S;
@@ -9582,7 +9582,7 @@ public:
                 int base_front = 0;
                 int par_bo4[4]{};
                 alignas(64) float p0_base[dcfn_v6::MAX_S2];
-                alignas(64) float par_g51[dcfn_v6::CONT_GLOB_DIM];
+                alignas(64) float par_g51[dcfn_v6::MAX_GLOB_DIM];
                 const int par_spec = v6_.classify_board_v6(par_opp_b, mover_board, pre_race, par_g51, nullptr, nullptr, nullptr, 0, &base_front);
                 const int par_stem_id = pre_race ? v6_.race_stem_for_spec(par_spec) : v6_.cont_stem_for_spec(par_spec);
                 if (!pre_race) v6_.cont_stems[static_cast<size_t>(par_stem_id)].compute_preact(mover_board, par_g51, p0_base, par_bo4);
@@ -9594,7 +9594,7 @@ public:
                     const Board opp_b = flip(post_b);
                     auto& sum = tls_sum[static_cast<size_t>(slot)];
                     bool cf = false;
-                    alignas(64) float g51[dcfn_v6::CONT_GLOB_DIM];
+                    alignas(64) float g51[dcfn_v6::MAX_GLOB_DIM];
                     sum.spec_id = static_cast<int16_t>(v6_.classify_board_v6(
                         opp_b, post_b, cf, g51, &sum.limits,
                         base_aux80 ? &mover_board : nullptr, base_aux80, base_front));
@@ -9792,7 +9792,7 @@ public:
                     const size_t gslot = base_slot + static_cast<size_t>(s);
                     auto& sum = tls_sum[gslot];
                     bool cf = false;
-                    alignas(64) float g51[dcfn_v6::CONT_GLOB_DIM];
+                    alignas(64) float g51[dcfn_v6::MAX_GLOB_DIM];
                     sum.spec_id = static_cast<int16_t>(v6_.classify_board_v6(opp_b, post_b, cf, g51, &sum.limits));
                     std::memcpy(sum.phase16, g51, dcfn_v6::PHASE_DIM * sizeof(float));
                     float* h0_dst = tls_h0.data() + gslot * dcfn_v6::MAX_S;
@@ -9809,7 +9809,7 @@ public:
                 int base_front = 0;
                 int par_bo4[4]{};
                 alignas(64) float p0_base[dcfn_v6::MAX_S2];
-                alignas(64) float par_g51[dcfn_v6::CONT_GLOB_DIM];
+                alignas(64) float par_g51[dcfn_v6::MAX_GLOB_DIM];
                 const int par_spec = v6_.classify_board_v6(par_opp_b, mover_board, pre_race, par_g51, nullptr, nullptr, nullptr, 0, &base_front);
                 const int par_stem_id = pre_race ? v6_.race_stem_for_spec(par_spec) : v6_.cont_stem_for_spec(par_spec);
                 if (!pre_race) {
@@ -9826,7 +9826,7 @@ public:
                     const size_t gslot = base_slot + static_cast<size_t>(s);
                     auto& sum = tls_sum[gslot];
                     bool cf = false;
-                    alignas(64) float g51[dcfn_v6::CONT_GLOB_DIM];
+                    alignas(64) float g51[dcfn_v6::MAX_GLOB_DIM];
                     sum.spec_id = static_cast<int16_t>(v6_.classify_board_v6(
                         opp_b, post_b, cf, g51, &sum.limits,
                         base_aux80 ? &mover_board : nullptr, base_aux80, base_front));
@@ -9929,12 +9929,16 @@ public:
             const Board post_b = flip(rb);
             auto& sum = tls_sum[slot];
             bool cf = false;
-            alignas(64) float g51[dcfn_v6::CONT_GLOB_DIM];
+            alignas(64) float g51[dcfn_v6::MAX_GLOB_DIM];
             sum.spec_id = static_cast<int16_t>(v6_.classify_board_v6(rb, post_b, cf, g51, &sum.limits));
             std::memcpy(sum.phase16, g51, dcfn_v6::PHASE_DIM * sizeof(float));
             float* h0_dst = tls_h0.data() + slot * dcfn_v6::MAX_S;
             if (cf) {
                 v6_.race_stem_for(sum.spec_id).compute_h0_direct(post_b, g51, h0_dst);
+            } else if (v6_.has_deep_cube_v63 && sum.spec_id >= 29 && sum.spec_id < 35) {
+                const int loc = sum.spec_id - 29;
+                v6_.deep_cube_stems[static_cast<size_t>(loc)].compute_h0_direct(post_b, g51, h0_dst);
+                sum.spec_id = static_cast<int16_t>(v6_.n_specs + loc);
             } else {
                 v6_.cont_stem_for(sum.spec_id).compute_h0_direct(post_b, g51, h0_dst);
             }
@@ -10043,7 +10047,7 @@ public:
         int root_regime20 = -1;
         int par_bo4[4]{};
         alignas(64) float p0_base[dcfn_v6::MAX_S2];
-        alignas(64) float par_g51[dcfn_v6::CONT_GLOB_DIM];
+        alignas(64) float par_g51[dcfn_v6::MAX_GLOB_DIM];
         const int par_spec = v6_.classify_board_v6(par_opp_b, roller_b, pre_race, par_g51, nullptr, nullptr, nullptr, 0, &base_front, -1, &root_regime20);
         const int par_stem_id = pre_race ? v6_.race_stem_for_spec(par_spec) : v6_.cont_stem_for_spec(par_spec);
         if (!pre_race) {
@@ -10151,7 +10155,7 @@ public:
                 }
                 auto& sum = tls_sum[slot];
                 bool cf = false;
-                alignas(64) float g51[dcfn_v6::CONT_GLOB_DIM];
+                alignas(64) float g51[dcfn_v6::MAX_GLOB_DIM];
                 sum.spec_id = static_cast<int16_t>(v6_.classify_board_v6(
                     ob, pb, cf, g51, &sum.limits,
                     base_aux80 ? &roller_b : nullptr, base_aux80, base_front,

@@ -8393,4 +8393,62 @@ PYBIND11_MODULE(bgbot_cpp, m) {
         }
         return py::make_tuple(g_arr, reg_arr);
     }, py::arg("roller_boards"), py::arg("n_threads") = 24, py::arg("n_cont_specs") = 8, py::arg("n_race_specs") = 2);
+
+    // Bit-exact parallel C++ DCFN v6.3 deep-backgame encoder: returns `(glob144_f32 [N, 144], spec_u8 [N])`!
+    // Supports optional `pinned_specs [N] int16` (`>=29` pins non-race child to that deep specialist while preserving true child regime + extra32 exit flags!).
+    m.def("encode_dcfn_v63_boards_batch", [](py::array_t<int8_t, py::array::c_style | py::array::forcecast> roller_boards,
+                                             py::object pinned_specs_obj,
+                                             int n_threads) {
+        init_escape_tables();
+        auto bb = roller_boards.request();
+        if (bb.ndim != 2 || bb.shape[1] != 26) {
+            throw std::invalid_argument("encode_dcfn_v63_boards_batch expected roller_boards [N, 26]");
+        }
+        const py::ssize_t n = bb.shape[0];
+        const int8_t* bp = static_cast<const int8_t*>(bb.ptr);
+        std::vector<int> pins;
+        if (!pinned_specs_obj.is_none()) {
+            auto pa = py::array_t<int16_t, py::array::c_style | py::array::forcecast>::ensure(pinned_specs_obj);
+            auto pb = pa.request();
+            if (pb.ndim != 1 || pb.shape[0] != n) {
+                throw std::invalid_argument("encode_dcfn_v63_boards_batch expected pinned_specs [N]");
+            }
+            const int16_t* pp = static_cast<const int16_t*>(pb.ptr);
+            pins.resize(static_cast<size_t>(n));
+            for (py::ssize_t i = 0; i < n; ++i) {
+                const int v = static_cast<int>(pp[i]);
+                pins[static_cast<size_t>(i)] = (v >= 0) ? (100 + v) : -1;
+            }
+        }
+        py::array_t<float> g_arr({n, py::ssize_t(dcfn_v6::DEEP_GLOB_DIM)});
+        py::array_t<uint8_t> reg_arr(n);
+        float* gp = g_arr.mutable_data();
+        uint8_t* rp = reg_arr.mutable_data();
+        if (n > 0) {
+            py::gil_scoped_release release;
+            const int hw_t = static_cast<int>(std::max(1u, std::thread::hardware_concurrency()));
+            const int nw = std::max(1, std::min(static_cast<int>(std::max<py::ssize_t>(1, (n + 1023) / 1024)), n_threads <= 0 ? hw_t : n_threads));
+            std::atomic<py::ssize_t> cursor{0};
+            const int* pin_ptr = pins.empty() ? nullptr : pins.data();
+            multipy_parallel_run(nw, [&]() {
+                while (true) {
+                    const py::ssize_t s = cursor.fetch_add(1024, std::memory_order_relaxed);
+                    if (s >= n) break;
+                    const py::ssize_t e = std::min(n, s + 1024);
+                    for (py::ssize_t i = s; i < e; ++i) {
+                        Board rb{};
+                        for (int k = 0; k < 26; ++k) rb[k] = static_cast<int>(bp[i * 26 + k]);
+                        const Board pb = flip(rb);
+                        bool cf = false;
+                        float* dst = gp + i * dcfn_v6::DEEP_GLOB_DIM;
+                        std::memset(dst, 0, dcfn_v6::DEEP_GLOB_DIM * sizeof(float));
+                        const int p_arg = pin_ptr ? pin_ptr[i] : -1;
+                        rp[i] = static_cast<uint8_t>(dcfn_v6::classify_and_encode_v6(
+                            rb, pb, cf, dst, nullptr, 35, 2, nullptr, nullptr, 0, nullptr, p_arg));
+                    }
+                }
+            });
+        }
+        return py::make_tuple(g_arr, reg_arr);
+    }, py::arg("roller_boards"), py::arg("pinned_specs") = py::none(), py::arg("n_threads") = 24);
 }

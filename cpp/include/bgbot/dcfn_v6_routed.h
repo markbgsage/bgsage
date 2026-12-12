@@ -63,6 +63,9 @@ using dcfn_v4::CL_PADDED;
 
 static constexpr int EMB_VOCAB      = 808;
 static constexpr int CONT_GLOB_DIM  = 112; // [flags3, geom4, bg80, onehot_regime20, pad5]
+static constexpr int DEEP_EXTRA_DIM = 32;  // Deep-backgame-only O(1) timing/prime/escape/exit features
+static constexpr int DEEP_GLOB_DIM  = CONT_GLOB_DIM + DEEP_EXTRA_DIM; // 144 (ONLY for v6.3 deep stems 14..19!)
+static constexpr int MAX_GLOB_DIM   = DEEP_GLOB_DIM;
 static constexpr int RACE_GLOB_DIM  = 24;  // [flags3, geom4, race6, race_extra8, pad3]
 static constexpr int CTX_DIM        = 23;
 static constexpr int PHASE_DIM      = 16;  // First 16 floats of glob112 == first 16 floats of v5 glob101!
@@ -389,9 +392,208 @@ static constexpr int k_spec32_to_h20[32] = {
     9, 9, 10, 10, 11, 11, 12, 12, 2, 13, 14, 15, 16, 17, 18, 19
 };
 
-inline int map_contact20_to_spec(int h20, int n_cont_specs, bool race_lead = false, bool early_stage = false) {
+static constexpr int k_spec35_to_h20[35] = {
+    0, 0, 1, 1, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8,
+    9, 9, 10, 10, 11, 11, 12, 12, 2, 13, 14, 15, 16,
+    17, 17, // 29=cont_escaper, 30=cont_container
+    18, 18, // 31=snake_trapped, 32=snake_holder
+    19, 19  // 33=massive_frontrunner, 34=massive_backgamer
+};
+
+// Exact O(1) asymmetric role classifier for deep backgames (`h20 in {17, 18, 19}`) in roller's frame (`roller_b`):
+//   role = 0: escaper (containment) / trapped runner (snake) / front-runner (massive)
+//   role = 1: container (containment) / prime-holder (snake) / backgamer (massive)
+// Matches `neural_net.cpp` (`p2_is_escaper`, `p1_holds_snake`, `p1_has_massive_structure`) bit-for-bit!
+inline int classify_deep_bg_role_fast(const Board& roller_b,
+                                      const Board& post_b,
+                                      int h20,
+                                      int rp,
+                                      int op)
+{
+    auto p2_escaper = [](const Board& b) -> bool {
+        int on_board = b[0];
+        for (int i = 1; i <= 24; ++i) if (b[i] < 0) on_board -= b[i];
+        if (15 - on_board < CONTAINMENT_E_OFF_MIN) return false;
+        int p1_max = -1;
+        for (int i = 1; i <= 25; ++i) if (b[i] > 0) p1_max = i;
+        int stragglers = (p1_max > 0) ? b[0] : 0;
+        for (int i = 1; i <= 18; ++i)
+            if (b[i] < 0 && p1_max > i) stragglers -= b[i];
+        return stragglers >= 1 && stragglers <= CONTAINMENT_STRAGGLERS_MAX;
+    };
+    auto p1_snake = [](const Board& b) -> bool {
+        int run = 0, best = 0, best_lo = 25;
+        for (int i = 13; i <= 24; ++i) {
+            run = (b[i] >= 2) ? run + 1 : 0;
+            if (run > best) { best = run; best_lo = i - run + 1; }
+        }
+        if (best < SNAKE_PRIME_MIN_POINTS) return false;
+        int straggler = b[0];
+        for (int i = 1; i < best_lo; ++i) if (b[i] < 0) straggler -= b[i];
+        if (straggler < 1) return false;
+        int home = 0;
+        for (int i = 19; i <= 24; ++i) if (b[i] < 0) home -= b[i];
+        return home >= SNAKE_MIN_HOME;
+    };
+    auto p1_massive = [](const Board& b) -> bool {
+        int anchors = 0, back = b[25];
+        for (int i = 19; i <= 24; ++i) {
+            if (b[i] >= 2) ++anchors;
+            if (b[i] > 0) back += b[i];
+        }
+        return anchors >= MASSIVE_MIN_ANCHORS && (anchors >= MASSIVE_ALT_ANCHORS || back >= MASSIVE_BACK_MIN);
+    };
+
+    if (h20 == 17) {
+        const bool roller_esc = p2_escaper(post_b);
+        const bool opp_esc = p2_escaper(roller_b);
+        if (opp_esc && !roller_esc) return 1; // container
+        if (roller_esc && !opp_esc) return 0; // escaper
+        return (rp > op) ? 1 : 0;
+    }
+    if (h20 == 18) {
+        const bool roller_snk = p1_snake(roller_b);
+        const bool opp_snk = p1_snake(post_b);
+        if (roller_snk && !opp_snk) return 1; // snake_holder
+        if (opp_snk && !roller_snk) return 0; // snake_trapped
+        return (rp > op) ? 1 : 0;
+    }
+    if (h20 == 19) {
+        const bool roller_bg = (rp > op) && p1_massive(roller_b);
+        const bool opp_bg = (op > rp) && p1_massive(post_b);
+        if (roller_bg && !opp_bg) return 1;   // massive_backgamer
+        if (opp_bg && !roller_bg) return 0;   // massive_frontrunner
+        return (rp > op) ? 1 : 0;
+    }
+    return 0;
+}
+
+// 32 O(1) deep-backgame tactical features computed ONLY for specs 29..34 (0 ns on normal play!)
+inline void compute_deep_bg_extra32(const Board& rb, int true_h20, float* __restrict out32) {
+    int p_outer_pips = 0, o_outer_pips = 0;
+    int p_home_spares = 0, o_home_spares = 0;
+    int p_outer_spares = 0, o_outer_spares = 0;
+    int p_buried = 0, o_buried = 0;
+    int p_opp_anc = 0, o_opp_anc = 0;
+    int p_deep_back = rb[25], o_deep_back = rb[0];
+    int p_on = rb[25], o_on = rb[0];
+    int p_home_pts = 0, o_home_pts = 0;
+
+    for (int pt = 1; pt <= 24; ++pt) {
+        const int v = rb[pt];
+        if (v > 0) {
+            p_on += v;
+            if (pt <= 2) p_buried += v;
+            if (pt >= 3 && pt <= 6 && v > 2) p_home_spares += (v - 2);
+            if (pt <= 6 && v >= 2) ++p_home_pts;
+            if (pt >= 7 && pt <= 18) {
+                p_outer_pips += v * pt;
+                p_outer_spares += (v >= 2) ? (v - 2) : v;
+            }
+            if (pt >= 19) {
+                p_deep_back += v;
+                if (v >= 2) ++p_opp_anc;
+            }
+        } else if (v < 0) {
+            const int av = -v;
+            const int opt = 25 - pt;
+            o_on += av;
+            if (opt <= 2) o_buried += av;
+            if (opt >= 3 && opt <= 6 && av > 2) o_home_spares += (av - 2);
+            if (opt <= 6 && av >= 2) ++o_home_pts;
+            if (opt >= 7 && opt <= 18) {
+                o_outer_pips += av * opt;
+                o_outer_spares += (av >= 2) ? (av - 2) : av;
+            }
+            if (opt >= 19) {
+                o_deep_back += av;
+                if (av >= 2) ++o_opp_anc;
+            }
+        }
+    }
+
+    int p_far_len = 0, p_far_lo = 25, o_far_len = 0, o_far_hi = 0;
+    int p_any_len = 0, o_any_len = 0;
+    int r_pf = 0, r_of = 0, r_pa = 0, r_oa = 0;
+    for (int pt = 1; pt <= 24; ++pt) {
+        const bool pm = (rb[pt] >= 2);
+        const bool om = (rb[pt] <= -2);
+        r_pa = pm ? (r_pa + 1) : 0;
+        if (r_pa > p_any_len) p_any_len = r_pa;
+        r_oa = om ? (r_oa + 1) : 0;
+        if (r_oa > o_any_len) o_any_len = r_oa;
+        if (pt >= 13) {
+            r_pf = pm ? (r_pf + 1) : 0;
+            if (r_pf > p_far_len) { p_far_len = r_pf; p_far_lo = pt - r_pf + 1; }
+        }
+        if (pt <= 12) {
+            r_of = om ? (r_of + 1) : 0;
+            if (r_of > o_far_len) { o_far_len = r_of; o_far_hi = pt; }
+        }
+    }
+    int o_trapped_behind_p = (p_far_len >= 4) ? rb[0] : 0;
+    if (p_far_len >= 4) {
+        for (int pt = 1; pt < p_far_lo; ++pt) if (rb[pt] < 0) o_trapped_behind_p -= rb[pt];
+    }
+    int p_trapped_behind_o = (o_far_len >= 4) ? rb[25] : 0;
+    if (o_far_len >= 4) {
+        for (int pt = o_far_hi + 1; pt <= 24; ++pt) if (rb[pt] > 0) p_trapped_behind_o += rb[pt];
+    }
+
+    const float p_runway = std::clamp(static_cast<float>(p_outer_pips + 6 * p_home_spares - 4 * p_buried) / 120.0f, -1.0f, 2.5f);
+    const float o_runway = std::clamp(static_cast<float>(o_outer_pips + 6 * o_home_spares - 4 * o_buried) / 120.0f, -1.0f, 2.5f);
+
+    out32[0]  = std::min(2.0f, static_cast<float>(p_outer_pips) / 150.0f);
+    out32[1]  = std::min(2.0f, static_cast<float>(o_outer_pips) / 150.0f);
+    out32[2]  = static_cast<float>(p_home_spares) / 10.0f;
+    out32[3]  = static_cast<float>(o_home_spares) / 10.0f;
+    out32[4]  = static_cast<float>(p_outer_spares) / 10.0f;
+    out32[5]  = static_cast<float>(o_outer_spares) / 10.0f;
+    out32[6]  = static_cast<float>(p_buried) / 10.0f;
+    out32[7]  = static_cast<float>(o_buried) / 10.0f;
+    out32[8]  = p_runway;
+    out32[9]  = o_runway;
+    out32[10] = p_runway - o_runway;
+    out32[11] = (p_outer_spares == 0 && p_home_spares <= 2) ? 1.0f : 0.0f;
+    out32[12] = (o_outer_spares == 0 && o_home_spares <= 2) ? 1.0f : 0.0f;
+    out32[13] = static_cast<float>(p_far_len) / 6.0f;
+    out32[14] = static_cast<float>(o_far_len) / 6.0f;
+    out32[15] = static_cast<float>(p_any_len) / 6.0f;
+    out32[16] = static_cast<float>(o_any_len) / 6.0f;
+    out32[17] = (p_far_len >= 4) ? (static_cast<float>(p_far_lo) / 24.0f) : 0.0f;
+    out32[18] = (o_far_len >= 4) ? (static_cast<float>(25 - o_far_hi) / 24.0f) : 0.0f;
+    out32[19] = static_cast<float>(p_trapped_behind_o) / 6.0f;
+    out32[20] = static_cast<float>(o_trapped_behind_p) / 6.0f;
+    out32[21] = static_cast<float>(p_opp_anc) / 4.0f;
+    out32[22] = static_cast<float>(o_opp_anc) / 4.0f;
+    out32[23] = static_cast<float>(p_deep_back) / 10.0f;
+    out32[24] = static_cast<float>(o_deep_back) / 10.0f;
+    out32[25] = static_cast<float>(std::clamp(15 - p_on, 0, 15)) / 15.0f;
+    out32[26] = static_cast<float>(std::clamp(15 - o_on, 0, 15)) / 15.0f;
+    out32[27] = static_cast<float>(p_home_pts) / 6.0f;
+    out32[28] = static_cast<float>(o_home_pts) / 6.0f;
+    out32[29] = (true_h20 == 17) ? 1.0f : 0.0f;
+    out32[30] = (true_h20 == 18) ? 1.0f : 0.0f;
+    out32[31] = (true_h20 == 19) ? 1.0f : 0.0f;
+}
+
+inline int map_contact20_to_spec(int h20, int n_cont_specs, bool race_lead = false, bool early_stage = false, int deep_role = 0) {
     const int c20 = std::clamp(h20, 0, 19);
     if (n_cont_specs <= 1) return 0;
+    if (n_cont_specs == 35) {
+        if (c20 >= 17) return 29 + (c20 - 17) * 2 + (deep_role ? 1 : 0);
+        static constexpr int k_h20_base35[17] = {
+            0, 2, 24, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22,
+            25, 26, 27, 28
+        };
+        static constexpr int k_h20_split35[17] = {
+            1, 1, 0, 2, 1, 1, 2, 2, 2, 2, 1, 2, 2,
+            0, 0, 0, 0
+        };
+        const int mode = k_h20_split35[c20];
+        const int off = (mode == 1) ? (race_lead ? 1 : 0) : ((mode == 2) ? (early_stage ? 1 : 0) : 0);
+        return k_h20_base35[c20] + off;
+    }
     if (n_cont_specs == 32) {
         static constexpr int k_h20_base32[20] = {
             0, 2, 24, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22,
@@ -557,7 +759,16 @@ inline int classify_and_encode_v6(const Board& roller_b,
 
     if (pinned_cont_regime20 >= 100) {
         const int p_spec = std::clamp(pinned_cont_regime20 - 100, 0, n_cont_specs - 1);
-        const int h20 = (n_cont_specs == 32) ? k_spec32_to_h20[p_spec] : std::clamp(p_spec, 0, 19);
+        if (n_cont_specs == 35 && p_spec >= 29) {
+            // Deep backgame root-pin: preserve true child regime one-hot & exit1 flags in extra32!
+            const int true_h20 = std::clamp(classify_contact_regime20_from_meta(post_b, roller_b, st), 0, 19);
+            if (out_raw_regime20) *out_raw_regime20 = true_h20;
+            out112[87 + true_h20] = 1.0f;
+            compute_deep_bg_extra32(roller_b, true_h20, out112 + CONT_GLOB_DIM);
+            return p_spec;
+        }
+        const int h20 = (n_cont_specs == 35) ? k_spec35_to_h20[p_spec]
+                      : ((n_cont_specs == 32) ? k_spec32_to_h20[p_spec] : std::clamp(p_spec, 0, 19));
         if (out_raw_regime20) *out_raw_regime20 = h20;
         out112[87 + h20] = 1.0f;
         return p_spec;
@@ -567,7 +778,14 @@ inline int classify_and_encode_v6(const Board& roller_b,
         : std::clamp(classify_contact_regime20_from_meta(post_b, roller_b, st), 0, 19);
     if (out_raw_regime20) *out_raw_regime20 = h20;
     out112[87 + h20] = 1.0f;
-    return map_contact20_to_spec(h20, n_cont_specs, op >= rp, (rp + op) >= 215);
+    const int deep_role = (n_cont_specs == 35 && h20 >= 17)
+        ? classify_deep_bg_role_fast(roller_b, post_b, h20, rp, op)
+        : 0;
+    const int spec_id = map_contact20_to_spec(h20, n_cont_specs, op >= rp, (rp + op) >= 215, deep_role);
+    if (n_cont_specs == 35 && spec_id >= 29) {
+        compute_deep_bg_extra32(roller_b, h20, out112 + CONT_GLOB_DIM);
+    }
+    return spec_id;
 }
 
 inline int classify_v6_regime(const Board& roller_b, const Board& post_b, int n_cont_specs = 8, int n_race_specs = 2) {
@@ -590,7 +808,10 @@ inline int classify_v6_regime(const Board& roller_b, const Board& post_b, int n_
         return (std::max(rp, op) <= 70) ? n_cont_specs : (n_cont_specs + 1);
     }
     const int h20 = std::clamp(hnfl_detail::classify_contact_regime20(post_b), 0, 19);
-    return map_contact20_to_spec(h20, n_cont_specs, op >= rp, (rp + op) >= 215);
+    const int deep_role = (n_cont_specs == 35 && h20 >= 17)
+        ? classify_deep_bg_role_fast(roller_b, post_b, h20, rp, op)
+        : 0;
+    return map_contact20_to_spec(h20, n_cont_specs, op >= rp, (rp + op) >= 215, deep_role);
 }
 
 struct SpecialistV6 {
@@ -725,7 +946,7 @@ struct SharedStemFp16 {
     {
         int emb_ids[28];
         const int ne = collect_active_emb_ids(post_b, emb_ids, out_bo4);
-        int kl[CONT_GLOB_DIM];
+        int kl[MAX_GLOB_DIM];
         int nk = 0;
         for (int k = 0; k < glob_dim; ++k) {
             if (glob[k] != 0.0f) kl[nk++] = k;
@@ -812,7 +1033,7 @@ struct SharedStemFp16 {
 #if defined(BGBOT_DCFN_AVX2)
         int emb_ids[28];
         const int ne = collect_active_emb_ids(post_b, emb_ids, nullptr);
-        int kl[CONT_GLOB_DIM];
+        int kl[MAX_GLOB_DIM];
         int nk = 0;
         for (int k = 0; k < glob_dim; ++k) {
             if (glob[k] != 0.0f) kl[nk++] = k;
@@ -978,8 +1199,8 @@ struct SharedStemFp16 {
             }
         }
 
-        int kl[CONT_GLOB_DIM];
-        float dv[CONT_GLOB_DIM];
+        int kl[MAX_GLOB_DIM];
+        float dv[MAX_GLOB_DIM];
         int nd = 0;
         for (int k = 0; k < glob_dim; ++k) {
             const float d = child_glob[k] - par_glob[k];
@@ -1097,7 +1318,13 @@ struct UnifiedDcfnV6 {
     bool has_outcomes78 = true;
     bool has_cubeless6 = true;
     bool has_ctx_res2 = false;
+    bool has_deep_bg_v63 = false;
+    bool has_deep_cube_v63 = false;
     bool use_vnni = false;
+    int deep_S = 160;
+    int deep_B = 96;
+    int deep_M = 128;
+    int deep_L = 2;
     int n_cont_specs = 8;
     int n_race_specs = 2;
     int n_cont_stems = 1;
@@ -1112,10 +1339,17 @@ struct UnifiedDcfnV6 {
 
     std::vector<SharedStemFp16> cont_stems;
     std::vector<SharedStemFp16> race_stems;
+    std::vector<SharedStemFp16> deep_cube_stems;
     std::vector<SpecialistV6> specs;
 
     inline int cont_stem_for_spec(int spec_id) const {
         if (n_cont_stems <= 1) return 0;
+        if (n_cont_specs == 35 && n_cont_stems == 20) {
+            const int s = std::clamp(spec_id, 0, 34);
+            if (s >= 29) return 14 + (s - 29);
+            const int h20 = k_spec35_to_h20[s];
+            return map_contact20_to_spec(h20, 16); // stems 0..13 identical to v6.2!
+        }
         if (n_cont_specs == 32) {
             const int h20 = k_spec32_to_h20[std::clamp(spec_id, 0, 31)];
             return map_contact20_to_spec(h20, n_cont_stems);
@@ -1143,13 +1377,35 @@ struct UnifiedDcfnV6 {
     void load_from_stream(std::ifstream& in, const DcfnV6Header& h) {
         hdr = h;
         use_vnni = has_avx_vnni_runtime();
-        has_outcomes78 = (h.flags & 1u) != 0;
-        has_cubeless6  = (h.flags & 2u) != 0;
-        has_ctx_res2   = (h.flags & 16u) != 0;
+        has_outcomes78  = (h.flags & 1u) != 0;
+        has_cubeless6   = (h.flags & 2u) != 0;
+        has_ctx_res2      = (h.flags & 16u) != 0;
+        has_deep_bg_v63   = (h.flags & 32u) != 0;
+        has_deep_cube_v63 = has_deep_bg_v63 && ((h.flags & 64u) != 0);
         const bool is_int8_file = (h.flags & 8u) != 0;
         const bool is_fp16_file = (h.flags & 4u) != 0;
         if (!is_int8_file && !is_fp16_file) {
             throw std::runtime_error("DCFN v6 expected INT8 (flags bit 3) or FP16 (flags bit 2) weights");
+        }
+        deep_S = static_cast<int>(h.cont_S);
+        deep_B = static_cast<int>(h.cont_B);
+        deep_M = static_cast<int>(h.cont_M);
+        deep_L = static_cast<int>(h.cont_L);
+        if (has_deep_bg_v63) {
+            uint32_t d_dims[4]{};
+            if (!in.read(reinterpret_cast<char*>(d_dims), sizeof(d_dims))) {
+                throw std::runtime_error("Unexpected EOF reading DCFN v6.3 deep specialist dims");
+            }
+            deep_S = static_cast<int>(d_dims[0]);
+            deep_B = static_cast<int>(d_dims[1]);
+            deep_M = static_cast<int>(d_dims[2]);
+            deep_L = static_cast<int>(d_dims[3]);
+            if (deep_S <= 0 || deep_S > MAX_S || (deep_S % 16) != 0 ||
+                deep_B <= 0 || deep_B > MAX_B || (deep_B % 16) != 0 ||
+                deep_M <= 0 || deep_M > MAX_M || (deep_M % 16) != 0 ||
+                deep_L <= 0 || deep_L > MAX_L) {
+                throw std::runtime_error("Unsupported DCFN v6.3 deep specialist dimensions");
+            }
         }
         n_cont_specs = static_cast<int>(h.n_cont_specs);
         n_race_specs = static_cast<int>(h.n_race_specs);
@@ -1158,7 +1414,7 @@ struct UnifiedDcfnV6 {
         n_cont_stems = (hdr_cs > 0) ? hdr_cs : 1;
         n_race_stems = (hdr_rs > 0) ? hdr_rs : 1;
         n_specs = n_cont_specs + n_race_specs;
-        total_specs = n_specs;
+        total_specs = n_specs + (has_deep_cube_v63 ? 6 : 0);
         G = static_cast<int>(h.gate_dim);
         G2 = 2 * G;
         E = static_cast<int>(h.n_experts);
@@ -1235,21 +1491,26 @@ struct UnifiedDcfnV6 {
 
         cont_stems.resize(static_cast<size_t>(n_cont_stems));
         for (int i = 0; i < n_cont_stems; ++i) {
-            load_stem(cont_stems[static_cast<size_t>(i)], static_cast<int>(h.cont_S), CONT_GLOB_DIM);
+            const bool is_deep_stem = has_deep_bg_v63 && (i >= 14);
+            load_stem(cont_stems[static_cast<size_t>(i)],
+                      is_deep_stem ? deep_S : static_cast<int>(h.cont_S),
+                      is_deep_stem ? DEEP_GLOB_DIM : CONT_GLOB_DIM);
         }
         race_stems.resize(static_cast<size_t>(n_race_stems));
         for (int i = 0; i < n_race_stems; ++i) {
             load_stem(race_stems[static_cast<size_t>(i)], static_cast<int>(h.race_S), RACE_GLOB_DIM);
         }
 
-        specs.resize(static_cast<size_t>(n_specs));
-        for (int i = 0; i < n_specs; ++i) {
-            const bool is_race_sp = (i >= n_cont_specs);
-            auto& sp = specs[static_cast<size_t>(i)];
-            sp.S = static_cast<int>(is_race_sp ? h.race_S : h.cont_S);
-            sp.B = static_cast<int>(is_race_sp ? h.race_B : h.cont_B);
-            sp.M = static_cast<int>(is_race_sp ? h.race_M : h.cont_M);
-            sp.L = static_cast<int>(is_race_sp ? h.race_L : h.cont_L);
+        const int total_loaded_specs = n_specs + (has_deep_cube_v63 ? 6 : 0);
+        if (total_loaded_specs > MAX_SPECS) {
+            throw std::runtime_error("DCFN v6 total specs exceed MAX_SPECS");
+        }
+        specs.resize(static_cast<size_t>(total_loaded_specs));
+        auto load_one_spec = [&](SpecialistV6& sp, int s_dim, int b_dim, int m_dim, int l_cnt) {
+            sp.S = s_dim;
+            sp.B = b_dim;
+            sp.M = m_dim;
+            sp.L = l_cnt;
             sp.F = sp.S + sp.B;
             sp.G = G;
             sp.E = E;
@@ -1296,7 +1557,35 @@ struct UnifiedDcfnV6 {
                 sp.b_out78.allocate(OUT_PADDED);
                 std::memcpy(sp.b_out78.ptr, tmp_f32.data(), OUT_CLASSES * sizeof(float));
             }
+        };
+
+        for (int i = 0; i < n_specs; ++i) {
+            const bool is_race_sp = (i >= n_cont_specs);
+            const bool is_deep_sp = has_deep_bg_v63 && (!is_race_sp) && (i >= 29);
+            load_one_spec(
+                specs[static_cast<size_t>(i)],
+                is_race_sp ? static_cast<int>(h.race_S) : (is_deep_sp ? deep_S : static_cast<int>(h.cont_S)),
+                is_race_sp ? static_cast<int>(h.race_B) : (is_deep_sp ? deep_B : static_cast<int>(h.cont_B)),
+                is_race_sp ? static_cast<int>(h.race_M) : (is_deep_sp ? deep_M : static_cast<int>(h.cont_M)),
+                is_race_sp ? static_cast<int>(h.race_L) : (is_deep_sp ? deep_L : static_cast<int>(h.cont_L)));
         }
+        deep_cube_stems.clear();
+        if (has_deep_cube_v63) {
+            deep_cube_stems.resize(6);
+            for (int k = 0; k < 6; ++k) {
+                load_stem(deep_cube_stems[static_cast<size_t>(k)], deep_S, DEEP_GLOB_DIM);
+            }
+            for (int k = 0; k < 6; ++k) {
+                load_one_spec(specs[static_cast<size_t>(n_specs + k)], deep_S, deep_B, deep_M, deep_L);
+            }
+        }
+    }
+
+    inline int deep_bg_child_pin_v63(const Board& mover_board) const {
+        if (!has_deep_bg_v63) return -1;
+        const Board par_opp_b = flip(mover_board);
+        const int ps = classify_v6_regime(par_opp_b, mover_board, n_cont_specs, n_race_specs);
+        return (ps >= 29 && ps < n_cont_specs) ? (100 + ps) : -1;
     }
 
     inline int classify_board_v6(const Board& roller_b,
@@ -1582,7 +1871,7 @@ struct UnifiedDcfnV6 {
     struct SpecialistScratchV6 {
         alignas(64) float p0_1row[MAX_S2];
         alignas(64) float h0_1row[MAX_S];
-        alignas(64) float g112_1row[CONT_GLOB_DIM];
+        alignas(64) float g112_1row[MAX_GLOB_DIM];
         alignas(64) float b_buf[CHUNK_V6 * MAX_B];
         alignas(64) float zb_buf[CHUNK_V6 * MAX_M2];
         alignas(64) float gb_buf[CHUNK_V6 * MAX_M];
@@ -1666,7 +1955,8 @@ struct UnifiedDcfnV6 {
     inline void encode_single_board_summary(const Board& roller_b,
                                             const Board& post_b,
                                             BoardSummaryV6& sum,
-                                            int pinned_cont_regime20 = -1) const
+                                            int pinned_cont_regime20 = -1,
+                                            bool use_deep_cube = false) const
     {
         auto& sc = tls_scratch_v6();
         bool contact_free = false;
@@ -1676,6 +1966,10 @@ struct UnifiedDcfnV6 {
         std::memcpy(sum.phase16, sc.g112_1row, PHASE_DIM * sizeof(float));
         if (contact_free) {
             race_stem_for(sum.spec_id).compute_h0_direct(post_b, sc.g112_1row, sc.h0_1row);
+        } else if (use_deep_cube && has_deep_cube_v63 && sum.spec_id >= 29 && sum.spec_id < 35) {
+            const int loc = sum.spec_id - 29;
+            deep_cube_stems[static_cast<size_t>(loc)].compute_h0_direct(post_b, sc.g112_1row, sc.h0_1row);
+            sum.spec_id = static_cast<int16_t>(n_specs + loc);
         } else {
             cont_stem_for(sum.spec_id).compute_h0_direct(post_b, sc.g112_1row, sc.h0_1row);
         }

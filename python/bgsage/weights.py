@@ -23,13 +23,15 @@ from typing import Any
 MODELS: dict[str, dict[str, Any]] = {
     "stage13": {
         # Stage 13 (experimental) — Single-file Hard-Routed Multi-Stem AVX-VNNI
-        # INT8 Direct Cubeful Engine (15.37 MB total, zero BearoffDB at runtime):
-        #   - sl_s13_cubeful.dcfn (.dcfn v6, 16 Contact FP16 NNUE stems S=160 +
-        #     2 Pure-Race FP16 NNUE stems S=128 + 34 INT8 VNNI specialist trunks:
-        #     32 race-lead/stage-split contact B=96/M=128/L=2 + 2 race B=64/M=96/L=2
-        #     -> Context-Factored ReGLU direct cubeful readout G=32, E=16, Rh=32 +
-        #     78-way settled cube 1..32+ x owner x pass/bearoff x outcome simplex +
-        #     read-only 6-class masked cubeless probability head).
+        # INT8 Direct Cubeful Engine (22.88 MB total, zero BearoffDB at runtime):
+        #   - sl_s13_cubeful.dcfn (.dcfn v6.3, flags |= 32|64: 14 standard Contact
+        #     FP16 NNUE stems S=160 + 2 Pure-Race FP16 NNUE stems S=128 + 6 role-
+        #     asymmetric Deep-BG checker stems/trunks (specs 29..34, glob144) +
+        #     6 decoupled Deep-BG 1P cube stems/trunks (specs 37..42, glob144):
+        #     29 frozen standard contact + 6 deep-BG checker + 2 race + 6 deep-BG
+        #     cube trunks -> Context-Factored ReGLU direct cubeful readout
+        #     G=32, E=16, Rh=32 + 78-way settled cube 1..32+ x owner x pass/bearoff
+        #     x outcome simplex + read-only 6-class masked cubeless head).
         "hidden": (160,),
         "files": ("sl_s13_cubeful.dcfn",),
         "plans": "direct_cubeful",
