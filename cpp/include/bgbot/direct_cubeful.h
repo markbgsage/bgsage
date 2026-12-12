@@ -3443,6 +3443,46 @@ private:
         }
     }
 
+    // Primary-state values within this of the best count as tied for the shared pick.
+    static constexpr float V45_PICK_TIE_EPS = 1e-6f;
+
+    // Slot sl's 1-ply value (mover's equity) for candidate uid of a v6 node, read
+    // from the summary every live candidate keeps; cached in slot_uid_eq.
+    float v6_slot_value_1ply(V45NodeState& st, int sl, int32_t uid) const {
+        const int n_uniq = static_cast<int>(st.uniq_post.size());
+        const size_t gidx = static_cast<size_t>(sl) * static_cast<size_t>(n_uniq) + static_cast<size_t>(uid);
+        if (st.slot_uid_done[gidx] == 1) return st.slot_uid_eq[gidx];
+        const CubeInfo& o_ci = st.slot_ci[sl];
+        float v = 0.0f;
+        const int aw = st.uniq_award[static_cast<size_t>(uid)];
+        if (aw != 0) {
+            if (st.uniq_over[static_cast<size_t>(uid)]) {
+                v = -dcfn_detail::award_equity_norm(aw, o_ci);
+            } else {
+                CubeInfo tk = o_ci;
+                tk.cube_value = 2 * o_ci.cube_value;
+                tk.owner = CubeOwner::OPPONENT;
+                v = -dcfn_detail::combine_nd_take_direct(
+                    dcfn_detail::award_equity_norm(aw, o_ci),
+                    dcfn_detail::award_equity_norm(aw, tk),
+                    o_ci).optimal_equity;
+            }
+        } else {
+            const auto& sum = st.v6_summaries[static_cast<size_t>(uid)];
+            auto& cctx = get_compiled_ctx_v6(o_ci, can_double(o_ci));
+            const float raw_v = v6_.eval_summary_for_ctx(
+                sum, cctx, o_ci,
+                dcfn_detail::outcome_structural_mask78,
+                dcfn_detail::owner_to_code,
+                static_cast<CubefulOutcomes*>(nullptr));
+            const auto bnds = dcfn_detail::structural_bounds(sum.limits, o_ci);
+            v = -((bnds.high - bnds.low <= 1e-6f) ? bnds.low : bnds.apply(raw_v));
+        }
+        st.slot_uid_eq[gidx] = v;
+        st.slot_uid_done[gidx] = 1;
+        return v;
+    }
+
     void pick_and_outcomes_v45_node(
         V45NodeState& st,
         CubefulOutcomes* out_outcomes,
@@ -3460,16 +3500,31 @@ private:
                 const int n_eval = c1 - c0;
 
                 int prim_best_c = 0;
+                float prim_best_v = -1e30f;
+                const size_t base_p = static_cast<size_t>(st.prim_sl) * static_cast<size_t>(n_uniq);
                 if (n_eval > 1) {
-                    float best_v = -1e30f;
-                    const size_t base_p = static_cast<size_t>(st.prim_sl) * static_cast<size_t>(n_uniq);
                     for (int c = 0; c < n_eval; ++c) {
                         const int32_t uid = st.roll_uids[static_cast<size_t>(c0 + c)];
                         const float v = st.slot_uid_eq[base_p + static_cast<size_t>(uid)];
-                        if (v > best_v) { best_v = v; prim_best_c = c; }
+                        if (v > prim_best_v) { prim_best_v = v; prim_best_c = c; }
                     }
                 }
                 const int32_t prim_uid = st.roll_uids[static_cast<size_t>(c0 + prim_best_c)];
+
+                // Candidates the primary cube state cannot tell apart. When the next
+                // mover has a cash in the primary state, every play is worth exactly
+                // the cash there, so the shared pick is the first candidate generated
+                // and can be a blunder in the other states (e.g. the DT branch, where
+                // the cube is turned and the play matters). Among such ties each other
+                // state picks by its own 1-ply value: equally good for the primary
+                // state, and right for that state.
+                int n_tied = 0;
+                if (is_v6_ && n_eval > 1 && !st.allow_bif_node) {
+                    for (int c = 0; c < n_eval; ++c) {
+                        const int32_t uid = st.roll_uids[static_cast<size_t>(c0 + c)];
+                        if (st.slot_uid_eq[base_p + static_cast<size_t>(uid)] >= prim_best_v - V45_PICK_TIE_EPS) ++n_tied;
+                    }
+                }
 
                 const bool allow_bif = (n_eval > 1) && st.allow_bif_node;
                 for (int s = 0; s < st.exp_cci; ++s) {
@@ -3491,6 +3546,14 @@ private:
                             sec_best_c = prim_best_c;
                         }
                         chosen_uid = st.roll_uids[static_cast<size_t>(c0 + sec_best_c)];
+                    } else if (n_tied > 1 && sl != st.prim_sl) {
+                        float best_v = -1e30f;
+                        for (int c = 0; c < n_eval; ++c) {
+                            const int32_t uid = st.roll_uids[static_cast<size_t>(c0 + c)];
+                            if (st.slot_uid_eq[base_p + static_cast<size_t>(uid)] < prim_best_v - V45_PICK_TIE_EPS) continue;
+                            const float v = v6_slot_value_1ply(st, sl, uid);
+                            if (v > best_v) { best_v = v; chosen_uid = uid; }
+                        }
                     }
                     st.roll_pick_uid[r][s] = chosen_uid;
 
