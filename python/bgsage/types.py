@@ -138,6 +138,7 @@ class CubeActionResult:
     cubeless_se: float | None = None  # Rollout cubeless standard error
     equity_nd_se: float | None = None  # Rollout ND cubeful standard error
     equity_dt_se: float | None = None  # Rollout DT cubeful standard error
+    equity_double_gap_se: float | None = None  # Rollout SE of equity_dt - equity_nd (paired, shared trials)
     details: dict | None = None  # 2-ply details {"nd": [...], "dt": [...]} (only when incl_2ply_details=True)
     outcomes_nd: Any | None = None       # 78-way IntuitiveCubefulAnalytics on ND branch
     outcomes_dt: Any | None = None       # 78-way IntuitiveCubefulAnalytics on DT/DB branch

@@ -3018,6 +3018,7 @@ RolloutStrategy::CubefulRolloutResult RolloutStrategy::cubeful_cube_decision(
     double sum_nd = 0, sum_nd_sq = 0;
     double sum_dt = 0, sum_dt_sq = 0;
     double sum_db = 0, sum_db_sq = 0;
+    double sum_nd_dt = 0, sum_nd_db = 0;  // cross terms: branch covariances
     std::array<double, NUM_OUTPUTS> sum_probs = {0,0,0,0,0};
     std::array<double, NUM_OUTPUTS> sum_probs_sq = {0,0,0,0,0};
     double sum_cl_eq = 0, sum_cl_eq_sq = 0;
@@ -3028,9 +3029,11 @@ RolloutStrategy::CubefulRolloutResult RolloutStrategy::cubeful_cube_decision(
         if (n_branches == 3) {
             double db = branch_equity[n_branches * t + 2];
             sum_db += db; sum_db_sq += db * db;
+            sum_nd_db += nd * db;
         }
         sum_nd += nd; sum_nd_sq += nd * nd;
         sum_dt += dt; sum_dt_sq += dt * dt;
+        sum_nd_dt += nd * dt;
 
         for (int k = 0; k < NUM_OUTPUTS; ++k) {
             double v = trial_cubeless[t].probs[k];
@@ -3054,6 +3057,8 @@ RolloutStrategy::CubefulRolloutResult RolloutStrategy::cubeful_cube_decision(
     result.dt_se = std::sqrt(var_dt / n_trials);
     result.db_equity = sum_db / n_trials;
     result.db_se = std::sqrt(std::max(0., sum_db_sq/n_trials - result.db_equity*result.db_equity)/n_trials);
+    result.nd_dt_cov = (sum_nd_dt / n_trials - result.nd_equity * result.dt_equity) / n_trials;
+    result.nd_db_cov = (sum_nd_db / n_trials - result.nd_equity * result.db_equity) / n_trials;
 
     // Cubeless: mean probs and SEs from the same trial games
     for (int k = 0; k < NUM_OUTPUTS; ++k) {
@@ -3290,6 +3295,7 @@ RolloutStrategy::CubefulRolloutResult RolloutStrategy::cubeful_cube_decision_bat
     double sum_nd = 0, sum_nd_sq = 0;
     double sum_dt = 0, sum_dt_sq = 0;
     double sum_db = 0, sum_db_sq = 0;
+    double sum_nd_dt = 0, sum_nd_db = 0;  // cross terms: branch covariances
     std::array<double, NUM_OUTPUTS> sum_probs = {0, 0, 0, 0, 0};
     std::array<double, NUM_OUTPUTS> sum_probs_sq = {0, 0, 0, 0, 0};
     double sum_cl_eq = 0, sum_cl_eq_sq = 0;
@@ -3368,6 +3374,8 @@ RolloutStrategy::CubefulRolloutResult RolloutStrategy::cubeful_cube_decision_bat
             sum_dt += dt; sum_dt_sq += dt * dt;
             double db = trial_results[t].db_equity;
             sum_db += db; sum_db_sq += db * db;
+            sum_nd_dt += nd * dt;
+            sum_nd_db += nd * db;
             for (int k = 0; k < NUM_OUTPUTS; ++k) {
                 double v = trial_results[t].cubeless.probs[k];
                 sum_probs[k] += v;
@@ -3405,6 +3413,8 @@ RolloutStrategy::CubefulRolloutResult RolloutStrategy::cubeful_cube_decision_bat
     result.dt_se = std::sqrt(var_dt / total_n);
     result.db_equity = sum_db / total_n;
     result.db_se = std::sqrt(std::max(0., sum_db_sq/total_n - result.db_equity*result.db_equity)/total_n);
+    result.nd_dt_cov = (sum_nd_dt / total_n - result.nd_equity * result.dt_equity) / total_n;
+    result.nd_db_cov = (sum_nd_db / total_n - result.nd_equity * result.db_equity) / total_n;
 
     for (int k = 0; k < NUM_OUTPUTS; ++k) {
         double mean_k = sum_probs[k] / total_n;
