@@ -3122,9 +3122,8 @@ private:
             }
         }
 
-        // PubEval's shortlist is sensitive to generation order in backgames.
-        // Keep the validated interior search budget for the specialised
-        // contact heads. Ordinary contact can screen the full legal set.
+        // Preserve the specialist cube branch policy independently of the
+        // current board's checker filter. A search can enter or leave a backgame.
         const bool specialist = specialist_root || (is_v6_ && st.v6_pinned_regime20 >= 13);
         st.allow_bif_node = (
             bif_policy_ == 2 ||
@@ -3161,8 +3160,8 @@ private:
         }
         st.keep_board_inputs = (!is_v6_) && any_unscheduled_sl;
 
-        const bool deep_interior = (!is_root_fixed) && !st.pre_race;
-        const int pf_thresh = deep_interior ? 5 : 999;
+        const bool use_pubeval = !is_root_fixed && !st.pre_race &&
+            !(is_v6_ && st.v6_pinned_regime20 >= 13);
         const int pf_keep = 4;
 
         static constexpr size_t DEDUP_SZ = 1024;
@@ -3195,7 +3194,7 @@ private:
                 continue;
             }
             const std::vector<Board>* eval_set = &tls_cands;
-            if (n_cand > pf_thresh) {
+            if (use_pubeval && n_cand > 5) {
                 const int nc = specialist ? std::min(n_cand, 64) : n_cand;
                 auto* sc = dcfn_detail::filter_scores(nc);
                 for (int c = 0; c < nc; ++c) {
@@ -3915,6 +3914,23 @@ private:
         }
     }
 
+    // Rank with the checker network, then resolve the next player's cube
+    // options explicitly. Classic backgames (25..28) reuse the same network.
+    // Containment and snake (29..32) have dedicated absolute-value heads.
+    // Keep the checker values for massive backgames (33/34) where replacing
+    // them increased PR. These indices are specific to the v6.3 model.
+    bool use_cube_horizon_v6(int spec) const {
+        return v6_.has_deep_cube_v63 && spec >= 25 && spec <= 32;
+    }
+
+    bool prepare_cube_horizon_v6(const Board& post, dcfn_v6::BoardSummaryV6& sum) const {
+        if (sum.spec_id >= v6_.n_specs) return true;  // Already converted for another slot.
+        if (!use_cube_horizon_v6(sum.spec_id)) return false;
+        if (sum.spec_id >= 29)
+            v6_.encode_single_board_summary(flip(post), post, sum, -1, /*use_deep_cube=*/true);
+        return true;
+    }
+
     void finish_v45_node(
         V45NodeState& st,
         const V45ChildSubtree* tasks,
@@ -3971,8 +3987,18 @@ private:
                     roll_val = award_to_tree_val(st.uniq_award[static_cast<size_t>(uid)], st.exp_aci[s]);
                 } else if (leaf_level) {
                     const size_t gidx = static_cast<size_t>(sl) * static_cast<size_t>(n_uniq) + static_cast<size_t>(uid);
-                    const float opp_opt = -st.slot_uid_eq[gidx];
-                    roll_val = branch_eq_to_tree_val(opp_opt, st.exp_aci[s]);
+                    constexpr uint8_t calibrated = 3;
+                    if (is_v6_ && !st.uniq_award[uid] && st.slot_uid_done[gidx] != calibrated) {
+                        auto& sum = st.v6_summaries[uid];
+                        // Picks are final for all rolls and cube slots. Reuse one
+                        // cube summary per selected board and one value per slot.
+                        if (prepare_cube_horizon_v6(st.uniq_post[uid], sum)) {
+                            st.slot_uid_eq[gidx] = -eval_cube_from_summary_v6(
+                                sum, st.slot_ci[sl], false).optimal_equity;
+                            st.slot_uid_done[gidx] = calibrated;
+                        }
+                    }
+                    roll_val = branch_eq_to_tree_val(-st.slot_uid_eq[gidx], st.exp_aci[s]);
                 } else {
                     const int32_t tid = st.roll_slot_task[r][s];
                     const int sub_k = st.roll_slot_subidx[r][s];
@@ -4028,9 +4054,7 @@ private:
         }
     }
 
-    // Dedicated Single-Barrier Global-LPT + Root-Pinned + 64B Lock-Free Seqlock 2-Ply Evaluator for DCFN v6:
-    //   - Root contact specialist pinning (matching Stage 12's pinned_nn): skips ~300 per-child regime20 calls
-    //     and keeps 100% of contact boards on ONE L1/L2-hot INT8 VNNI specialist (`all_same == true`).
+    // Dedicated 2-ply evaluator for DCFN v6. Route each child separately.
     //   - Global LPT shard scheduling via `multipy_parallel_run` across all roots (`for b in 0..bpr: for m in 0..n_roots`)
     //     so heavy doubles start immediately on all P-cores and light non-doubles balance the tail.
     //   - 2048-slot 64-byte (1 cache line) lock-free cross-thread seqlock endpoint memo table deduplicating
@@ -4119,6 +4143,7 @@ private:
             float eq_br[3]{};
             int16_t aw = 0;
             uint8_t is_ov = 0;
+            bool cube_horizon = false;
             int8_t pb8[26]{};
         };
         static_assert(sizeof(FastEpMemoSlot2P) == 64, "FastEpMemoSlot2P must fit in one 64B cache line");
@@ -4201,6 +4226,7 @@ private:
                 int16_t aw = 0;
                 uint8_t is_ov = 0;
                 uint8_t has_sum = 0;
+                bool cube_horizon = false;
                 int32_t live_k = -1;
                 float eq_br[3]{};
             };
@@ -4235,7 +4261,7 @@ private:
                 Board pf_buf[MOVE_PF_KEEP_2P];
                 const Board* eval_ptr = loc_raw.data();
                 int nc = n_raw;
-                if (!rb.pre_race && n_raw > MOVE_PF_THRESH_2P) {
+                if (!rb.pre_race && rb.root_regime20 < 13 && n_raw > MOVE_PF_THRESH_2P) {
                     auto* sc_pf = dcfn_detail::filter_scores(n_raw);
                     const int n_sc = n_raw;
                     for (int c = 0; c < n_sc; ++c) {
@@ -4283,6 +4309,7 @@ private:
                             const float e0 = mslot.eq_br[0], e1 = mslot.eq_br[1], e2 = mslot.eq_br[2];
                             const int16_t aw_read = mslot.aw;
                             const uint8_t ov_read = mslot.is_ov;
+                            const bool cube_horizon = mslot.cube_horizon;
                             int8_t pb_read[26];
                             std::memcpy(pb_read, mslot.pb8, 26);
                             mslot.seq.store(s1, std::memory_order_release);
@@ -4294,6 +4321,7 @@ private:
                                 if (same_b) {
                                     u.aw = aw_read;
                                     u.is_ov = ov_read;
+                                    u.cube_horizon = !aw_read && cube_horizon;
                                     u.has_sum = 0;
                                     u.live_k = -1;
                                     u.eq_br[0] = e0;
@@ -4338,6 +4366,7 @@ private:
                                 for (int b = 0; b < cci; ++b) mslot.eq_br[b] = u.eq_br[b];
                                 mslot.aw = u.aw;
                                 mslot.is_ov = u.is_ov;
+                                mslot.cube_horizon = false;
                                 for (int q = 0; q < 26; ++q) mslot.pb8[q] = static_cast<int8_t>(pb[q]);
                                 mslot.seq.store(cur + 2ULL, std::memory_order_release);
                             }
@@ -4397,6 +4426,7 @@ private:
                 for (int k = 0; k < n_live; ++k) {
                     auto& u = loc_uniq[static_cast<size_t>(loc_live_uids[static_cast<size_t>(k)])];
                     const auto& lsum = loc_live_sum[static_cast<size_t>(k)];
+                    u.cube_horizon = use_cube_horizon_v6(lsum.spec_id);
                     for (int b = 0; b < cci; ++b) {
                         const float raw_v = v6_.eval_summary_for_ctx(
                             lsum, *cctx_br[b], opp_br[b],
@@ -4417,6 +4447,7 @@ private:
                             for (int b = 0; b < cci; ++b) mslot.eq_br[b] = u.eq_br[b];
                             mslot.aw = 0;
                             mslot.is_ov = 0;
+                            mslot.cube_horizon = u.cube_horizon;
                             for (int q = 0; q < 26; ++q) mslot.pb8[q] = static_cast<int8_t>(u.pb[q]);
                             mslot.seq.store(cur + 2ULL, std::memory_order_release);
                         }
@@ -4491,6 +4522,26 @@ private:
 
                 for (int b = 0; b < cci; ++b) {
                     const auto& u = loc_uniq[static_cast<size_t>(pick_uid[b])];
+                    if (u.cube_horizon) {
+                        const auto cd = eval_cube_1ply_v6(flip(u.pb), opp_br[b], with_outcomes);
+                        const float rv = branch_eq_to_tree_val(cd.optimal_equity, opp_br[b]);
+                        const float mv = is_money ? -rv : (1.0f - rv);
+                        bd.sum_cf[b] += w * mv;
+                        if (details) {
+                            details->value[b][r] = mv;
+                            details->board[b][r] = u.pb;
+                            details->probs[b][r] = dcfn_detail::flip_cubeless_probs(cd.probs);
+                        }
+                        if (with_outcomes) {
+                            const auto fo = dcfn_detail::flip_outcomes(cd.outcomes_optimal);
+                            for (int q = 0; q < dcfn_detail::OUT_CLASSES; ++q) bd.acc_out[b].p[q] += w_norm * fo.p[q];
+                            if (b == 0 && want_cl) {
+                                const auto fc = dcfn_detail::flip_cubeless_probs(cd.probs);
+                                for (int q = 0; q < 5; ++q) bd.acc_cl[q] += w_norm * fc[q];
+                            }
+                        }
+                        continue;
+                    }
                     const float rv = u.is_ov
                         ? award_to_tree_val(u.aw, opp_br[b])
                         : branch_eq_to_tree_val(-u.eq_br[b], opp_br[b]);
@@ -4500,6 +4551,7 @@ private:
 
                 for (int b = 0; b < n_out_br; ++b) {
                     auto& u = loc_uniq[static_cast<size_t>(pick_uid[b])];
+                    if (u.cube_horizon) continue;
                     CubefulOutcomes opp_o{};
                     std::array<float, 5> opp_cl{};
                     if (details) details->board[b][r] = u.pb;
@@ -5741,8 +5793,14 @@ private:
         if (is_v6_) {
             dcfn_v6::BoardSummaryV6 sum{};
             v6_.encode_single_board_summary(opp_b, post_b, sum);
+            const bool cube_horizon = prepare_cube_horizon_v6(post_b, sum);
             for (int k = 0; k < exp_cci; ++k) {
                 if (exp_aci[k].cube_value <= 0) { out_cf[k] = 0.f; continue; }
+                if (cube_horizon) {
+                    const auto cd = eval_cube_from_summary_v6(sum, exp_aci[k], false);
+                    out_cf[k] = branch_eq_to_tree_val(cd.optimal_equity, exp_aci[k]);
+                    continue;
+                }
                 auto& cctx = get_compiled_ctx_v6(exp_aci[k], can_double(exp_aci[k]));
                 const float raw_v = v6_.eval_summary_for_ctx(
                     sum, cctx, exp_aci[k],
@@ -5992,6 +6050,9 @@ private:
             }
         };
 
+        // Classic, containment, snake and massive backgames (13..19)
+        // need the actual 1P score of every legal move before shortlisting.
+        const bool backgame = root_regime20 >= 13;
         static constexpr int MOVE_PF_THRESH_RO = 16;
         static constexpr int MOVE_PF_KEEP_RO   = 15;
 
@@ -6012,7 +6073,7 @@ private:
             Board pf_buf[MOVE_PF_KEEP_RO];
             const Board* eval_ptr = tls_cands.data();
             int nc = n_raw;
-            if (n_raw > MOVE_PF_THRESH_RO) {
+            if (!backgame && n_raw > MOVE_PF_THRESH_RO) {
                 auto* sc_pf = dcfn_detail::filter_scores(n_raw);
                 const int n_sc = n_raw;
                 for (int c = 0; c < n_sc; ++c) {
@@ -6086,10 +6147,8 @@ private:
 
         // Zero-copy L1-resident 32-board stack-tiled trunk + multi-context readout!
         // The fan also selects checker plays and can supply a 2P cube search.
-        // In two-anchor backgames a move that breaks an anchor may leave the
-        // parent's specialist. Route all candidates before taking the top two:
-        // a pinned score can otherwise bypass the deeper search entirely.
-        const bool backgame = root_regime20 >= 13 && root_regime20 <= 16;
+        // Breaking an anchor or a prime can change specialists. Use the
+        // resulting board's specialist before testing the top-two gap.
         const int n_uniq = static_cast<int>(tls_uniq_pb.size());
         if (n_uniq > 0) {
             if (static_cast<int>(tls_eq.size()) < n_uniq * n_ctx) {
@@ -6253,7 +6312,7 @@ private:
         if (out_vr2p) out_vr2p->valid = false;
         const Board post_b = flip(cur_b);
         dcfn_v6::BoardSummaryV6 sum{};
-        v6_.encode_single_board_summary(cur_b, post_b, sum);
+        v6_.encode_single_board_summary(cur_b, post_b, sum, -1, /*use_deep_cube=*/true);
         if (out_sum) *out_sum = sum;
 
         const int award = dcfn_detail::exact_board_award(cur_b);
@@ -6324,7 +6383,10 @@ private:
         }
 
         float eq_q[6]{};
-        if (ply == 2 && n_q <= 4) {
+        // The fast fan returns checker scores for variance reduction.
+        // Backgame cube searches need the calibrated leaves of regular 2P.
+        const bool backgame = use_cube_horizon_v6(sum.spec_id) || sum.spec_id >= v6_.n_specs;
+        if (ply == 2 && n_q <= 4 && !backgame) {
             if (out_vr2p && !is_leaf) {
                 const int sel_q = (alive_for_vr && alive_for_vr[0] && nd_slot[0] >= 0) ? nd_slot[0] : 0;
                 eval_v6_21rolls_multi_ctx(

@@ -435,6 +435,77 @@ def test_stage13_record_paths_replay_seed_and_basis():
     assert np.abs(first["luck_cl"][opening].sum(axis=0)).max() < 1e-9
 
 
+def test_stage13_snake_2ply_uses_full_checker_set():
+    # Many rolls here have dozens of candidates. PubEval discards good
+    # priming plays before S13 can rank them.
+    one = BgBotAnalyzer(weights=WeightConfig.from_model("stage13"), eval_level="1ply")
+    two = BgBotAnalyzer(weights=WeightConfig.from_model("stage13"), eval_level="2ply")
+    details = two.cube_action(SNAKE, incl_2ply_details=True).details["nd"]
+    assert len(details) == 21
+    for row in details:
+        plays = one.checker_play(SNAKE, row["die1"], row["die2"]).moves
+        picked = next(m for m in plays if m.board == row["board"])
+        assert picked.equity == pytest.approx(plays[0].equity, abs=2e-6)
+
+
+def test_stage13_snake_rollout_fan_matches_checker_ranking():
+    one = BgBotAnalyzer(weights=WeightConfig.from_model("stage13"), eval_level="1ply")
+    az = BgBotAnalyzer(weights=WeightConfig.from_model("stage13"), eval_level="rollout",
+                       decision_ply=1, n_trials=36, seed=42, parallel_threads=4)
+    rec = az.record_paths(SNAKE)
+    for i in rec["step_offset"]:
+        moves = one.checker_play(SNAKE, *map(int, rec["dice"][i])).moves
+        picked = next(m for m in moves if m.board == rec["board_after"][i].tolist())
+        assert picked.equity == pytest.approx(moves[0].equity, abs=2e-6)
+        assert rec["cand_equity"][rec["cand_offset"][i]] == pytest.approx(picked.equity, abs=2e-6)
+
+
+def test_stage13_snake_search_values_selected_boards_with_cube_heads():
+    # After 22/16 18/16 every reply leaves a snake. Most are forced.
+    post = SNAKE.copy()
+    post[22] -= 1
+    post[18] -= 1
+    post[16] += 2
+    trapped = flip_board(post)
+    one, two, three, four = [
+        BgBotAnalyzer(weights=WeightConfig.from_model("stage13"), eval_level=f"{ply}ply", parallel_threads=4)
+        for ply in range(1, 5)
+    ]
+    cd = two.cube_action(trapped, incl_2ply_details=True)
+    expected = [0., 0., 0.]
+    for row in cd.details["nd"]:
+        holder = flip_board(row["board"])
+        weight = (1 if row["die1"] == row["die2"] else 2) / 36
+        for i, az in enumerate((one, two, three)):
+            value = -az.cube_action(holder).optimal_equity
+            if i == 0:
+                assert row["cubeful_equity"] == pytest.approx(value, abs=2e-6)
+            expected[i] += weight * value
+    for i, az in enumerate((two, three, four)):
+        assert az.cube_action(trapped).equity_nd == pytest.approx(expected[i], abs=2e-5)
+        # One stratified half-move reaches the same selected boards.
+        rollout = BgBotAnalyzer(weights=WeightConfig.from_model("stage13"), eval_level="rollout",
+                                decision_ply=1, n_trials=36, truncation_depth=1,
+                                truncation_ply=i + 1, parallel_threads=4)
+        assert rollout.cube_action(trapped).equity_nd == pytest.approx(expected[i], abs=2e-5)
+    _assert_valid_outcomes78(cd.outcomes_nd)
+    batch = batch_cube_action([dict(board=trapped)] * 3, weights=WeightConfig.from_model("stage13"),
+                              eval_level="2ply", n_threads=4)
+    for r in batch:
+        assert r.equity_nd == pytest.approx(cd.equity_nd, abs=2e-6)
+        assert r.outcomes_nd.probs78 == pytest.approx(cd.outcomes_nd.probs78, abs=2e-6)
+
+
+def test_stage13_classic_backgame_horizon_resolves_cube_option():
+    board = flip_board([0, 0, 0, 0, 0, 1, 2, 3, 2, 0, 0, 0, -2, 3, 0, -1, 0, 0, -2, -3, -3, -4, 2, 0, 2, 0])
+    one = BgBotAnalyzer(weights=WeightConfig.from_model("stage13"), eval_level="1ply")
+    two = BgBotAnalyzer(weights=WeightConfig.from_model("stage13"), eval_level="2ply")
+    cd = two.cube_action(board, incl_2ply_details=True)
+    for row in cd.details["nd"]:
+        next_cube = one.cube_action(flip_board(row["board"]))
+        assert row["cubeful_equity"] == pytest.approx(-next_cube.optimal_equity, abs=2e-6)
+
+
 @pytest.mark.parametrize("reply", [False, True])
 def test_stage13_backgame_fan_scores_anchor_breaks_as_contact(reply):
     # In a 3-1 backgame the pinned fan used to prefer 22/16 7/3 by > .03,
