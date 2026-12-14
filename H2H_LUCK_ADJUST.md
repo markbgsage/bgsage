@@ -341,6 +341,14 @@ the time spent waiting on the GNUbg subprocess. The worker CPU counters cover
 only the H2H worker processes, and the CPU speedup field is `null` for these
 games. GNUbg itself is an optional system installation. [GNU Backgammon manual](https://www.gnu.org/software/gnubg/manual/gnubg.html)
 
+Python callers can replace the CLI with their own GNUbg engine binding by
+passing `gnubg_policy_factory=` to `run_head_to_head`. The factory is called
+once per game process with the seat's level and returns a policy offering the
+same `checker_play` and `cube_action` calls as the CLI adapter. It must be
+picklable, because worker processes receive it. An optional `info` dictionary
+on the factory is reported under `gnubg`. The factory cannot be combined with
+`--gnubg-cli`.
+
 ## Run one-point matches
 
 Use `--match-length 1` (Python API `match_length=1`) with Sage, GNUbg and XG.

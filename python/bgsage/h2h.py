@@ -124,11 +124,14 @@ class _LuckScorer:
 
 class _GameRunner:
     def __init__(self, player_a, player_b, config, beta, bot_a="sage", bot_b="sage", gnubg_cli=None,
-                 model_a=None, model_b=None, reference_model=None, *, xg_policy=None):
+                 model_a=None, model_b=None, reference_model=None, gnubg_policy_factory=None, *,
+                 xg_policy=None):
         def create_player(bot, level, model):
             if bot == "xg":
                 return xg_policy
             if bot == "gnubg":
+                if gnubg_policy_factory is not None:
+                    return gnubg_policy_factory(level)
                 return GnuBgPolicy(level, gnubg_cli)
             if bot == "puretd":
                 from .puretd import PureTDPolicy
@@ -317,7 +320,7 @@ def run_head_to_head(
     bot_b: str = "sage", model_a: str | None = None, model_b: str | None = None,
     reference_model: str | None = None, gnubg_cli: str | None = None,
     xg_profile: str | None = None, xg_exe: str | None = None, xg_template: str | None = None,
-    xg_session_factory=None,
+    xg_session_factory=None, gnubg_policy_factory=None,
     match_length: int = 0,
     start_board: tuple[int, ...] | list[int] | None = None,
     first_roll: tuple[int, int] | list[int] | None = None,
@@ -380,7 +383,13 @@ def run_head_to_head(
     alternate_openers = config.start_board is not None
     external_bot = bot_a != "sage" or bot_b != "sage"
     gnubg = None
-    if "gnubg" in (bot_a, bot_b):
+    if gnubg_policy_factory is not None:
+        if "gnubg" not in (bot_a, bot_b) or not callable(gnubg_policy_factory):
+            raise ValueError("A GNUbg policy factory requires a GNUbg player and a callable")
+        if gnubg_cli is not None:
+            raise ValueError("--gnubg-cli cannot be combined with a GNUbg policy factory")
+        gnubg = dict(getattr(gnubg_policy_factory, "info", {}))
+    elif "gnubg" in (bot_a, bot_b):
         gnubg_cli = resolve_gnubg_cli(gnubg_cli)
         gnubg = {"executable": gnubg_cli, "version": gnubg_version(gnubg_cli),
                  "executable_sha256": sha256(Path(gnubg_cli).read_bytes()).hexdigest()}
@@ -389,7 +398,7 @@ def run_head_to_head(
     jobs = _game_schedule(seed, games, alternate_openers=alternate_openers,
                           start_board_perspective=start_board_perspective)
     args = (player_a, player_b, config, beta, bot_a, bot_b, gnubg_cli,
-            model_a, model_b, reference_model)
+            model_a, model_b, reference_model, gnubg_policy_factory)
     xg = None
     if uses_xg:
         records, xg = play_xg_games(

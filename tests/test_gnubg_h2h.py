@@ -78,3 +78,49 @@ def test_gnubg_one_point_matches(gnubg_cli):
     for game in result["games"]:
         assert game["cube_at_end"] == 1 and game["termination"] == "bearoff"
         assert game["raw_points"] == (1 if game["winner"] == 1 else -1)
+
+
+class _FirstLegalPolicy:
+    """Stand-in for an injected GNUbg engine: first legal play, never doubles."""
+
+    def checker_play(self, board, die1, die2, cube_value=1, cube_owner="centered", **rules):
+        from types import SimpleNamespace
+        return SimpleNamespace(moves=[SimpleNamespace(board=possible_moves(board, die1, die2)[0])])
+
+    def cube_action(self, board, cube_value=1, cube_owner="centered", **rules):
+        from types import SimpleNamespace
+        return SimpleNamespace(should_double=False, should_take=True)
+
+
+class _Factory:
+    info = {"engine": "fake", "version": "test"}
+
+    def __init__(self):
+        self.levels = []
+
+    def __call__(self, level):
+        self.levels.append(level)
+        return _FirstLegalPolicy()
+
+
+@pytest.mark.parametrize("workers", [1, 2])
+def test_gnubg_policy_factory_replaces_the_cli(monkeypatch, workers):
+    import bgsage.h2h as h2h
+
+    def no_cli(*args, **kwargs):
+        raise AssertionError("the CLI must not be used with a policy factory")
+    monkeypatch.setattr(h2h, "resolve_gnubg_cli", no_cli)
+    factory = _Factory()
+    report = run_head_to_head(player_a="1P", bot_b="gnubg", player_b="2P", games=2, seed=7,
+                              workers=workers, gnubg_policy_factory=factory)
+    assert report["gnubg"] == {"engine": "fake", "version": "test"}
+    assert report["game_count"] == 2
+    if workers == 1:
+        assert factory.levels == ["2ply"]
+
+
+def test_gnubg_policy_factory_validation():
+    with pytest.raises(ValueError, match="requires a GNUbg player"):
+        run_head_to_head(games=2, gnubg_policy_factory=_Factory())
+    with pytest.raises(ValueError, match="cannot be combined"):
+        run_head_to_head(bot_b="gnubg", games=2, gnubg_cli="x", gnubg_policy_factory=_Factory())
