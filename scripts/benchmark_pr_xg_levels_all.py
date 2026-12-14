@@ -35,7 +35,7 @@ sys.path.insert(0, str(_SCRIPT_DIR))
 import benchmark_money as bm  # noqa: E402
 import xg_batch_common as xbc  # noqa: E402
 
-XG_LEVELS = [("ply3", "XG 3-ply"), ("ply4", "XG 4-ply"), ("roller", "XG Roller"),
+XG_LEVELS = [("ply1", "XG 1-ply"), ("ply2", "XG 2-ply"), ("ply3", "XG 3-ply"), ("ply4", "XG 4-ply"), ("roller", "XG Roller"),
              ("rollerplus", "XG Roller+"), ("rollerpp", "XG Roller++")]
 
 
