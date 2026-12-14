@@ -30,6 +30,9 @@
 
 #include "dcfn_v5_funnel.h"
 
+#include <cstdint>
+#include <cstring>
+
 // GCC compiles `_mm256_dpbusd_avx_epi32` only where AVX-VNNI is enabled for the
 // enclosing function.  The CPU build's flags (`-mavx2 -mfma -mf16c`) do NOT define
 // __AVXVNNI__, so without this every GCC build -- the Linux production images and the

@@ -8,6 +8,9 @@
 
 #include "dcfn_v4_unified.h"
 
+#include <cstdint>
+#include <cstring>
+
 namespace bgbot {
 
 struct DcfnV5Header {
