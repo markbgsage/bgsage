@@ -73,12 +73,9 @@ sdist.exclude = [
 # anchored to the repo root and cannot match copies under .claude/worktrees/.
 sdist.include = [
     "data/bearoff_1sided.db",
-    "models/sl_s9_*.weights.best",
-    "models/sl_s11_*.weights.best",
-    "models/sl_s11r_*.weights.best",
-    "models/sl_s11r3_*.weights.best",
-    "models/sl_s12_*.hnfl",
-    "models/sl_s13_*.dcfn",
+    # Only the production model (stage13). The historical comparison models stay
+    # in git but are not packaged -- see the note in CMakeLists.txt.
+    "models/sl_s13_cubeful.dcfn",
 ]
 
 # ---------------------------------------------------------------------------
