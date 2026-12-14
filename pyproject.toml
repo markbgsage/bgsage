@@ -106,3 +106,14 @@ archs = ["x86_64", "arm64"]
 
 [tool.cibuildwheel.windows]
 archs = ["AMD64"]
+
+# C++17 aligned new/delete -- which std::make_unique emits for the over-aligned
+# Scratch and V4DepthScratch types in direct_cubeful.h -- is only available from
+# macOS 10.13, and cibuildwheel's default deployment target for the x86_64 wheels
+# is older than that, so AppleClang refuses to build them.  The arm64 wheels
+# already default to 11.0 and were unaffected, which is why only x86_64 failed;
+# scope the bump to x86_64 rather than setting it for all of macOS, since an
+# arm64 build cannot target a release older than 11.0.
+[[tool.cibuildwheel.overrides]]
+select = "*-macosx_x86_64"
+environment = { MACOSX_DEPLOYMENT_TARGET = "10.13" }
