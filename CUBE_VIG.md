@@ -1,5 +1,7 @@
 # S11 one-ply cube vig
 
+This applies to the S11 models (and Stage 12). The production model, Stage 13 (`stage13`), values cubeful equity directly and uses no cube vig.
+
 Cube vig is the cubeful value of a position minus its cubeless value, in units of the current cube. Select the estimator per S11 analyzer. The same setting is available on the batch APIs.
 
 Choose `branch_net` (default), `ridge`, or `janowski`. Older models support only Janowski, which stays their default. The branch network is the five-epoch model selected by validation after S11 began bounding its cubeless probabilities. On the original 4,000-turn benchmark with Jacoby and beavers, vig RMSE was 0.02147 for the branch network, 0.02428 for ridge and 0.02951 for the Janowski parameters in use at the time. [Refreshed model comparison](experiments/cube_vig/BOUNDED_REFIT.md)

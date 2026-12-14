@@ -22,7 +22,7 @@ from typing import Any
 
 MODELS: dict[str, dict[str, Any]] = {
     "stage13": {
-        # Stage 13 (experimental) — Single-file Hard-Routed Multi-Stem AVX-VNNI
+        # Stage 13 (THE production model since 2026-12-12) — Single-file Hard-Routed Multi-Stem AVX-VNNI
         # INT8 Direct Cubeful Engine (22.88 MB total, zero BearoffDB at runtime):
         #   - sl_s13_cubeful.dcfn (.dcfn v6.3, flags |= 32|64: 14 standard Contact
         #     FP16 NNUE stems S=160 + 2 Pure-Race FP16 NNUE stems S=128 + 6 role-
@@ -37,7 +37,8 @@ MODELS: dict[str, dict[str, Any]] = {
         "plans": "direct_cubeful",
     },
     "stage12": {
-        # Stage 12 — 2-file Dual-Stem HybridNNUE-Funnel architecture (4.96 MB
+        # Stage 12 (production 2026-12-09 to 2026-12-12, superseded by Stage 13)
+        # — 2-file Dual-Stem HybridNNUE-Funnel architecture (4.96 MB
         # total vs 7.89 MB S11R3, L3-cache resident): sl_s12_purerace.hnfl
         # (S=64, B=16, 1 ResReGLU block, 6 O(1) race globals) + HNF2 dual-stem
         # sl_s12_contact_20h.hnfl:
@@ -84,7 +85,7 @@ MODELS: dict[str, dict[str, Any]] = {
                            "sl_s11_bg_massive.weights.best"],
     },
     "stage11r": {
-        # S11R2 (the production model until 2026-12-08, superseded by S11R3,
+        # S11R2 (production until 2026-12-08, superseded by S11R3,
         # "stage11r3") — Stage 11 with its seven
         # specialists retrained on Stage-11-played targets (5,184 paths, 3-ply
         # then 2-ply, never 1-ply; the "s11v2" piles), each by its installed
@@ -106,7 +107,8 @@ MODELS: dict[str, dict[str, Any]] = {
                            "sl_s11r_bg_massive.weights.best"],
     },
     "stage11r3": {
-        # S11R3 (THE production model since 2026-12-08) — S11R2 with its nets that
+        # S11R3 (production 2026-12-08 to 2026-12-09, superseded by Stage 12)
+        # — S11R2 with its nets that
         # were retrained on rollouts S11R2 played swapped in. Every such
         # retraining goes into this entry's overrides, not into a new model.
         # So far: net 05 (att_race), the Stage 8 net retrained per

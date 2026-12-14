@@ -252,7 +252,8 @@ round 1 in 10 minutes (holdout ER 29.35 -> 20.69), round 2 in 14 (holdout, which
 includes continuation rows, 26.43 -> 22.75). Round 2's net is installed as
 `models/sl_s11r3_att_race.weights.best` and registered as **`stage11r3`** (S11R3): S11R2
 with only net 05 replaced. `PRODUCTION_MODEL` stayed `stage11r` until S11R3 (with net 00
-retrained too) was promoted on 2026-12-08.
+retrained too) was promoted on 2026-12-08. Stage 12 replaced it on 2026-12-09 and
+Stage 13 (`stage13`) has been the production model since 2026-12-12.
 
 The benchmark, all 20,000 positions (identical on the Dec 2 engine and the Sep 6 one):
 

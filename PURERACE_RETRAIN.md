@@ -240,7 +240,8 @@ not. **r1 is installed** as `models/sl_s11r3_purerace.weights.best` in `stage11r
 overrides (Mark's call: h200 doubles the cost of every race evaluation, and short races
 are mostly valued by the bearoff database in practice; note the benchmark's 1-30 bucket
 already excludes positions the database covers). `stage11r3` differs from `stage11r`
-in nets 00 and 05 only, and became the production model on 2026-12-08. h200 stays on disk, untracked, at
+in nets 00 and 05 only, and was the production model from 2026-12-08 until Stage 12
+replaced it on 2026-12-09 (Stage 13, `stage13`, has been production since 2026-12-12). h200 stays on disk, untracked, at
 `models/s11_diag/sl_purerace_h200.weights.best`.
 
 Next: the head to head against XG 1-ply on seed 2026120501, under new cohort names.

@@ -309,7 +309,10 @@ decision, with or without per-roll details, uses the roller's pre-roll board.
 The public post-move probability entry does not supply a root pin. Race positions retain race routing, and bearoff
 lookups precede neural routing.
 
-The production `stage11` configuration has a 100-hidden-unit race net
+The `stage11` family's configuration (production through S11R3, until
+2026-12-09; the production model is now Stage 13, `stage13`, whose
+direct cubeful engine does its own routing in `direct_cubeful.h`) has a
+100-hidden-unit race net
 (index 0) and 400-hidden-unit contact nets. For a contact board, routing
 checks for a snake (22), containment game (21) and massive backgame (23),
 in that order. Otherwise it classifies both players' game plans, reusing

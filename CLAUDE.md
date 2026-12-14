@@ -129,10 +129,17 @@ all scripts and the analyzer use by default. It is defined in one place:
 
 ```python
 # python/bgsage/weights.py
-PRODUCTION_MODEL: str = "stage11r3"   # ← change this line to promote a new model
+PRODUCTION_MODEL: str = "stage13"   # ← change this line to promote a new model
 ```
 
-The `MODELS` registry maps model names to their hidden sizes and weight file patterns:
+**Stage 13 (`stage13`) is the production model** (since 2026-12-12): a single-file
+direct cubeful engine, described in "Stage 13 (S13)" near the end of this file.
+Before it: S11R3 (`stage11r3`, 2026-12-08 to 12-09), then Stage 12 (`stage12`,
+2026-12-09 to 12-12). Every other entry in the registry is kept for comparison.
+
+The `MODELS` registry maps model names to their hidden sizes and weight files (the
+snippet shows the classic 5-NN entries; newer ones name their files with `files` or
+`extra_backgame` and their strategy type with `plans`):
 
 ```python
 MODELS = {
@@ -169,7 +176,8 @@ python scripts/run_full_benchmark.py --model stage3
 **IMPORTANT: When writing scripts or code that needs checker play or cube action
 analysis without targeting a specific model, always use `BgBotAnalyzer` from
 `bgsage`.** This is the standard model-independent Python interface — it
-abstracts away whether the production model is a 5-NN or 17-NN pair strategy.
+abstracts away whether the model is a 5-NN, pair, phased-backgame or (like the
+production Stage 13) direct cubeful strategy.
 Do NOT call low-level `bgbot_cpp` functions directly (e.g.
 `cube_decision_nply`, `cube_decision_nply_pair`) unless you need to target a
 specific model type or need parameters not exposed by the public API.
@@ -1574,11 +1582,10 @@ double; trailer should double immediately.
 ## Stage 5 Scores (historical baseline — NOT the production model)
 
 These are Stage 5's numbers, kept as the baseline the later stages are measured
-against. **The production model is `stage11r3`, S11R3** (`PRODUCTION_MODEL` in
-`python/bgsage/weights.py`); its results live in the Stage 11 sections below and
-in `MODEL_BENCHMARKS.md`. The 1-ply contact/race ER and PubEval figures here have
-not been re-run for Stage 11 — re-run `scripts/run_full_benchmark.py --model
-stage11r3` before quoting a headline 1-ply ER for the current engine.
+against. **The production model is `stage13`, Stage 13** (`PRODUCTION_MODEL` in
+`python/bgsage/weights.py`, since 2026-12-12); see "Stage 13 (S13)" below. The
+1-ply contact/race ER and PubEval figures here have not been re-run for Stage 13 —
+measure it before quoting a headline 1-ply ER for the current engine.
 
 | Metric (Stage 5) | 1-ply | Target |
 |--------|-------|--------|
@@ -2081,8 +2088,8 @@ massive), i.e. what the sections below arrived at. The intermediate names
 those sections use — the 20-NN trio, `stage11p` (22), `stage11s` (23),
 `stage11m` (24) — are the history of how it was built and no longer
 resolve; the C++ strategy still accepts 22 or 23 paths for A/B work.
-**`stage11r3` (S11R3) is the production model** (`PRODUCTION_MODEL` in
-`weights.py`, since 2026-12-08): S11R2 (`stage11r`, the same layout with retrained
+**`stage11r3` (S11R3) was the production model from 2026-12-08 to 2026-12-09**
+(then Stage 12; the production model is now Stage 13, `stage13`): S11R2 (`stage11r`, the same layout with retrained
 specialists; see "S11R2" at the end of the Stage 11 sections) with nets 00 and 05
 retrained on Sage-played rollouts (the two sections after it). `stage11` is S11R1, the first round, kept for
 comparison; results below labelled `stage11` are S11R1's.
@@ -2774,7 +2781,8 @@ optional guard (`-general-rollout`), all but the guard rolled out with S11R2 pla
 the benchmark (`scripts/score_att_race_benchmark.py`), the two training rounds on a CUDA
 machine, and how to evaluate and install a winner. Both rounds are done: round 2's net
 is in **`stage11r3`** (S11R3: S11R2 with net 05 replaced; benchmark
-1-ply ER 29.89 -> 21.80), the production model since 2026-12-08. S11R3 collects every retrained net: the next ones go into
+1-ply ER 29.89 -> 21.80), the production model from 2026-12-08 until Stage 12
+replaced it on 2026-12-09. S11R3 collects every retrained net: the next ones go into
 its `overrides` too, not into new models.
 
 ### Retraining net 00 (purerace) on Sage-played rollouts
@@ -2791,6 +2799,54 @@ committed: 250k pure-race candidates from cubeless S11R2 1P self-play
 the new rows alone (no GNUbg rows) is in `stage11r3`'s `overrides` beside net 05's
 (benchmark 1-ply ER 12.67 -> 9.29, decision loss 0.89 -> 0.82); results and the
 200-hidden alternative are in the hand-off's last section.
+
+## Stage 12 (S12) — HybridNNUE-Funnel (production 2026-12-09 to 2026-12-12)
+
+`stage12` replaced S11R3's 21 sigmoid nets with two HybridNNUE-Funnel files:
+`sl_s12_purerace.hnfl` and the dual-stem `sl_s12_contact_20h.hnfl` (13 standard
+contact heads plus 14 backgame specialist heads), strategy type `hybrid_funnel`,
+with the distilled `branch_net` cube vig as its default. The architecture is in the
+registry comment in `weights.py`; how it was built and measured is in
+`experiments/nn_arch/REPORT.md` §8. It was superseded by Stage 13 and stays in the
+registry for comparison.
+
+## Stage 13 (S13) — the direct cubeful engine (THE production model)
+
+**`stage13` has been the production model since 2026-12-12** (`PRODUCTION_MODEL`
+in `python/bgsage/weights.py`; promoted in `c69a3df`). Everything that does not
+name a model — `BgBotAnalyzer`, the batch APIs, `WeightConfig.default()` and the
+`--model` default of scripts using `WeightConfig.add_model_arg` — runs Stage 13.
+
+Unlike every earlier stage it does not predict five cubeless probabilities and add a
+cube vig: it values cubeful equity directly, and reports a 78-way distribution over
+how the game settles (cube level 1..32+, final owner, pass vs bearoff, single /
+gammon / backgammon; `CubefulOutcomes`). One file, `models/sl_s13_cubeful.dcfn`
+(DCFN v6.3, ~22.9 MB): standard contact and pure-race NNUE stems, role-asymmetric
+deep-backgame checker stems and separate deep-backgame cube stems, an INT8 AVX-VNNI
+path, and a masked cubeless head; no bearoff database at runtime. The registry
+comment in `weights.py` lists the stems.
+
+What changes for a caller:
+
+- `cube_vig` must be `None` or `"direct"`; `"branch_net"`, `"ridge"` and
+  `"janowski"` (the S11 / Stage 12 options, `CUBE_VIG.md`) are rejected.
+- `cubeful=False` is not supported.
+- The S11 routing described in the Stage 11 sections and `MULTI-PLY.md` (snake ->
+  containment -> massive -> trio -> P3 -> pair NN) is not Stage 13's; its regimes
+  and routing live in `cpp/include/bgbot/direct_cubeful.h`.
+
+Where to read more:
+
+- Python interface and outcome analytics: `python/bgsage/direct_cubeful.py`.
+- Rollouts and recorded rollouts: `ROLLOUT.md`, "Stage 13".
+- Backgame filtering and search-horizon cube valuation:
+  `experiments/s13_horizon/README.md`; known biases:
+  `experiments/s13_backgame_gap/README.md`, `experiments/s13_race_consistency/README.md`.
+- Training and design history: `experiments/cubeful_net/`.
+- Tests: `tests/test_stage13.py`.
+- The money, 5-point match and Paskogammon benchmarks and the thirteen
+  backgame/containment folders were re-referenced on Stage 13-played rollouts on
+  2026-12-14 (`456d3bf`); scores against the older references are not comparable.
 
 ## Glossary
 

@@ -1,7 +1,9 @@
 # Model Benchmarks
 
 Historical benchmark results for all trained models. When a new model stage is
-trained, append its results to the tables below.
+trained, append its results to the tables below. The production model is
+Stage 13 (`stage13`, since 2026-12-12); the tables below stop before Stage 12
+and Stage 13, so the bold rows mark the best of their era, not the current model.
 
 For CPU latency with a fixed Stage 11 model, the 3-ply search benchmark times
 checker play, cube action and post-move analytics on the same inputs before

@@ -52,6 +52,8 @@ The engine exposes Python and C++ interfaces. In Python, import `BgBotAnalyzer` 
 * Game plan classification identifies both players' game plans.
 * Game utilities (flip a board, etc).
 
+The production model is Stage 13 (`stage13`, `PRODUCTION_MODEL` in `python/bgsage/weights.py`), a direct cubeful engine: it values cubeful equity itself, so it takes no cube vig (`cube_vig` must be `None` or `"direct"`) and does not support `cubeful=False`. [Stage 13 interface](python/bgsage/direct_cubeful.py)
+
 S11 accepts `cube_vig="branch_net"` (default), `"ridge"`, or `"janowski"` on the analyzer and batch APIs. Older models use Janowski. The branch network prices no double and an accepted double separately. In unlimited play it adjusts for the Jacoby and beaver settings. In match play a small network estimates the 21-roll correction using the current board, score and cube state. Pass `max_cube_value` to price the remaining cube turns under a finite cap in either setting. [Algorithm, parameters and benchmark](CUBE_VIG.md)
 
 ## Benchmarking multi-ply and truncated-rollout analytics
