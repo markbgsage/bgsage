@@ -130,7 +130,13 @@ struct AlignedBuf {
 #if defined(_MSC_VER)
         ptr = static_cast<float*>(_aligned_malloc(bytes, 64));
 #else
-        ptr = static_cast<float*>(std::aligned_alloc(64, bytes));
+        // posix_memalign, not std::aligned_alloc: libc++ marks the latter as
+        // introduced in macOS 10.15, so it is a hard compile error under the lower
+        // deployment target cibuildwheel uses for the x86_64 wheels.  This matches
+        // what AlignedPodBuf in dcfn_v6_routed.h already does.
+        void* p = nullptr;
+        if (posix_memalign(&p, 64, bytes) != 0) p = nullptr;
+        ptr = static_cast<float*>(p);
 #endif
         if (!ptr) throw std::bad_alloc();
         std::memset(ptr, 0, bytes);
