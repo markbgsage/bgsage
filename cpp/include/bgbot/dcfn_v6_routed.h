@@ -30,6 +30,18 @@
 
 #include "dcfn_v5_funnel.h"
 
+// GCC compiles `_mm256_dpbusd_avx_epi32` only where AVX-VNNI is enabled for the
+// enclosing function.  The CPU build's flags (`-mavx2 -mfma -mf16c`) do NOT define
+// __AVXVNNI__, so without this every GCC build -- the Linux production images and the
+// manylinux wheels alike -- compiles the VNNI path out and always takes the bit-exact
+// AVX2 fallback below.  Enabling the feature per-REGION around the INT8 kernels, rather
+// than globally with -mavxvnni, keeps VNNI out of every other function in the
+// translation unit, so no pre-VNNI CPU can reach a VNNI instruction emitted outside the
+// `has_avx_vnni_runtime()` CPUID guard (e.g. one the autovectorizer chose on its own).
+#if defined(BGBOT_DCFN_AVX2) && defined(__GNUC__) && !defined(__clang__) && !defined(__AVXVNNI__)
+#define BGBOT_DCFN_VNNI_PRAGMA 1
+#endif
+
 namespace bgbot {
 
 struct DcfnV6Header {
@@ -209,6 +221,10 @@ static inline __m256 load_fp16x8_aligned(const uint16_t* p) {
 #endif
 }
 
+#ifdef BGBOT_DCFN_VNNI_PRAGMA
+#pragma GCC push_options
+#pragma GCC target("avx2,avxvnni")
+#endif
 // Bit-exact non-saturating standard-AVX2 equivalent of `_mm256_dpbusd_epi32(acc, a_u8, b_i8)`
 static inline __m256i dpbusd_avx2_exact(__m256i acc, __m256i a_u8, __m256i b_i8) {
     const __m128i alo = _mm256_castsi256_si128(a_u8);
@@ -223,13 +239,16 @@ static inline __m256i dpbusd_avx2_exact(__m256i acc, __m256i a_u8, __m256i b_i8)
 
 template <bool UseVnni>
 static inline __m256i dpbusd_dispatch(__m256i acc, __m256i a_u8, __m256i b_i8) {
-#if defined(_MSC_VER) || defined(__AVXVNNI__)
+#if defined(_MSC_VER) || defined(__AVXVNNI__) || defined(BGBOT_DCFN_VNNI_PRAGMA)
     if constexpr (UseVnni) {
         return _mm256_dpbusd_avx_epi32(acc, a_u8, b_i8);
     }
 #endif
     return dpbusd_avx2_exact(acc, a_u8, b_i8);
 }
+#ifdef BGBOT_DCFN_VNNI_PRAGMA
+#pragma GCC pop_options
+#endif
 
 // Dynamic per-row FP32 -> shifted-UINT8 (`q_i8 + 128 in [1..255]`) quantizer matching PyTorch `torch.round`
 static inline float quantize_row_u8_avx2(const float* __restrict x, int K, uint8_t* __restrict u_out) {
@@ -1625,6 +1644,10 @@ struct UnifiedDcfnV6 {
         }
     }
 
+#ifdef BGBOT_DCFN_VNNI_PRAGMA
+#pragma GCC push_options
+#pragma GCC target("avx2,avxvnni")
+#endif
     // 1-panel Zero-Spill AVX-VNNI INT8 Micro-Kernel (MR in 1..6 rows, PW = 16 outputs, 32 MACs/instruction!)
     template <int MR, bool Accum, bool UseVnni>
     static inline void run_1panel_int8(const PackedLinearInt8& L, int p,
@@ -1880,6 +1903,9 @@ struct UnifiedDcfnV6 {
         alignas(64) float sc_buf[CHUNK_V6];
     };
 
+#ifdef BGBOT_DCFN_VNNI_PRAGMA
+#pragma GCC pop_options
+#endif
     static inline SpecialistScratchV6& tls_scratch_v6() {
         static thread_local SpecialistScratchV6 sc;
         return sc;
