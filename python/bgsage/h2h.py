@@ -317,6 +317,7 @@ def run_head_to_head(
     bot_b: str = "sage", model_a: str | None = None, model_b: str | None = None,
     reference_model: str | None = None, gnubg_cli: str | None = None,
     xg_profile: str | None = None, xg_exe: str | None = None, xg_template: str | None = None,
+    xg_session_factory=None,
     match_length: int = 0,
     start_board: tuple[int, ...] | list[int] | None = None,
     first_roll: tuple[int, int] | list[int] | None = None,
@@ -357,6 +358,11 @@ def run_head_to_head(
     if reference_model is not None:
         WeightConfig.from_model(reference_model)
     uses_xg = "xg" in (bot_a, bot_b)
+    if xg_session_factory is not None:
+        if not uses_xg or not callable(xg_session_factory):
+            raise ValueError("An XG session factory requires an XG player and a callable")
+        if any(arg is not None for arg in (xg_profile, xg_exe, xg_template)):
+            raise ValueError("Batch Analyze options cannot be combined with an XG session factory")
     if uses_xg and {bot_a, bot_b} != {"sage", "xg"}:
         raise ValueError("XG head-to-head pairs one XG seat with Sage")
     if uses_xg and not jacoby:
@@ -390,7 +396,7 @@ def run_head_to_head(
             jobs, workers, lambda policy: _GameRunner(*args, xg_policy=policy), _parallel_games,
             level=player_a if bot_a == "xg" else player_b,
             profile=xg_profile, executable=xg_exe, template=xg_template, max_cube=max_cube_value,
-            match_length=match_length,
+            match_length=match_length, session_factory=xg_session_factory,
         )
     elif workers == 1:
         runner = _GameRunner(*args)

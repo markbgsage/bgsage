@@ -104,6 +104,44 @@ def test_xg_uses_standard_game_records_and_fixed_sage_luck(monkeypatch, xg_seat)
         assert game["adjusted_points"] == pytest.approx(game["raw_points"] - game["luck_points"])
 
 
+def test_direct_xg_session_uses_plain_positions_and_stage13_luck(monkeypatch):
+    class Batch:
+        rounds = 0
+        seconds = 0.0
+        deeper = {}
+
+        def analyze(self, requests):
+            self.rounds += 1
+            answers = []
+            for item in requests:
+                assert "post" not in item and "half_moves" not in item
+                if item["kind"] == "move":
+                    moves = xg_h2h.possible_moves(item["pre"], *item["dice"])
+                    answers.append({"board": moves[0]})
+                else:
+                    answers.append({"should_double": False, "should_take": True})
+            return answers
+
+    @contextmanager
+    def direct(*, level, max_cube, match_length):
+        assert (level, max_cube, match_length) == ("3ply", 64, 0)
+        yield Batch(), {"transport": "direct"}
+
+    monkeypatch.setattr(xg_h2h, "_session", lambda *a, **kw: pytest.fail("Unexpected UI session"))
+    report = run_head_to_head(player_a="3P", player_b="3P", bot_b="xg", games=2, workers=2,
+                              model_a="stage13", reference_model="stage13", max_cube_value=64,
+                              xg_session_factory=direct)
+    assert report["xg"]["transport"] == "direct" and report["xg"]["batch_count"] > 0
+    assert report["reference_model"] == report["player_a"]["model"] == "stage13"
+    for game in report["games"]:
+        assert game["adjusted_points"] == pytest.approx(game["raw_points"] - game["luck_points"])
+
+
+def test_direct_xg_refuses_mixed_options():
+    with pytest.raises(ValueError, match="Batch Analyze options"):
+        run_head_to_head(bot_b="xg", xg_profile="Sage3P", xg_session_factory=lambda: None)
+
+
 def test_batch_failure_stops_game_streams(monkeypatch):
     class BrokenBatch:
         def analyze(self, requests):

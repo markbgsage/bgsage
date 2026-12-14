@@ -255,8 +255,9 @@ def _session(level, profile_name, executable, template, max_cube, match_length=0
 class _QueuedPolicy:
     """Allow multiple game streams to share the one installed XG process."""
 
-    def __init__(self, batch):
+    def __init__(self, batch, *, direct=False):
         self.batch = batch
+        self.direct = direct
         self.queue = Queue()
         self.lock = Lock()
         self.failure = None
@@ -276,7 +277,8 @@ class _QueuedPolicy:
             chosen = legal[0]
         else:
             pos = _position(board, cube_value, cube_owner, max_cube_value)
-            chosen = self._request(_move_item(pos, dice, legal))["board"]
+            item = dict(pos, kind="move", dice=dice) if self.direct else _move_item(pos, dice, legal)
+            chosen = self._request(item)["board"]
         return SimpleNamespace(moves=[SimpleNamespace(board=chosen)])
 
     def cube_action(self, board, cube_value, cube_owner, *, max_cube_value, **rules):
@@ -287,7 +289,9 @@ class _QueuedPolicy:
     def serve(self):
         while (first := self.queue.get()) is not None:
             batch = [first]
-            end = perf_counter() + 0.05
+            # An in-process evaluator is cheap to call even for a single
+            # request. Drain pending work without delaying the last games.
+            end = perf_counter() + (0 if self.direct else 0.05)
             while len(batch) < 128:
                 try:
                     batch.append(self.queue.get(timeout=max(0, end - perf_counter())))
@@ -311,12 +315,14 @@ class _QueuedPolicy:
 
 
 def play_xg_games(jobs, workers, runner_factory, parallel_games, *,
-                  level, profile, executable, template, max_cube, match_length=0):
+                  level, profile, executable, template, max_cube, match_length=0, session_factory=None):
     """Play games with XG pending requests coalesced into batches; ``match_length``
     1 plays one-point matches (XG sees every position as double match point)."""
-    with _session(level, profile, executable, template, max_cube,
-                  match_length=match_length) as (batch, info):
-        xg = _QueuedPolicy(batch)
+    session = (_session(level, profile, executable, template, max_cube, match_length=match_length)
+               if session_factory is None else
+               session_factory(level=level, max_cube=max_cube, match_length=match_length))
+    with session as (batch, info):
+        xg = _QueuedPolicy(batch, direct=session_factory is not None)
         service = Thread(target=xg.serve, name="xg-batch", daemon=True)
         service.start()
         thread = local()

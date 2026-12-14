@@ -382,6 +382,22 @@ standard errors and confidence intervals when both groups have at least two game
 
 ## Run Sage vs XG
 
+Python callers can provide a direct engine adapter to `run_head_to_head`
+with `xg_session_factory=`. The callable accepts the keyword arguments
+`level`, `max_cube` and `match_length` and returns a context manager yielding
+`(batch, info)`. Its `batch.analyze(requests)` receives ordered dictionaries
+with `kind` (`move` or `cube`), `pre`, `cube_value`, `cube_owner`,
+`max_cube_value` and, for moves, `dice`. Return one dictionary per request
+containing the chosen `board` or `should_double` and `should_take`. Supply
+`batch.rounds`, `batch.seconds`, a `batch.deeper` count by level, and a
+JSON-compatible `info` dictionary for the report. This path avoids the
+file template, placeholder moves, UI session and 50 ms batch delay.
+The simulator, dice, workers and luck scorer are shared. For Stage 13
+comparisons set both the Sage seat's model and `reference_model` to
+`"stage13"`. The luck scorer uses 2-ply ND at every playing level.
+
+### Batch Analyze transport
+
 On Windows, the runner sends batches of checker and cube requests to a
 dedicated eXtreme Gammon 2 instance. Select XG for either seat with
 `--bot-a xg` or `--bot-b xg`. Its level uses the Sage convention. `1P` through
