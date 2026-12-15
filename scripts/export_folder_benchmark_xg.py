@@ -498,6 +498,34 @@ def score_cube(entry: dict, should_double: bool, should_take: bool) -> list[dict
     return scored
 
 
+def tally_pick(tally: dict, entry: dict, pick, rec: dict) -> dict:
+    """Grade one XG recommendation from a file or a direct evaluation."""
+    if entry["kind"] == "checker":
+        s = score_checker(entry, pick)
+        err = s["error"]
+        tally["sum_checker"] += err
+        tally["n_checker"] += 1
+        tally["blunders_checker"] += err > BLUNDER_THRESHOLD
+        tally["mismatches"] += s["mismatch"]
+        if s["rollout_graded"]:
+            tally["ro_sum"] += err
+            tally["ro_n"] += 1
+        else:
+            tally["filt_sum"] += err
+        return {"key": entry["key"], "kind": "checker", "pick": pick,
+                "scored": [_scored("checker", "checker", None, err)],
+                "rollout_graded": s["rollout_graded"], "mismatch": s["mismatch"]}
+    else:
+        scored = score_cube(entry, pick["should_double"], pick["should_take"])
+        for s in scored:
+            tally["sum_cube"] += s["error"]
+            tally["n_cube"] += 1
+            tally["blunders_cube"] += s["is_blunder"]
+        return {"key": entry["key"], "kind": "cube", "pick": pick, "scored": scored,
+                "xg_equities": {"nd": rec["equity_nd"], "dt": rec["equity_dt"],
+                                "dp": rec["equity_dp"]}}
+
+
 def new_tally() -> dict:
     return {"sum_checker": 0.0, "sum_cube": 0.0, "n_checker": 0, "n_cube": 0,
             "blunders_checker": 0, "blunders_cube": 0, "ro_sum": 0.0, "ro_n": 0,
@@ -601,20 +629,6 @@ def harvest_folder(xg_dir: Path, gen_dir: Path, folder: str) -> tuple[dict, list
                     tally["unanalysed_checker"] += 1
                     continue
                 tally["xg_levels"][xf.player_level_label(rec["analyze_m"])] += 1
-                s = score_checker(entry, pick)
-                err = s["error"]
-                tally["sum_checker"] += err
-                tally["n_checker"] += 1
-                tally["blunders_checker"] += err > BLUNDER_THRESHOLD
-                tally["mismatches"] += s["mismatch"]
-                if s["rollout_graded"]:
-                    tally["ro_sum"] += err
-                    tally["ro_n"] += 1
-                else:
-                    tally["filt_sum"] += err
-                records.append({"key": sc["key"], "kind": "checker", "pick": pick,
-                                "scored": [_scored("checker", "checker", None, err)],
-                                "rollout_graded": s["rollout_graded"], "mismatch": s["mismatch"]})
             else:
                 pick, rec = extract_cube_pick(tx, pg["cube"][0])
                 if list(rec["mover_board"]) != list(sc["board"]):
@@ -623,14 +637,7 @@ def harvest_folder(xg_dir: Path, gen_dir: Path, folder: str) -> tuple[dict, list
                     tally["unanalysed_cube"] += 1
                     continue
                 tally["xg_levels"][xf.player_level_label(rec["level"])] += 1
-                scored = score_cube(entry, pick["should_double"], pick["should_take"])
-                for s in scored:
-                    tally["sum_cube"] += s["error"]
-                    tally["n_cube"] += 1
-                    tally["blunders_cube"] += s["is_blunder"]
-                records.append({"key": sc["key"], "kind": "cube", "pick": pick, "scored": scored,
-                                "xg_equities": {"nd": rec["equity_nd"], "dt": rec["equity_dt"],
-                                                "dp": rec["equity_dp"]}})
+            records.append(tally_pick(tally, entry, pick, rec))
     return tally, records
 
 
