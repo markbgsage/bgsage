@@ -25,6 +25,7 @@ from typing import Any
 
 import bgbot_cpp
 
+from ._threads import _default_parallel_threads
 from .direct_cubeful import (
     DirectCubefulAnalyzer,
     _ArrayLazyIntuitiveCubefulAnalytics,
@@ -189,17 +190,6 @@ def _direct_rollout_plies(
 class RolloutCancelled(Exception):
     """Raised when a rollout is cancelled via cancel()."""
     pass
-
-
-def _default_parallel_threads() -> int:
-    env_threads = os.getenv("BGBOT_MULTIPLY_THREADS", "")
-    if not env_threads:
-        return max(2, os.cpu_count() or 2)
-    try:
-        parsed = int(env_threads)
-    except ValueError:
-        return 0
-    return max(parsed, 0)
 
 
 # ---------------------------------------------------------------------------

@@ -88,6 +88,20 @@ def _assert_valid_probs5(p: Probabilities | None, cl_eq: float | None, *, is_mat
         assert -4.0 <= cl_eq <= 4.0
 
 
+@pytest.mark.parametrize("env, requested, expected", [
+    (None, 0, 8), ("3", 0, 3), ("3", 1, 1), ("3", 5, 5),
+    ("0", 0, 1), ("invalid", 0, 1),
+])
+def test_stage13_rollout_thread_budget(monkeypatch, env, requested, expected):
+    monkeypatch.setattr(os, "cpu_count", lambda: 8)
+    if env is None:
+        monkeypatch.delenv("BGBOT_MULTIPLY_THREADS", raising=False)
+    else:
+        monkeypatch.setenv("BGBOT_MULTIPLY_THREADS", env)
+    analyzer = BgBotAnalyzer(eval_level="truncated2", parallel_threads=requested)
+    assert analyzer._direct_analyzer._threads == expected
+
+
 def test_stage13_is_production_default():
     assert PRODUCTION_MODEL == "stage13"
     assert "stage13" in MODELS

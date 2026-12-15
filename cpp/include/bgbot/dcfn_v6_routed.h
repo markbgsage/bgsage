@@ -42,6 +42,7 @@
 // translation unit, so no pre-VNNI CPU can reach a VNNI instruction emitted outside the
 // `has_avx_vnni_runtime()` CPUID guard (e.g. one the autovectorizer chose on its own).
 #if defined(BGBOT_DCFN_AVX2) && defined(__GNUC__) && !defined(__clang__) && !defined(__AVXVNNI__)
+#include <cpuid.h>
 #define BGBOT_DCFN_VNNI_PRAGMA 1
 #endif
 
@@ -107,6 +108,13 @@ inline bool detect_avx_vnni() {
     if (info[0] < 7) return false;
     __cpuidex(info, 7, 1);
     return (info[0] & (1 << 4)) != 0; // CPUID.(EAX=7,ECX=1):EAX[bit 4] = AVX-VNNI
+#elif defined(BGBOT_DCFN_VNNI_PRAGMA)
+    // The kernel pragmas do not define __AVXVNNI__ here. Query the guest CPU
+    // at runtime, including the maximum supported subleaf of CPUID leaf 7.
+    unsigned int eax, ebx, ecx, edx;
+    if (!__get_cpuid_count(7, 0, &eax, &ebx, &ecx, &edx) || eax < 1) return false;
+    __cpuid_count(7, 1, eax, ebx, ecx, edx);
+    return (eax & (1u << 4)) != 0;  // AVX-VNNI
 #elif defined(__AVXVNNI__)
     return true;
 #else

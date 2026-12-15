@@ -198,6 +198,16 @@ The native strategy interface also supports selecting from an existing candidate
 
 Python's `BgBotAnalyzer(eval_level="rollout")` defaults to 1,296 trials, depth zero and ultra-late threshold 9,999. Its `parallel_threads` argument maps to native `n_threads`. The default loose public checker prefilter is 0.15 for 2T and 3T. For full rollouts it is `max(0.15, filter_threshold + 0.05)`; for other custom truncated configurations and 1T it is disabled by default. The public constructor exposes the custom rollout and the fixed presets separately. [Native configuration and result types](cpp/include/bgbot/rollout.h) · [Public constructor](python/bgsage/analyzer.py)
 
+For both Stage 13 and earlier models, a positive `parallel_threads` overrides
+`BGBOT_MULTIPLY_THREADS`. With neither set, the analyzer uses the OS CPU count
+(minimum two). A nonempty invalid or nonpositive environment value selects
+one rollout worker. Individual algorithms may cap the number of active workers.
+
+To check which INT8 implementation a loaded Stage 13 model selected, use
+`from bgsage import DirectCubefulAnalyzer` and inspect
+`DirectCubefulAnalyzer().engine.uses_avx_vnni`. On x86-64, false means
+the AVX2 fallback. The generic Linux GCC wheels check AVX-VNNI at runtime.
+
 ## 18. Recorded rollouts
 
 ### Stage 13

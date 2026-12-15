@@ -25,6 +25,7 @@ from typing import Any
 
 import bgbot_cpp
 
+from ._threads import _default_parallel_threads
 from .types import Probabilities
 from .weights import WeightConfig, WeightConfigPair
 
@@ -606,7 +607,7 @@ class DirectCubefulAnalyzer:
         self._mode, self._code, self._level_label = LEVEL_ALIASES[key]
         self._filter_max_moves = int(filter_max_moves)
         self._filter_threshold = float(filter_threshold)
-        self._threads = int(parallel_threads) if parallel_threads > 0 else 6
+        self._threads = int(parallel_threads) if parallel_threads > 0 else max(1, _default_parallel_threads())
         self._n_trials = int(n_trials)
         self._truncation_depth = int(truncation_depth)
         self._decision_ply = int(decision_ply)

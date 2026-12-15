@@ -6284,6 +6284,9 @@ PYBIND11_MODULE(bgbot_cpp, m) {
         .def("is_v4", &DirectCubefulEngine::is_v4)
         .def("is_v5", &DirectCubefulEngine::is_v5)
         .def("is_v6", &DirectCubefulEngine::is_v6)
+        .def_property_readonly("uses_avx_vnni", [](const DirectCubefulEngine& eng) {
+            return eng.is_v6() && eng.unified_v6().use_vnni;
+        }, "Whether the loaded Stage 13 model selected the AVX-VNNI kernels.")
         .def("has_cubeless_head", &DirectCubefulEngine::has_cubeless_head)
         .def("v4_in_dim", [](const DirectCubefulEngine& eng) { return eng.unified_v4().in_dim; })
         .def("load", &DirectCubefulEngine::load,
@@ -7123,7 +7126,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 }
             }
             return res;
-        }, py::arg("positions"), py::arg("n_plies") = 1, py::arg("n_threads") = 6,
+        }, py::arg("positions"), py::arg("n_plies") = 1, py::arg("n_threads") = 0,
            py::arg("jacoby") = true, py::arg("beaver") = true, py::arg("max_cube_value") = 0,
            py::arg("with_outcomes") = true)
         .def("batch_checker_play", [](const DirectCubefulEngine& eng,
@@ -7643,7 +7646,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             hooks.progress = bridge.callback();
             {
                 py::gil_scoped_release release;
-                const int tot_t = std::max(1, n_threads <= 0 ? 6 : n_threads);
+                const int tot_t = n_threads > 0 ? n_threads
+                    : static_cast<int>(std::max(1u, std::thread::hardware_concurrency()));
                 if (n == 1) {
                     res[0] = eng.evaluate_cube_rollout(
                         reqs[0].b, reqs[0].ci, level_code, n_trials_override, seed, tot_t,
@@ -7681,7 +7685,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             if (eng.is_cancelled()) throw RolloutCancelled();
             return res;
         }, py::arg("positions"), py::arg("level_code") = 1, py::arg("n_trials_override") = 0,
-           py::arg("n_threads") = 6, py::arg("jacoby") = true, py::arg("beaver") = true, py::arg("seed") = 42,
+           py::arg("n_threads") = 0, py::arg("jacoby") = true, py::arg("beaver") = true, py::arg("seed") = 42,
            py::arg("max_cube_value") = 0, py::arg("truncation_depth") = -1, py::arg("decision_ply") = -1,
            py::arg("late_ply") = -1, py::arg("late_threshold") = -1, py::arg("truncation_ply") = -1,
            py::arg("cube_ply") = -1, py::arg("cube_late_ply") = -1,
@@ -7746,7 +7750,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             hooks.progress = bridge.callback();
             {
                 py::gil_scoped_release release;
-                const int tot_t = std::max(1, n_threads <= 0 ? 6 : n_threads);
+                const int tot_t = n_threads > 0 ? n_threads
+                    : static_cast<int>(std::max(1u, std::thread::hardware_concurrency()));
                 if (n == 1) {
                     res[0] = eng.evaluate_checker_rollout(
                         reqs[0].b, reqs[0].d1, reqs[0].d2, reqs[0].ci, level_code, n_trials_override, seed,
@@ -7791,7 +7796,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             if (eng.is_cancelled()) throw RolloutCancelled();
             return res;
         }, py::arg("positions"), py::arg("level_code") = 1, py::arg("n_trials_override") = 0,
-           py::arg("n_threads") = 6, py::arg("jacoby") = true, py::arg("beaver") = true, py::arg("seed") = 42,
+           py::arg("n_threads") = 0, py::arg("jacoby") = true, py::arg("beaver") = true, py::arg("seed") = 42,
            py::arg("max_cube_value") = 0, py::arg("filter_max_moves") = 5, py::arg("filter_threshold") = 0.08f,
            py::arg("truncation_depth") = -1, py::arg("decision_ply") = -1,
            py::arg("late_ply") = -1, py::arg("late_threshold") = -1, py::arg("truncation_ply") = -1,
