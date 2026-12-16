@@ -27,6 +27,7 @@ import bgbot_cpp
 
 from ._threads import _default_parallel_threads
 from .direct_cubeful import (
+    _gammonless_mode,
     DirectCubefulAnalyzer,
     _ArrayLazyIntuitiveCubefulAnalytics,
     _eval_ply_to_label,
@@ -1741,6 +1742,7 @@ class BgBotAnalyzer:
         away2: int = 0,
         is_crawford: bool = False,
         jacoby: bool = True,
+        gammonless: bool | str = False,
         beaver: bool = True,
         max_cube_value: int = 0,
         force_boards: list[list[int]] | None = None,
@@ -1770,6 +1772,7 @@ class BgBotAnalyzer:
             away1: Points player needs to win (0 = money game).
             away2: Points opponent needs to win (0 = money game).
             is_crawford: True if this is the Crawford game.
+            gammonless: Stage 13 unlimited only. All wins pay one current cube. Ignores Jacoby.
             jacoby: If True, gammons/backgammons don't count when cube is
                 centered (money games only). Auto-disabled for match play.
             max_cube_value: Maximum cube (0 = unlimited), or a power of two >= 2.
@@ -1786,9 +1789,11 @@ class BgBotAnalyzer:
         if away1 > 0 or away2 > 0:
             jacoby = False
             beaver = False
+        if gammonless and self._direct_analyzer is None:
+            raise ValueError("gammonless requires Stage 13 unlimited play")
         if self._direct_analyzer is not None:
             da = self._direct_analyzer
-            if da._mode == "ply" and not include_game_plans:
+            if da._mode == "ply" and not include_game_plans and not gammonless:
                 return da._engine.bgbot_checker_play_fast(
                     board, die1, die2, cube_value, cube_owner, away1, away2, is_crawford,
                     jacoby, beaver, max_cube_value, da._code,
@@ -1800,6 +1805,7 @@ class BgBotAnalyzer:
                     board, die1, die2, cube_value, cube_owner, away1, away2, is_crawford,
                     jacoby, beaver, max_cube_value, da._code,
                     da._filter_max_moves, da._filter_threshold, force_boards, da._threads,
+                    _gammonless_mode(gammonless),
                 )
                 moves = []
                 for idx, (b_py, eq, eq_diff, eply, p_tup, cl_eq, has_cl, sc, so) in enumerate(rows):
@@ -1838,6 +1844,7 @@ class BgBotAnalyzer:
                     away2=away2,
                     is_crawford=is_crawford,
                     jacoby=jacoby,
+                    gammonless=gammonless,
                     beaver=beaver,
                     max_cube_value=max_cube_value,
                     force_boards=force_boards,
@@ -1894,6 +1901,7 @@ class BgBotAnalyzer:
         away2: int = 0,
         is_crawford: bool = False,
         jacoby: bool = True,
+        gammonless: bool | str = False,
         beaver: bool = True,
         max_cube_value: int = 0,
         progress_callback: Any | None = None,
@@ -1910,6 +1918,7 @@ class BgBotAnalyzer:
             away1: Points player needs to win (0 = money game).
             away2: Points opponent needs to win (0 = money game).
             is_crawford: True if this is the Crawford game.
+            gammonless: Stage 13 unlimited only. All wins pay one current cube. Ignores Jacoby.
             jacoby: If True, gammons/backgammons don't count when cube is
                 centered (money games only). Auto-disabled for match play.
             beaver: Allow a beaver in unlimited play.
@@ -1924,6 +1933,8 @@ class BgBotAnalyzer:
         if away1 > 0 or away2 > 0:
             jacoby = False
             beaver = False
+        if gammonless and self._direct_analyzer is None:
+            raise ValueError("gammonless requires Stage 13 unlimited play")
         if self._direct_analyzer is not None:
             try:
                 dpm = self._direct_analyzer.post_move_analytics(
@@ -1934,6 +1945,7 @@ class BgBotAnalyzer:
                     away2=away2,
                     is_crawford=is_crawford,
                     jacoby=jacoby,
+                    gammonless=gammonless,
                     beaver=beaver,
                     max_cube_value=max_cube_value,
                     progress=_direct_progress(progress_callback),
@@ -2078,6 +2090,7 @@ class BgBotAnalyzer:
         away2: int = 0,
         is_crawford: bool = False,
         jacoby: bool = True,
+        gammonless: bool | str = False,
         beaver: bool = True,
         max_cube_value: int = 0,
         incl_2ply_details: bool = False,
@@ -2097,6 +2110,7 @@ class BgBotAnalyzer:
             away1: Points player needs to win (0 = money game).
             away2: Points opponent needs to win (0 = money game).
             is_crawford: True if this is the Crawford game.
+            gammonless: Stage 13 unlimited only. All wins pay one current cube. Ignores Jacoby.
             jacoby: If True, gammons/backgammons don't count when cube is
                 centered (money games only). Auto-disabled for match play.
             max_cube_value: Maximum cube (0 = unlimited), or a power of two >= 2.
@@ -2114,9 +2128,11 @@ class BgBotAnalyzer:
         if away1 > 0 or away2 > 0:
             jacoby = False
             beaver = False
+        if gammonless and self._direct_analyzer is None:
+            raise ValueError("gammonless requires Stage 13 unlimited play")
         if self._direct_analyzer is not None:
             da = self._direct_analyzer
-            if da._mode == "ply" and not incl_2ply_details:
+            if da._mode == "ply" and not incl_2ply_details and not gammonless:
                 return da._engine.bgbot_cube_action_fast(
                     board, cube_value, cube_owner, away1, away2, is_crawford,
                     jacoby, beaver, max_cube_value, da._code, da._threads,
@@ -2131,6 +2147,7 @@ class BgBotAnalyzer:
                     away2=away2,
                     is_crawford=is_crawford,
                     jacoby=jacoby,
+                    gammonless=gammonless,
                     beaver=beaver,
                     max_cube_value=max_cube_value,
                     incl_2ply_details=incl_2ply_details,
@@ -2211,6 +2228,7 @@ class BgBotAnalyzer:
         away2: int = 0,
         is_crawford: bool = False,
         jacoby: bool = True,
+        gammonless: bool | str = False,
         beaver: bool = True,
         max_cube_value: int = 0,
         progress_callback: Any | None = None,
@@ -2336,6 +2354,8 @@ class BgBotAnalyzer:
             selection's 1-ply screen), N = rescored at N-ply, 255 = exact
             probabilities (terminal or bearoff database).
         """
+        if gammonless and self._direct_analyzer is None:
+            raise ValueError("gammonless requires Stage 13 unlimited play")
         if self._direct_analyzer is not None:
             direct = self._direct_analyzer
             if direct._mode != "rollout" or direct._code != 0:
@@ -2355,7 +2375,7 @@ class BgBotAnalyzer:
                     basis, direct._n_trials, direct._seed, direct._threads,
                     direct._decision_ply, direct._late_ply, direct._late_threshold,
                     direct._cube_ply, direct._cube_late_ply, direct._truncation_ply,
-                    progress_callback,
+                    progress_callback, _gammonless_mode(gammonless),
                 )
             except bgbot_cpp.RolloutCancelled:
                 raise RolloutCancelled() from None
@@ -2396,6 +2416,7 @@ class BgBotAnalyzer:
         away2: int = 0,
         is_crawford: bool = False,
         jacoby: bool = True,
+        gammonless: bool | str = False,
         beaver: bool = True,
         is_opening_roll: bool = False,
     ) -> LuckResult | None:
@@ -2413,7 +2434,7 @@ class BgBotAnalyzer:
         cube = self.cube_action(
             board, cube_value, cube_owner,
             away1=away1, away2=away2, is_crawford=is_crawford,
-            jacoby=jacoby, beaver=beaver, incl_2ply_details=True,
+            jacoby=jacoby, beaver=beaver, gammonless=gammonless, incl_2ply_details=True,
         )
         return _roll_luck(cube, die1, die2, is_opening_roll=is_opening_roll)
 

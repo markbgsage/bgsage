@@ -294,6 +294,11 @@ and a fixed $\beta=1$. Set `--no-jacoby`,
 `--max-cube-value` or `--beta` to change those settings. The rules are those
 of the standard-opening `bgsage.simulate_game` API. [Simulation rules](SIMULATION.md)
 
+Use `--gammonless` for two Stage 13 seats with a Stage 13 luck reference.
+Jacoby is then ignored. Use `--beaver` to enable beavers in Sage versus Sage
+unlimited games. The Python equivalents are `gammonless=True` and `beaver=True`.
+The reference uses the same rules and the checker-time cube after a beaver.
+
 The scorer obtains a complete no-double dice table from a separate Sage
 2-ply cube analysis, which returns a 1-ply continuation value for each dice
 outcome. It reads the board, roller and checker-time cube from the simulator's

@@ -40,12 +40,17 @@ Scores cap at the match target, while each game retains raw `points` separately
 from `points_awarded`. Low-level `GameConfig` can supply a game's match context;
 the complete-match driver currently starts at 0-0.
 
-Beavers/raccoons, resignations and automatic opening doubles are not supported.
+For Stage 13 unlimited games, `GameConfig(gammonless=True)` ignores Jacoby
+and records every win as a single at the final cube. Use `beaver=True` to
+allow a taker to retain the cube and immediately raise the stake to four
+times the original cube, subject to the cap. This records `double/beaver`.
+Beavers default to off in simulations. Both settings require unlimited play.
+Raccoons, resignations and automatic opening doubles are unsupported.
 The default complete-match budget is 10,000 recorded turns across all games;
 `max_total_turns` can change it within a bounded range. This limits transcript
 memory as well as computation. Games also have individual `max_turns` limits.
-Policy calls explicitly receive `beaver=False`; never interpret records as
-simulations with those rules. A turn limit raises `SimulationLimitExceeded`,
+Policies receive the configured beaver flag and, when enabled, `gammonless=True`.
+A turn limit raises `SimulationLimitExceeded`,
 without inventing a winner. Caller cancellation raises `SimulationCancelled`;
 provide a `cancel` callback to check between decisions. A native evaluation
 already in progress must finish before cancellation takes effect.

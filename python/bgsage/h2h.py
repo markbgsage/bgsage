@@ -45,13 +45,14 @@ def _level_name(level: str) -> str:
     return _LEVEL_ALIASES.get(level, level)
 
 
-def _game_config(*, match_length=0, jacoby=True, max_cube_value=1024, max_turns=1000,
+def _game_config(*, match_length=0, jacoby=True, gammonless=False, beaver=False, max_cube_value=1024, max_turns=1000,
                  start_board=None, first_roll=None, start_board_perspective="on_roll"):
     if start_board is not None and not isinstance(start_board, (list, tuple)):
         raise ValueError("start_board must contain 26 integers")
     if start_board_perspective not in ("on_roll", "off_roll"):
         raise ValueError("start_board_perspective must be on_roll or off_roll")
-    config = GameConfig(jacoby=False if match_length else jacoby, max_cube_value=max_cube_value,
+    config = GameConfig(jacoby=False if match_length or gammonless else jacoby,
+                        gammonless=gammonless, beaver=beaver, max_cube_value=max_cube_value,
                         max_turns=max_turns, match_length=match_length, is_crawford=bool(match_length),
                         start_board=start_board, first_roll=first_roll)
     if config.start_board is not None and start_board_perspective == "off_roll":
@@ -70,9 +71,11 @@ class _LuckScorer:
     def _table(self, board, cube_value, cube_owner):
         match_context = (dict(away1=1, away2=1, is_crawford=True)
                          if self.config.match_length == 1 else {})
+        if self.config.gammonless:
+            match_context["gammonless"] = True
         result = self.reference.cube_action(
             board, cube_value=cube_value, cube_owner=cube_owner,
-            jacoby=self.config.jacoby and not self.config.match_length, beaver=False,
+            jacoby=self.config.jacoby and not self.config.match_length, beaver=self.config.beaver,
             max_cube_value=self.config.max_cube_value, incl_2ply_details=True,
             **match_context,
         )
@@ -321,7 +324,7 @@ def run_head_to_head(
     reference_model: str | None = None, gnubg_cli: str | None = None,
     xg_profile: str | None = None, xg_exe: str | None = None, xg_template: str | None = None,
     xg_session_factory=None, gnubg_policy_factory=None,
-    match_length: int = 0,
+    match_length: int = 0, gammonless: bool = False, beaver: bool = False,
     start_board: tuple[int, ...] | list[int] | None = None,
     first_roll: tuple[int, int] | list[int] | None = None,
     start_board_perspective: str = "on_roll",
@@ -330,6 +333,11 @@ def run_head_to_head(
     if type(match_length) is not int or match_length not in (0, 1):
         raise ValueError("Head-to-head match length must be 0 (unlimited) or 1")
     player_a, player_b = _level_name(player_a), _level_name(player_b)
+    if gammonless or beaver:
+        if bot_a != "sage" or bot_b != "sage":
+            raise ValueError("gammonless and beaver comparisons require two Sage seats")
+        if gammonless and any((m or PRODUCTION_MODEL) != "stage13" for m in (model_a, model_b, reference_model)):
+            raise ValueError("gammonless requires Stage 13 players and luck reference")
     players = []
     for bot, level, model in ((bot_a, player_a, model_a), (bot_b, player_b, model_b)):
         if bot not in _BOT_NAMES:
@@ -377,7 +385,8 @@ def run_head_to_head(
     if not isfinite(beta):
         raise ValueError("beta must be finite")
     workers = _worker_count(workers, games, uses_xg=uses_xg)
-    config = _game_config(jacoby=jacoby, max_cube_value=max_cube_value, max_turns=max_turns,
+    config = _game_config(jacoby=jacoby, gammonless=gammonless, beaver=beaver,
+                          max_cube_value=max_cube_value, max_turns=max_turns,
                           match_length=match_length, start_board=start_board, first_roll=first_roll,
                           start_board_perspective=start_board_perspective)
     alternate_openers = config.start_board is not None
@@ -422,13 +431,15 @@ def run_head_to_head(
         "reference": "sage_2ply_nd",
         "reference_model": reference_model or PRODUCTION_MODEL,
         "beta": beta, "seed": seed, "workers": workers,
-        "rules": {"jacoby": config.jacoby, "beaver": False, "max_cube_value": max_cube_value,
+        "rules": {"jacoby": config.jacoby, "beaver": config.beaver, "max_cube_value": max_cube_value,
                   "max_turns": max_turns},
         "game_count": games, "games": records,
         "summary": _summarize(records, external_bot=external_bot, alternate_openers=alternate_openers,
                               one_point=match_length == 1),
         "wall_seconds": perf_counter() - started,
     }
+    if gammonless:
+        result["rules"]["gammonless"] = True
     if match_length:
         result["rules"].update(match_length=match_length, start_scores=[config.score1, config.score2],
                                is_crawford=config.is_crawford)
@@ -483,6 +494,8 @@ def main():
                         help="concurrent game streams (default: one per available CPU)")
     parser.add_argument("--beta", type=float, default=1.0, help="fixed multiplier on total game luck")
     parser.add_argument("--jacoby", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--gammonless", action="store_true", help="Stage 13 unlimited, all wins count once")
+    parser.add_argument("--beaver", action="store_true", help="allow the taker to immediately redouble and retain the cube")
     parser.add_argument("--max-cube-value", type=int, default=1024)
     parser.add_argument("--max-turns", type=int, default=1000)
     args = parser.parse_args()

@@ -563,6 +563,17 @@ def resolve_direct_weights(
     raise ValueError(f"Expected 1, 2 or 3 weight files for direct_cubeful, got {len(paths)}")
 
 
+def _gammonless_mode(value: bool | str) -> int:
+    """Native Gammonless enum. Named policies are for research comparisons."""
+    if type(value) is bool:
+        return int(value)
+    if value == "janowski":
+        return 2
+    if value == "zero_price":
+        return 3
+    raise ValueError("gammonless must be a bool, 'janowski' or 'zero_price'")
+
+
 class DirectCubefulAnalyzer:
     """Python wrapper for Stage 13 and Stage 14 across 1P-4P and 1T-3T/rollout.
 
@@ -681,11 +692,12 @@ class DirectCubefulAnalyzer:
         beaver: bool,
         max_cube_value: int,
         is_beaver: bool,
+        gammonless: int,
     ) -> dict[str, list[dict[str, Any]]]:
         """Builds the 21-roll ND (and legal DT) per-roll cubeful equity table for roll_luck / h2h."""
         sub_ply = max(1, (self._code - 1) if self._mode == "ply" else 1)
         is_m = away1 > 0 or away2 > 0
-        eff_jac = False if is_m else jacoby
+        eff_jac = False if is_m or gammonless else jacoby
         eff_bev = False if is_m else beaver
 
         def branch_table(cv_b: int, ow_b: str, jac_b: bool, scale_to_root: str) -> list[dict[str, Any]]:
@@ -699,6 +711,7 @@ class DirectCubefulAnalyzer:
                     away1=away1,
                     away2=away2,
                     is_crawford=is_crawford,
+                    gammonless=gammonless,
                     jacoby=jac_b,
                     beaver=eff_bev,
                     max_cube_value=max_cube_value,
@@ -730,6 +743,7 @@ class DirectCubefulAnalyzer:
                         away1=away2,
                         away2=away1,
                         is_crawford=is_crawford,
+                        gammonless=gammonless,
                         jacoby=jac_b,
                         beaver=eff_bev,
                         max_cube_value=max_cube_value,
@@ -775,6 +789,7 @@ class DirectCubefulAnalyzer:
         away2: int = 0,
         is_crawford: bool = False,
         jacoby: bool = True,
+        gammonless: bool | str = False,
         beaver: bool = True,
         max_cube_value: int = 0,
         n_trials_override: int = 0,
@@ -784,10 +799,11 @@ class DirectCubefulAnalyzer:
         """Cube action. At rollout levels ``progress(completed, total)`` reports
         trials as they finish, and a cancel() raises ``bgbot_cpp.RolloutCancelled``."""
         _validate_direct_cube_limit(cube_value, max_cube_value)
+        mode = _gammonless_mode(gammonless)
         if incl_2ply_details and self._mode == "ply" and self._code < 2:
             raise ValueError("incl_2ply_details requires at least 2-ply evaluation")
         is_m = away1 > 0 or away2 > 0
-        eff_jac = False if is_m else jacoby
+        eff_jac = False if is_m or gammonless else jacoby
         eff_bev = False if is_m else beaver
         nd_se: float | None = None
         dt_se: float | None = None
@@ -799,7 +815,7 @@ class DirectCubefulAnalyzer:
                 sc_nd, so_nd, sc_dt, so_dt, sc_op, so_op,
             ) = self._engine.cube_action_fast(
                 board, cube_value, cube_owner, away1, away2, is_crawford,
-                eff_jac, eff_bev, max_cube_value, self._code, self._threads,
+                eff_jac, eff_bev, max_cube_value, self._code, self._threads, mode,
             )
             return DirectCubeResult(
                 equity_nd=nd,
@@ -834,10 +850,11 @@ class DirectCubefulAnalyzer:
                 max_cube_value=max_cube_value,
                 n_plies=self._code,
                 n_threads=self._threads,
-                details=captured,
+                details=captured, gammonless=mode,
             )
         else:
             req = dict(
+                gammonless=mode,
                 board=board,
                 cube_value=cube_value,
                 cube_owner=ow_str,
@@ -875,7 +892,7 @@ class DirectCubefulAnalyzer:
                 jacoby=eff_jac,
                 beaver=eff_bev,
                 max_cube_value=max_cube_value,
-                is_beaver=bool(cd.is_beaver),
+                is_beaver=bool(cd.is_beaver), gammonless=mode,
             )
             if incl_2ply_details
             else None
@@ -905,6 +922,7 @@ class DirectCubefulAnalyzer:
         self, board: list[int], die1: int, die2: int,
         cube_value: int = 1, cube_owner: str | Any = "centered", *,
         jacoby: bool = True, beaver: bool = True, max_cube_value: int = 0,
+        gammonless: bool | str = False,
     ) -> list[int] | None:
         """Choose an unlimited play, returning None on a forced pass.
 
@@ -915,12 +933,12 @@ class DirectCubefulAnalyzer:
             raise ValueError("Dice must be in 1..6")
         _validate_direct_cube_limit(cube_value, max_cube_value)
         owner = _normalize_owner_str(cube_owner)
-        if self._mode == "ply" and self._code == 1:
+        if self._mode == "ply" and self._code == 1 and not gammonless:
             chosen = self._engine.choose_move_1ply(
                 board, die1, die2, cube_value, owner, jacoby, beaver, max_cube_value)
         else:
             moves = self.checker_play(board, die1, die2, cube_value, owner, jacoby=jacoby,
-                                      beaver=beaver, max_cube_value=max_cube_value)
+                                      beaver=beaver, max_cube_value=max_cube_value, gammonless=gammonless)
             if not moves:
                 return None
             chosen = moves[0].board
@@ -938,6 +956,7 @@ class DirectCubefulAnalyzer:
         away2: int = 0,
         is_crawford: bool = False,
         jacoby: bool = True,
+        gammonless: bool | str = False,
         beaver: bool = True,
         max_cube_value: int = 0,
         n_trials_override: int = 0,
@@ -948,14 +967,15 @@ class DirectCubefulAnalyzer:
         trials as they finish (across every candidate rolled out), and a cancel()
         raises ``bgbot_cpp.RolloutCancelled``."""
         _validate_direct_cube_limit(cube_value, max_cube_value)
+        mode = _gammonless_mode(gammonless)
         is_m = away1 > 0 or away2 > 0
-        eff_jac = False if is_m else jacoby
+        eff_jac = False if is_m or gammonless else jacoby
         eff_bev = False if is_m else beaver
         if self._mode == "ply":
             rows, p78 = self._engine.checker_play_fast(
                 board, die1, die2, cube_value, cube_owner, away1, away2, is_crawford,
                 eff_jac, eff_bev, max_cube_value, self._code,
-                self._filter_max_moves, self._filter_threshold, force_boards, self._threads,
+                self._filter_max_moves, self._filter_threshold, force_boards, self._threads, mode,
             )
             return [
                 DirectCheckerMove(
@@ -972,6 +992,7 @@ class DirectCubefulAnalyzer:
             ]
         ow_str = _normalize_owner_str(cube_owner)
         req = dict(
+            gammonless=mode,
             board=board,
             die1=die1,
             die2=die2,
@@ -1023,6 +1044,7 @@ class DirectCubefulAnalyzer:
         away2: int = 0,
         is_crawford: bool = False,
         jacoby: bool = True,
+        gammonless: bool | str = False,
         beaver: bool = True,
         max_cube_value: int = 0,
         n_trials_override: int = 0,
@@ -1041,6 +1063,7 @@ class DirectCubefulAnalyzer:
             jacoby=jacoby,
             beaver=beaver,
             max_cube_value=max_cube_value,
+            gammonless=gammonless,
             n_trials_override=n_trials_override,
             progress=progress,
         )

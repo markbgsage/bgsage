@@ -519,7 +519,7 @@ inline uint64_t context_key(uint64_t engine_id, const CubeInfo& ci) {
     mix(static_cast<uint64_t>(ci.match.away2));
     mix(static_cast<uint64_t>(ci.match.is_crawford ? 1 : 0));
     mix(static_cast<uint64_t>(ci.jacoby ? 1 : 0));
-    mix(static_cast<uint64_t>(ci.beaver ? 1 : 0));
+    mix(static_cast<uint64_t>(ci.beaver ? 1 : 0) | (static_cast<uint64_t>(ci.gammonless) << 1));
     mix(static_cast<uint64_t>(ci.max_cube_value));
     return h ? h : 1ULL;
 }
@@ -566,6 +566,7 @@ inline std::array<float, PSI_DIM> universal_payoff_psi20(const CubeInfo& ci, boo
         jac_jump = jac_act ? 1.f : 0.f;
         gw_turn = 1.f;
         gl_turn = 1.f;
+        if (ci.singles_only()) gw0 = bw0 = gl0 = bl0 = gw_turn = gl_turn = 0.f;
     } else {
         const int a1 = ci.match.away1;
         const int a2 = ci.match.away2;
@@ -657,7 +658,7 @@ inline ridge_detail::EquityBounds structural_bounds(
     const ridge_detail::OutcomeLimits& limits, const CubeInfo& ci)
 {
     if (ci.is_money()) {
-        if (ci.jacoby_active() && !cube_is_dead(ci)) return {-1.0f, 1.0f};
+        if (ci.singles_only() || (ci.jacoby_active() && !cube_is_dead(ci))) return {-1.0f, 1.0f};
         return {-limits.max_loss, limits.max_win};
     }
     const int a1 = ci.match.away1, a2 = ci.match.away2, cv = ci.cube_value;
@@ -711,7 +712,7 @@ inline std::array<bool, OUT_CLASSES> outcome_structural_mask78(
                 -1.0f,
                 (k == 0) ? ci.jacoby : false,
                 ci.beaver,
-                ci.max_cube_value
+                ci.max_cube_value, ci.gammonless
             };
             const CubeInfo ci_o = flip_cube_perspective(ci_p);
 
@@ -734,8 +735,8 @@ inline std::array<bool, OUT_CLASSES> outcome_structural_mask78(
             // Bearoff multiplier limits at (k, ow)
             const bool dead_here = !can_p && !can_o;
             const bool jac_here = is_money && (k == 0) && ci.jacoby_active() && !dead_here;
-            int mw = jac_here ? 1 : lim_w;
-            int ml = jac_here ? 1 : lim_l;
+            int mw = ci.singles_only() || jac_here ? 1 : lim_w;
+            int ml = ci.singles_only() || jac_here ? 1 : lim_l;
             if (!is_money) {
                 mw = std::min(mw, (ci.match.away1 <= tier_cv) ? 1 : ((ci.match.away1 <= 2 * tier_cv) ? 2 : 3));
                 ml = std::min(ml, (ci.match.away2 <= tier_cv) ? 1 : ((ci.match.away2 <= 2 * tier_cv) ? 2 : 3));
@@ -843,7 +844,7 @@ inline CubefulOutcomes terminal_award_outcomes(int signed_award, const CubeInfo&
     const bool win = (signed_award > 0);
     int m = std::clamp(std::abs(signed_award), 1, 3);
     if (ci.is_money()) {
-        if (ci.jacoby_active() && !cube_is_dead(ci)) m = 1;
+        if (ci.singles_only() || (ci.jacoby_active() && !cube_is_dead(ci))) m = 1;
     } else {
         const int aw = win ? ci.match.away1 : ci.match.away2;
         const int cv = std::max(1, ci.cube_value);
@@ -856,7 +857,7 @@ inline CubefulOutcomes terminal_award_outcomes(int signed_award, const CubeInfo&
 
 inline float award_equity_norm(int signed_award, const CubeInfo& ci) {
     if (ci.is_money()) {
-        if (ci.jacoby_active() && !cube_is_dead(ci))
+        if (ci.singles_only() || (ci.jacoby_active() && !cube_is_dead(ci)))
             return signed_award > 0 ? 1.0f : -1.0f;
         return static_cast<float>(signed_award);
     }
@@ -957,6 +958,7 @@ inline void clamp_cubeless_probs(std::array<float, 5>& p) {
 
 inline float cubeless_equity_from_probs(const std::array<float, 5>& p, const CubeInfo& ci) {
     if (ci.is_money()) {
+        if (ci.singles_only()) return 2.0f * p[0] - 1.0f;
         return 2.0f * p[0] - 1.0f + p[1] + p[2] - p[3] - p[4];
     }
     const float mwc = cubeless_mwc(p, ci.match.away1, ci.match.away2, ci.cube_value, ci.match.is_crawford);
@@ -2646,7 +2648,7 @@ private:
 
     static inline float award_to_tree_val(int signed_award, const CubeInfo& ci) {
         if (ci.is_money()) {
-            if (ci.jacoby_active() && !cube_is_dead(ci))
+            if (ci.singles_only() || (ci.jacoby_active() && !cube_is_dead(ci)))
                 return signed_award > 0 ? 1.0f : -1.0f;
             return static_cast<float>(signed_award);
         }
@@ -3009,7 +3011,7 @@ private:
                a.match.away1 == b.match.away1 &&
                a.match.away2 == b.match.away2 &&
                a.match.is_crawford == b.match.is_crawford &&
-               a.jacoby == b.jacoby &&
+               a.gammonless == b.gammonless && a.jacoby == b.jacoby &&
                a.beaver == b.beaver &&
                a.max_cube_value == b.max_cube_value;
     }
@@ -3433,11 +3435,7 @@ private:
                 for (int k = 0; k < cnt; ++k) {
                     const int uid = st.live_uids[static_cast<size_t>(u0 + k)];
                     const auto& sum = st.v6_summaries[static_cast<size_t>(uid)];
-                    const float raw_v = v6_.eval_summary_for_ctx(
-                        sum, ctx, st.slot_ci[sl],
-                        dcfn_detail::outcome_structural_mask78,
-                        dcfn_detail::owner_to_code,
-                        static_cast<CubefulOutcomes*>(nullptr));
+                    const float raw_v = eval_summary_v6(sum, ctx, st.slot_ci[sl], nullptr);
                     const auto bnds = dcfn_detail::structural_bounds(sum.limits, st.slot_ci[sl]);
                     const float opp_v = (bnds.high - bnds.low <= 1e-6f) ? bnds.low : bnds.apply(raw_v);
                     const size_t gidx = static_cast<size_t>(sl) * static_cast<size_t>(n_uniq) + static_cast<size_t>(uid);
@@ -3604,11 +3602,7 @@ private:
         } else {
             const auto& sum = st.v6_summaries[static_cast<size_t>(uid)];
             auto& cctx = get_compiled_ctx_v6(o_ci, can_double(o_ci));
-            const float raw_v = v6_.eval_summary_for_ctx(
-                sum, cctx, o_ci,
-                dcfn_detail::outcome_structural_mask78,
-                dcfn_detail::owner_to_code,
-                static_cast<CubefulOutcomes*>(nullptr));
+            const float raw_v = eval_summary_v6(sum, cctx, o_ci, nullptr);
             const auto bnds = dcfn_detail::structural_bounds(sum.limits, o_ci);
             v = -((bnds.high - bnds.low <= 1e-6f) ? bnds.low : bnds.apply(raw_v));
         }
@@ -3726,11 +3720,7 @@ private:
                         const int uid = st.batch2_pairs[static_cast<size_t>(j)].uid;
                         const auto& sum = st.v6_summaries[static_cast<size_t>(uid)];
                         auto& cctx = get_compiled_ctx_v6(st.slot_ci[sl], can_double(st.slot_ci[sl]));
-                        const float raw_v = v6_.eval_summary_for_ctx(
-                            sum, cctx, st.slot_ci[sl],
-                            dcfn_detail::outcome_structural_mask78,
-                            dcfn_detail::owner_to_code,
-                            static_cast<CubefulOutcomes*>(nullptr));
+                        const float raw_v = eval_summary_v6(sum, cctx, st.slot_ci[sl], nullptr);
                         const auto bnds = dcfn_detail::structural_bounds(sum.limits, st.slot_ci[sl]);
                         const float opp_v = (bnds.high - bnds.low <= 1e-6f) ? bnds.low : bnds.apply(raw_v);
                         const size_t gidx = static_cast<size_t>(sl) * static_cast<size_t>(n_uniq) + static_cast<size_t>(uid);
@@ -3868,11 +3858,7 @@ private:
                             if (is_v6_) {
                                 const auto& sum = st.v6_summaries[static_cast<size_t>(uid)];
                                 auto& cctx = get_compiled_ctx_v6(st.slot_ci[sl], can_double(st.slot_ci[sl]));
-                                v6_.eval_summary_for_ctx(
-                                    sum, cctx, st.slot_ci[sl],
-                                    dcfn_detail::outcome_structural_mask78,
-                                    dcfn_detail::owner_to_code,
-                                    &opp_o);
+                                eval_summary_v6(sum, cctx, st.slot_ci[sl], &opp_o);
                                 if (do_cl) {
                                     float dummy_cl_eq = 0.0f;
                                     v6_.readout_cubeless5_from_summary(sum, opp_cl, dummy_cl_eq);
@@ -4506,11 +4492,7 @@ private:
                     const auto& lsum = loc_live_sum[static_cast<size_t>(k)];
                     u.cube_horizon = use_cube_horizon_v6(lsum.spec_id);
                     for (int b = 0; b < cci; ++b) {
-                        const float raw_v = v6_.eval_summary_for_ctx(
-                            lsum, *cctx_br[b], opp_br[b],
-                            dcfn_detail::outcome_structural_mask78,
-                            dcfn_detail::owner_to_code,
-                            static_cast<CubefulOutcomes*>(nullptr));
+                        const float raw_v = eval_summary_v6(lsum, *cctx_br[b], opp_br[b], nullptr);
                         const auto bnds = dcfn_detail::structural_bounds(lsum.limits, opp_br[b]);
                         u.eq_br[b] = -((bnds.high - bnds.low <= 1e-6f) ? bnds.low : bnds.apply(raw_v));
                     }
@@ -4659,11 +4641,8 @@ private:
                             v6_.encode_single_board_summary(flip(u.pb), u.pb, tmp_sum, -1);
                             sum_ptr = &tmp_sum;
                         }
-                        v6_.eval_summary_for_ctx(
-                            *sum_ptr, get_compiled_ctx_v6(opp_br[b], can_double(opp_br[b])), opp_br[b],
-                            dcfn_detail::outcome_structural_mask78,
-                            dcfn_detail::owner_to_code,
-                            &opp_o);
+                        eval_summary_v6(*sum_ptr, get_compiled_ctx_v6(opp_br[b], can_double(opp_br[b])),
+                                        opp_br[b], &opp_o);
                         if (do_cl) {
                             float dummy_cl = 0.0f;
                             v6_.readout_cubeless5_from_summary(*sum_ptr, opp_cl, dummy_cl);
@@ -5880,11 +5859,7 @@ private:
                     continue;
                 }
                 auto& cctx = get_compiled_ctx_v6(exp_aci[k], can_double(exp_aci[k]));
-                const float raw_v = v6_.eval_summary_for_ctx(
-                    sum, cctx, exp_aci[k],
-                    dcfn_detail::outcome_structural_mask78,
-                    dcfn_detail::owner_to_code,
-                    static_cast<CubefulOutcomes*>(nullptr));
+                const float raw_v = eval_summary_v6(sum, cctx, exp_aci[k], nullptr);
                 const auto bnds = dcfn_detail::structural_bounds(sum.limits, exp_aci[k]);
                 const float opp_opt = (bnds.high - bnds.low <= 1e-6f) ? bnds.low : bnds.apply(raw_v);
                 out_cf[k] = branch_eq_to_tree_val(opp_opt, exp_aci[k]);
@@ -6284,11 +6259,7 @@ private:
                     float* eq_dst = tls_eq.data() + static_cast<size_t>(c * n_uniq + ts);
                     for (int i = 0; i < tc; ++i) {
                         const auto& sum = tile_sum[i];
-                        const float raw_v = v6_.eval_summary_for_ctx(
-                            sum, *cctx_ptrs[c], opp_ci[c],
-                            dcfn_detail::outcome_structural_mask78,
-                            dcfn_detail::owner_to_code,
-                            static_cast<CubefulOutcomes*>(nullptr));
+                        const float raw_v = eval_summary_v6(sum, *cctx_ptrs[c], opp_ci[c], nullptr);
                         const auto bnds = dcfn_detail::structural_bounds(sum.limits, opp_ci[c]);
                         const float opp_v = (bnds.high - bnds.low <= 1e-6f) ? bnds.low : bnds.apply(raw_v);
                         eq_dst[i] = -opp_v;
@@ -6321,11 +6292,7 @@ private:
             v6_.encode_single_board_summary(par_opp_b, roller_b, pass_sum, -1);
             for (int c = 0; c < n_ctx; ++c) {
                 auto& cctx = get_compiled_ctx_v6(opp_ci[c], opp_ica[c]);
-                const float raw_v = v6_.eval_summary_for_ctx(
-                    pass_sum, cctx, opp_ci[c],
-                    dcfn_detail::outcome_structural_mask78,
-                    dcfn_detail::owner_to_code,
-                    static_cast<CubefulOutcomes*>(nullptr));
+                const float raw_v = eval_summary_v6(pass_sum, cctx, opp_ci[c], nullptr);
                 const auto bnds = dcfn_detail::structural_bounds(pass_sum.limits, opp_ci[c]);
                 const float pass_eq = -((bnds.high - bnds.low <= 1e-6f) ? bnds.low : bnds.apply(raw_v));
                 for (int r = 0; r < 21; ++r) {
@@ -6774,7 +6741,7 @@ public:
                 if (award) {
                     if (!continuation) {
                         tr.jacoby_single = ci.jacoby_active() && award > 1;
-                        finish(sp, 1, award, dcfn_detail::award_equity_norm(award, ci));
+                        finish(sp, 1, ci.singles_only() ? 1 : award, dcfn_detail::award_equity_norm(award, ci));
                     }
                     set_cl(dcfn_detail::terminal_cubeless_probs(award), sp);
                     break;
@@ -7428,10 +7395,7 @@ private:
                             CubefulOutcomes opt_o{};
                             if (!cds_leaf[b].should_double) {
                                 auto& cctx_o = get_compiled_ctx_v6(cur_ci[b], /*ica=*/false);
-                                v6_.eval_summary_for_ctx(
-                                    sum_leaf, cctx_o, cur_ci[b],
-                                    dcfn_detail::outcome_structural_mask78,
-                                    dcfn_detail::owner_to_code, &opt_o);
+                                eval_summary_v6(sum_leaf, cctx_o, cur_ci[b], &opt_o);
                             } else if (!cds_leaf[b].should_take) {
                                 opt_o.start_cube = std::max(1, cur_ci[b].cube_value);
                                 opt_o.start_owner = dcfn_detail::owner_to_code(cur_ci[b].owner);
@@ -7442,10 +7406,7 @@ private:
                                 tk_o.owner = CubeOwner::OPPONENT;
                                 auto& cctx_o = get_compiled_ctx_v6(tk_o, /*ica=*/false);
                                 CubefulOutcomes raw_tk_o{};
-                                v6_.eval_summary_for_ctx(
-                                    sum_leaf, cctx_o, tk_o,
-                                    dcfn_detail::outcome_structural_mask78,
-                                    dcfn_detail::owner_to_code, &raw_tk_o);
+                                eval_summary_v6(sum_leaf, cctx_o, tk_o, &raw_tk_o);
                                 opt_o = dcfn_detail::shift_outcomes_by_tiers(raw_tk_o, cds_leaf[b].is_beaver ? 2 : 1, cur_ci[b]);
                             }
                             auto sp_o = sp_turn ? opt_o : dcfn_detail::flip_outcomes(opt_o);
@@ -8736,7 +8697,7 @@ public:
                    a.match.away1 == b.match.away1 &&
                    a.match.away2 == b.match.away2 &&
                    a.match.is_crawford == b.match.is_crawford &&
-                   a.jacoby == b.jacoby &&
+                   a.gammonless == b.gammonless && a.jacoby == b.jacoby &&
                    a.beaver == b.beaver &&
                    a.max_cube_value == b.max_cube_value;
         };
@@ -9679,6 +9640,8 @@ public:
     // =========================================================================
     // DCFN v6: L2-Resident 22-Specialist Routed FP16 (F16C) Context-Factored Engine
     // =========================================================================
+    // Secondary readouts must never evict contexts held by the fused roll evaluator.
+    template<bool Secondary = false>
     dcfn_v6::CompiledCtxV6& get_compiled_ctx_v6(const CubeInfo& ci, bool ica) const {
         struct V6CtxSlot {
             uint64_t stamp = 0;
@@ -9721,6 +9684,53 @@ public:
         }
         hit->stamp = ++tls_stamp;
         return hit->cctx;
+    }
+
+    // A gammonless leaf shares the board trunk with the original evaluator.
+    // Keep ordinary unlimited evaluation where the scoring rules coincide.
+    float gammonless_value(const dcfn_v6::BoardSummaryV6& sum,
+                           dcfn_v6::CompiledCtxV6& ctx, const CubeInfo& ci,
+                           CubefulOutcomes* outcomes) const {
+        const bool ica = ctx.cached_ica;
+        auto value = [&](dcfn_v6::CompiledCtxV6& c, const CubeInfo& rules, CubefulOutcomes* out) {
+            return v6_.eval_summary_for_ctx(sum, c, rules, dcfn_detail::outcome_structural_mask78,
+                                            dcfn_detail::owner_to_code, out);
+        };
+        if (sum.limits.max_win == 1 && sum.limits.max_loss == 1) {
+            CubeInfo normal = ci;
+            normal.gammonless = Gammonless::Off;
+            normal.jacoby = false;
+            return value(get_compiled_ctx_v6<true>(normal, ica), normal, outcomes);
+        }
+        // The 78-way settlement head follows the live cube, even when the
+        // win-only estimate comes from a separate DMP context.
+        const bool use_zero = ci.gammonless == Gammonless::ZeroPrice && !cube_is_dead(ci);
+        const float zero = outcomes || use_zero ? value(ctx, ci, outcomes) : 0.f;
+        if (use_zero) return zero;
+        const CubeInfo dmp{1, CubeOwner::CENTERED, {1, 1, true}};
+        const float dead = std::clamp(value(get_compiled_ctx_v6<true>(dmp, false), dmp, nullptr), -1.f, 1.f);
+        const float nd = gammonless_no_double(dead, ci);
+        if (!ica || !can_double(ci) || ci.gammonless != Gammonless::Fitted) return nd;
+        // At checker leaves the next roller can offer immediately. Use the
+        // same frozen board features for the take and any capped beaver.
+        CubeInfo taken = ci;
+        taken.owner = CubeOwner::OPPONENT;
+        taken.cube_value *= 2;
+        const float take = gammonless_no_double(dead, taken);
+        float beaver = 4.f * take;
+        if (ci.max_cube_value && can_beaver(ci)) {
+            taken.cube_value *= 2;
+            beaver = 4.f * gammonless_no_double(dead, taken);
+        }
+        return dcfn_detail::combine_nd_take_direct(nd, take, ci, beaver).optimal_equity;
+    }
+
+    inline float eval_summary_v6(const dcfn_v6::BoardSummaryV6& sum,
+                                 dcfn_v6::CompiledCtxV6& ctx, const CubeInfo& ci,
+                                 CubefulOutcomes* outcomes) const {
+        if (ci.singles_only()) return gammonless_value(sum, ctx, ci, outcomes);
+        return v6_.eval_summary_for_ctx(sum, ctx, ci, dcfn_detail::outcome_structural_mask78,
+                                        dcfn_detail::owner_to_code, outcomes);
     }
 
     void run_v6_grouped_trunks(const float* __restrict h0_stride_maxS,
@@ -9860,11 +9870,7 @@ public:
         dcfn_v6::BoardSummaryV6 sum{};
         v6_.encode_single_board_summary(roller_board, post_b, sum);
         auto& cctx = get_compiled_ctx_v6(roller_ci, ica);
-        const float raw_v = v6_.eval_summary_for_ctx(
-            sum, cctx, roller_ci,
-            dcfn_detail::outcome_structural_mask78,
-            dcfn_detail::owner_to_code,
-            out_outcomes);
+        const float raw_v = eval_summary_v6(sum, cctx, roller_ci, out_outcomes);
         const auto bounds = dcfn_detail::structural_bounds(sum.limits, roller_ci);
         return (bounds.high - bounds.low <= 1e-6f) ? bounds.low : bounds.apply(raw_v);
     }
@@ -9895,11 +9901,7 @@ public:
         for (int b = 0; b < n_br; ++b) {
             auto& cctx = get_compiled_ctx_v6(br_ci[b], /*ica=*/false);
             CubefulOutcomes* out_ptr = !with_outcomes ? nullptr : (b == 0 ? &o_nd : (b == 1 ? &o_tk : &o_bv));
-            const float raw_v = v6_.eval_summary_for_ctx(
-                sum, cctx, br_ci[b],
-                dcfn_detail::outcome_structural_mask78,
-                dcfn_detail::owner_to_code,
-                out_ptr);
+            const float raw_v = eval_summary_v6(sum, cctx, br_ci[b], out_ptr);
             const auto bnds = dcfn_detail::structural_bounds(sum.limits, br_ci[b]);
             eq_br[b] = (bnds.high - bnds.low <= 1e-6f) ? bnds.low : bnds.apply(raw_v);
         }
@@ -10078,11 +10080,7 @@ public:
                 const int i = tls_nn_idx[static_cast<size_t>(j)];
                 const auto& sum = tls_sum[static_cast<size_t>(j)];
                 CubefulOutcomes opp_o{};
-                const float raw_v = v6_.eval_summary_for_ctx(
-                    sum, cctx, opp_ci,
-                    dcfn_detail::outcome_structural_mask78,
-                    dcfn_detail::owner_to_code,
-                    with_outcomes ? &opp_o : nullptr);
+                const float raw_v = eval_summary_v6(sum, cctx, opp_ci, with_outcomes ? &opp_o : nullptr);
                 const auto bnds = dcfn_detail::structural_bounds(sum.limits, opp_ci);
                 const float opp_opt = (bnds.high - bnds.low <= 1e-6f) ? bnds.low : bnds.apply(raw_v);
                 out[static_cast<size_t>(i)] = {
@@ -10180,11 +10178,7 @@ public:
         float eq_br[3]{};
         for (int b = 0; b < n_br; ++b) {
             auto& cctx = get_compiled_ctx_v6(br_ci[b], /*ica=*/false);
-            const float raw_v = v6_.eval_summary_for_ctx(
-                out_pack.sum, cctx, br_ci[b],
-                dcfn_detail::outcome_structural_mask78,
-                dcfn_detail::owner_to_code,
-                static_cast<CubefulOutcomes*>(nullptr));
+            const float raw_v = eval_summary_v6(out_pack.sum, cctx, br_ci[b], nullptr);
             const auto bnds = dcfn_detail::structural_bounds(out_pack.sum.limits, br_ci[b]);
             eq_br[b] = (bnds.high - bnds.low <= 1e-6f) ? bnds.low : bnds.apply(raw_v);
         }
@@ -10219,11 +10213,7 @@ public:
                                       CubefulOutcomes& out_opt) const
     {
         auto& cctx0 = get_compiled_ctx_v6(pack.roller_ci, /*ica=*/false);
-        v6_.eval_summary_for_ctx(
-            pack.sum, cctx0, pack.roller_ci,
-            dcfn_detail::outcome_structural_mask78,
-            dcfn_detail::owner_to_code,
-            &out_nd);
+        eval_summary_v6(pack.sum, cctx0, pack.roller_ci, &out_nd);
         if (!pack.legal) {
             out_dt = out_nd;
             out_opt = out_nd;
@@ -10236,11 +10226,7 @@ public:
         tk_ci.owner = CubeOwner::OPPONENT;
         CubefulOutcomes o_tk{};
         auto& cctx1 = get_compiled_ctx_v6(tk_ci, /*ica=*/false);
-        v6_.eval_summary_for_ctx(
-            pack.sum, cctx1, tk_ci,
-            dcfn_detail::outcome_structural_mask78,
-            dcfn_detail::owner_to_code,
-            &o_tk);
+        eval_summary_v6(pack.sum, cctx1, tk_ci, &o_tk);
         const auto cd = dcfn_detail::combine_nd_take_direct(
             pack.eq_nd, pack.eq_tk, pack.roller_ci, pack.bev_cap, &out_nd, &o_tk);
         out_dt = cd.outcomes_dt;
@@ -10394,11 +10380,7 @@ public:
             for (int j = 0; j < nb; ++j) {
                 const int i = tls_nn_idx[static_cast<size_t>(j)];
                 const auto& sum = tls_sum[static_cast<size_t>(j)];
-                const float raw_v = v6_.eval_summary_for_ctx(
-                    sum, cctx, opp_ci,
-                    dcfn_detail::outcome_structural_mask78,
-                    dcfn_detail::owner_to_code,
-                    static_cast<CubefulOutcomes*>(nullptr));
+                const float raw_v = eval_summary_v6(sum, cctx, opp_ci, nullptr);
                 const auto bnds = dcfn_detail::structural_bounds(sum.limits, opp_ci);
                 const float opp_opt = (bnds.high - bnds.low <= 1e-6f) ? bnds.low : bnds.apply(raw_v);
 
@@ -10464,11 +10446,7 @@ public:
         }
         auto& cctx = get_compiled_ctx_v6(hdr.opp_ci, opp_ica);
         CubefulOutcomes opp_o{};
-        v6_.eval_summary_for_ctx(
-            item.sum, cctx, hdr.opp_ci,
-            dcfn_detail::outcome_structural_mask78,
-            dcfn_detail::owner_to_code,
-            &opp_o);
+        eval_summary_v6(item.sum, cctx, hdr.opp_ci, &opp_o);
         return dcfn_detail::flip_outcomes(opp_o);
     }
 
@@ -10633,11 +10611,7 @@ public:
                 auto& mv = outs[pd.turn_idx][static_cast<size_t>(pd.cand_idx)];
                 auto& cctx = get_compiled_ctx_v6(pd.opp_ci, pd.opp_ica);
                 CubefulOutcomes opp_o{};
-                const float raw_v = v6_.eval_summary_for_ctx(
-                    sum, cctx, pd.opp_ci,
-                    dcfn_detail::outcome_structural_mask78,
-                    dcfn_detail::owner_to_code,
-                    with_outcomes ? &opp_o : nullptr);
+                const float raw_v = eval_summary_v6(sum, cctx, pd.opp_ci, with_outcomes ? &opp_o : nullptr);
                 const auto bnds = dcfn_detail::structural_bounds(sum.limits, pd.opp_ci);
                 const float opp_opt = (bnds.high - bnds.low <= 1e-6f) ? bnds.low : bnds.apply(raw_v);
                 mv.equity = -opp_opt;
@@ -10918,11 +10892,7 @@ public:
             auto& cctx = get_compiled_ctx_v6(opp_ci, opp_ica);
             for (int j = 0; j < n_uniq; ++j) {
                 const auto& sum = tls_sum[static_cast<size_t>(j)];
-                const float raw_v = v6_.eval_summary_for_ctx(
-                    sum, cctx, opp_ci,
-                    dcfn_detail::outcome_structural_mask78,
-                    dcfn_detail::owner_to_code,
-                    static_cast<CubefulOutcomes*>(nullptr));
+                const float raw_v = eval_summary_v6(sum, cctx, opp_ci, nullptr);
                 const auto bnds = dcfn_detail::structural_bounds(sum.limits, opp_ci);
                 const float opp_v = (bnds.high - bnds.low <= 1e-6f) ? bnds.low : bnds.apply(raw_v);
                 tls_eq[static_cast<size_t>(j)] = -opp_v;

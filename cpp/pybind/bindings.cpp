@@ -462,6 +462,16 @@ static std::shared_ptr<Strategy> make_strategy_from_type(
         ". Valid types: 5nn, pair, backgame_pair, backgame_pair_phased, hybrid_funnel");
 }
 
+static CubeInfo direct_rules(const DirectCubefulEngine& eng, CubeInfo ci, int mode) {
+    if (!mode) return ci;
+    if (mode < 0 || mode > static_cast<int>(Gammonless::ZeroPrice) ||
+        !eng.is_v6() || eng.is_stage14() || !ci.is_money() || ci.match.is_crawford)
+        throw std::invalid_argument("gammonless requires Stage 13 unlimited play");
+    ci.gammonless = static_cast<Gammonless>(mode);
+    ci.jacoby = false;
+    return ci;
+}
+
 PYBIND11_MODULE(bgbot_cpp, m) {
     m.doc() = "Backgammon bot C++ engine";
 
@@ -6449,7 +6459,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                                bool beaver,
                                int max_cube_value,
                                int n_plies,
-                               int n_threads, py::object details) {
+                               int n_threads, py::object details, int gammonless) {
             Board b{};
             if (PyList_CheckExact(board_obj.ptr()) && PyList_GET_SIZE(board_obj.ptr()) == 26) {
                 for (int i = 0; i < 26; ++i) b[i] = static_cast<int>(PyLong_AsLong(PyList_GET_ITEM(board_obj.ptr(), i)));
@@ -6459,8 +6469,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             const CubeOwner ow = (cube_owner == "player") ? CubeOwner::PLAYER
                                : ((cube_owner == "opponent") ? CubeOwner::OPPONENT : CubeOwner::CENTERED);
             const bool is_m = (away1 > 0 || away2 > 0);
-            const CubeInfo ci{cube_value, ow, {away1, away2, is_crawford}, -1.0f,
-                              is_m ? false : jacoby, is_m ? false : beaver, max_cube_value};
+            const CubeInfo ci = direct_rules(eng, CubeInfo{cube_value, ow, {away1, away2, is_crawford}, -1.0f,
+                              is_m ? false : jacoby, is_m ? false : beaver, max_cube_value}, gammonless);
             if (n_plies <= 1) {
                 return eng.evaluate_cube_1ply(b, ci, true);
             }
@@ -6499,7 +6509,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
         }, py::arg("board"), py::arg("cube_value") = 1, py::arg("cube_owner") = "centered",
            py::arg("away1") = 0, py::arg("away2") = 0, py::arg("is_crawford") = false,
            py::arg("jacoby") = true, py::arg("beaver") = true, py::arg("max_cube_value") = 0,
-           py::arg("n_plies") = 1, py::arg("n_threads") = 1, py::arg("details") = py::none())
+           py::arg("n_plies") = 1, py::arg("n_threads") = 1, py::arg("details") = py::none(),
+           py::arg("gammonless") = 0)
         .def("cube_action_fast", [](const DirectCubefulEngine& eng,
                                     const py::handle& board_obj,
                                     int cube_value,
@@ -6511,7 +6522,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                                     bool beaver,
                                     int max_cube_value,
                                     int n_plies,
-                                    int n_threads) {
+                                    int n_threads, int gammonless) {
             Board b{};
             if (PyList_CheckExact(board_obj.ptr()) && PyList_GET_SIZE(board_obj.ptr()) == 26) {
                 for (int i = 0; i < 26; ++i) b[i] = static_cast<int>(PyLong_AsLong(PyList_GET_ITEM(board_obj.ptr(), i)));
@@ -6535,8 +6546,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 ow = py::cast<CubeOwner>(owner_obj);
             }
             const bool is_m = (away1 > 0 || away2 > 0);
-            const CubeInfo ci{cube_value, ow, {away1, away2, is_crawford}, -1.0f,
-                              is_m ? false : jacoby, is_m ? false : beaver, max_cube_value};
+            const CubeInfo ci = direct_rules(eng, CubeInfo{cube_value, ow, {away1, away2, is_crawford}, -1.0f,
+                              is_m ? false : jacoby, is_m ? false : beaver, max_cube_value}, gammonless);
             DirectCubeDecision cd;
             if (n_plies <= 1) {
                 cd = eng.evaluate_cube_1ply(b, ci, true);
@@ -6564,7 +6575,10 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 cd.outcomes_dt.start_cube, static_cast<int>(cd.outcomes_dt.start_owner),
                 cd.outcomes_optimal.start_cube, static_cast<int>(cd.outcomes_optimal.start_owner)
             );
-        })
+        }, py::arg("board"), py::arg("cube_value"), py::arg("cube_owner"), py::arg("away1"),
+           py::arg("away2"), py::arg("is_crawford"), py::arg("jacoby"), py::arg("beaver"),
+           py::arg("max_cube_value"), py::arg("n_plies"), py::arg("n_threads"),
+           py::arg("gammonless") = 0)
         .def("checker_play", [](const DirectCubefulEngine& eng,
                                 const py::handle& board_obj,
                                 int die1,
@@ -6581,7 +6595,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                                 int filter_max_moves,
                                 float filter_threshold,
                                 const py::object& force_boards_obj,
-                                int n_threads) {
+                                int n_threads, int gammonless) {
             Board b{};
             if (PyList_CheckExact(board_obj.ptr()) && PyList_GET_SIZE(board_obj.ptr()) == 26) {
                 for (int i = 0; i < 26; ++i) b[i] = static_cast<int>(PyLong_AsLong(PyList_GET_ITEM(board_obj.ptr(), i)));
@@ -6592,8 +6606,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             const CubeOwner ow = (cube_owner == "player") ? CubeOwner::PLAYER
                                : ((cube_owner == "opponent") ? CubeOwner::OPPONENT : CubeOwner::CENTERED);
             const bool is_m = (away1 > 0 || away2 > 0);
-            const CubeInfo ci{cube_value, ow, {away1, away2, is_crawford}, -1.0f,
-                              is_m ? false : jacoby, is_m ? false : beaver, max_cube_value};
+            const CubeInfo ci = direct_rules(eng, CubeInfo{cube_value, ow, {away1, away2, is_crawford}, -1.0f,
+                              is_m ? false : jacoby, is_m ? false : beaver, max_cube_value}, gammonless);
             std::vector<Board> fb_vec;
             if (!force_boards_obj.is_none()) {
                 for (auto item : py::cast<py::sequence>(force_boards_obj)) {
@@ -6612,7 +6626,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
            py::arg("away1") = 0, py::arg("away2") = 0, py::arg("is_crawford") = false,
            py::arg("jacoby") = true, py::arg("beaver") = true, py::arg("max_cube_value") = 0,
            py::arg("n_plies") = 1, py::arg("filter_max_moves") = 5, py::arg("filter_threshold") = 0.08f,
-           py::arg("force_boards") = py::none(), py::arg("n_threads") = 1)
+           py::arg("force_boards") = py::none(), py::arg("n_threads") = 1,
+           py::arg("gammonless") = 0)
         .def("checker_play_fast", [](const DirectCubefulEngine& eng,
                                      const py::handle& board_obj,
                                      int die1,
@@ -6629,7 +6644,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                                      int filter_max_moves,
                                      float filter_threshold,
                                      const py::object& force_boards_obj,
-                                     int n_threads) {
+                                     int n_threads, int gammonless) {
             Board b{};
             if (PyList_CheckExact(board_obj.ptr()) && PyList_GET_SIZE(board_obj.ptr()) == 26) {
                 for (int i = 0; i < 26; ++i) b[i] = static_cast<int>(PyLong_AsLong(PyList_GET_ITEM(board_obj.ptr(), i)));
@@ -6653,8 +6668,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 ow = py::cast<CubeOwner>(owner_obj);
             }
             const bool is_m = (away1 > 0 || away2 > 0);
-            const CubeInfo ci{cube_value, ow, {away1, away2, is_crawford}, -1.0f,
-                              is_m ? false : jacoby, is_m ? false : beaver, max_cube_value};
+            const CubeInfo ci = direct_rules(eng, CubeInfo{cube_value, ow, {away1, away2, is_crawford}, -1.0f,
+                              is_m ? false : jacoby, is_m ? false : beaver, max_cube_value}, gammonless);
             std::vector<Board> fb_vec;
             if (!force_boards_obj.is_none()) {
                 for (auto item : py::cast<py::sequence>(force_boards_obj)) {
@@ -6696,7 +6711,11 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                     ).release().ptr());
             }
             return py::make_tuple(rows, p78);
-        })
+        }, py::arg("board"), py::arg("die1"), py::arg("die2"), py::arg("cube_value"),
+           py::arg("cube_owner"), py::arg("away1"), py::arg("away2"), py::arg("is_crawford"),
+           py::arg("jacoby"), py::arg("beaver"), py::arg("max_cube_value"), py::arg("n_plies"),
+           py::arg("filter_max_moves"), py::arg("filter_threshold"), py::arg("force_boards"), py::arg("n_threads"),
+           py::arg("gammonless") = 0)
         .def("materialize_v6_cube_outcomes", [](const DirectCubefulEngine& eng, const py::bytes& pack_bytes) {
             char* buf = nullptr;
             Py_ssize_t len = 0;
@@ -7090,7 +7109,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 const bool is_m = (a1 > 0 || a2 > 0);
                 const bool jac = d.contains("jacoby") ? py::cast<bool>(d["jacoby"]) : jacoby;
                 const bool bev = d.contains("beaver") ? py::cast<bool>(d["beaver"]) : beaver;
-                reqs[i].ci = CubeInfo{cv, ow, {a1, a2, cr}, -1.0f, is_m ? false : jac, is_m ? false : bev, cap};
+                reqs[i].ci = direct_rules(eng, CubeInfo{cv, ow, {a1, a2, cr}, -1.0f, is_m ? false : jac, is_m ? false : bev, cap},
+                    d.contains("gammonless") ? py::cast<int>(d["gammonless"]) : 0);
             }
             std::vector<DirectCubeDecision> res(n);
             {
@@ -7177,7 +7197,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 const bool is_m = (a1 > 0 || a2 > 0);
                 const bool jac = d.contains("jacoby") ? py::cast<bool>(d["jacoby"]) : jacoby;
                 const bool bev = d.contains("beaver") ? py::cast<bool>(d["beaver"]) : beaver;
-                reqs[i].ci = CubeInfo{cv, ow, {a1, a2, cr}, -1.0f, is_m ? false : jac, is_m ? false : bev, cap};
+                reqs[i].ci = direct_rules(eng, CubeInfo{cv, ow, {a1, a2, cr}, -1.0f, is_m ? false : jac, is_m ? false : bev, cap},
+                    d.contains("gammonless") ? py::cast<int>(d["gammonless"]) : 0);
             }
             std::vector<std::vector<DirectMoveEval>> res(n);
             {
@@ -7268,7 +7289,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 const bool is_m = (a1 > 0 || a2 > 0);
                 const bool jac = d.contains("jacoby") ? py::cast<bool>(d["jacoby"]) : jacoby;
                 const bool bev = d.contains("beaver") ? py::cast<bool>(d["beaver"]) : beaver;
-                reqs[i].ci = CubeInfo{cv, ow, {a1, a2, cr}, -1.0f, is_m ? false : jac, is_m ? false : bev, cap};
+                reqs[i].ci = direct_rules(eng, CubeInfo{cv, ow, {a1, a2, cr}, -1.0f, is_m ? false : jac, is_m ? false : bev, cap},
+                    d.contains("gammonless") ? py::cast<int>(d["gammonless"]) : 0);
             }
             std::vector<std::vector<DirectMoveEval>> res(n);
             {
@@ -7587,9 +7609,9 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                                 int cv, CubeOwner owner, int a1, int a2, bool crawford, bool jacoby,
                                 bool beaver, int cap, int basis, int trials, uint32_t seed, int threads,
                                 int checker, int late, int threshold, int cube, int cube_late, int leaf,
-                                const py::object& progress) {
+                                const py::object& progress, int gammonless) {
             const Board board = list_to_board(checkers);
-            const CubeInfo ci{cv, owner, {a1, a2, crawford}, -1.0f, jacoby, beaver, cap};
+            const CubeInfo ci = direct_rules(eng, CubeInfo{cv, owner, {a1, a2, crawford}, -1.0f, jacoby, beaver, cap}, gammonless);
             ProgressBridge bridge(progress, [&eng]() { eng.cancel(); });
             DirectCubefulEngine::RolloutHooks hooks;
             hooks.progress = bridge.callback();
@@ -7609,7 +7631,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
            py::arg("away2"), py::arg("is_crawford"), py::arg("jacoby"), py::arg("beaver"),
            py::arg("max_cube_value"), py::arg("basis_cube"), py::arg("n_trials"), py::arg("seed"),
            py::arg("n_threads"), py::arg("decision_ply"), py::arg("late_ply"), py::arg("late_threshold"),
-           py::arg("cube_ply"), py::arg("cube_late_ply"), py::arg("truncation_ply"), py::arg("progress") = py::none())
+           py::arg("cube_ply"), py::arg("cube_late_ply"), py::arg("truncation_ply"), py::arg("progress") = py::none(),
+           py::arg("gammonless") = 0)
         .def("batch_rollout_cube", [](const DirectCubefulEngine& eng,
                                       const py::list& positions,
                                       int level_code,
@@ -7650,7 +7673,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 const bool is_m = (a1 > 0 || a2 > 0);
                 const bool jac = d.contains("jacoby") ? py::cast<bool>(d["jacoby"]) : jacoby;
                 const bool bev = d.contains("beaver") ? py::cast<bool>(d["beaver"]) : beaver;
-                reqs[i].ci = CubeInfo{cv, ow, {a1, a2, cr}, -1.0f, is_m ? false : jac, is_m ? false : bev, cap};
+                reqs[i].ci = direct_rules(eng, CubeInfo{cv, ow, {a1, a2, cr}, -1.0f, is_m ? false : jac, is_m ? false : bev, cap},
+                    d.contains("gammonless") ? py::cast<int>(d["gammonless"]) : 0);
             }
             std::vector<DirectCubeDecision> res(n);
             // Progress is reported for a single position (the analyzer's case).
@@ -7748,7 +7772,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 const bool is_m = (a1 > 0 || a2 > 0);
                 const bool jac = d.contains("jacoby") ? py::cast<bool>(d["jacoby"]) : jacoby;
                 const bool bev = d.contains("beaver") ? py::cast<bool>(d["beaver"]) : beaver;
-                reqs[i].ci = CubeInfo{cv, ow, {a1, a2, cr}, -1.0f, is_m ? false : jac, is_m ? false : bev, cap};
+                reqs[i].ci = direct_rules(eng, CubeInfo{cv, ow, {a1, a2, cr}, -1.0f, is_m ? false : jac, is_m ? false : bev, cap},
+                    d.contains("gammonless") ? py::cast<int>(d["gammonless"]) : 0);
             }
             std::vector<Board> fb_vec;
             if (!force_boards_obj.is_none()) {

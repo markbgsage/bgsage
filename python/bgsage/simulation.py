@@ -35,7 +35,8 @@ class GameConfig:
     offer before the opening checker play). An explicit board uses ordinary
     dice including doubles. Cube ownership is relative to that initial mover.
     ``first_roll`` can fix the first dice of an explicit board.
-    Beavers/raccoons, resignations and automatic opening doubles are excluded.
+    Gammonless unlimited play scores all wins as singles. Optional beavers
+    keep the cube with the responder. Raccoons and resignations are excluded.
     """
     start_board: tuple[int, ...] | None = None
     player_on_roll: int = 1
@@ -49,6 +50,8 @@ class GameConfig:
     score2: int = 0
     is_crawford: bool = False
     first_roll: tuple[int, int] | None = None
+    gammonless: bool = False
+    beaver: bool = False
 
     def __post_init__(self):
         _integer('player_on_roll', self.player_on_roll, 1, 2)
@@ -66,6 +69,10 @@ class GameConfig:
             raise ValueError('invalid cube_owner')
         if type(self.jacoby) is not bool or type(self.is_crawford) is not bool:
             raise ValueError('jacoby and is_crawford must be booleans')
+        if type(self.gammonless) is not bool or type(self.beaver) is not bool:
+            raise ValueError('gammonless and beaver must be booleans')
+        if self.match_length and (self.gammonless or self.beaver):
+            raise ValueError('gammonless and beavers require unlimited play')
         for name in ('score1', 'score2'):
             _integer(name, getattr(self, name), 0, max(0, self.match_length - 1))
         if self.is_crawford and (not self.match_length or
@@ -128,6 +135,7 @@ def simulate_game(*, seed: int = 42, config: GameConfig | None = None,
     board = list(cfg.start_board or STARTING_BOARD)
     active = cfg.player_on_roll
     owner, cube = cfg.cube_owner, cfg.cube_value
+    jacoby = cfg.jacoby and not cfg.match_length and not cfg.gammonless
     opening = cfg.start_board is None
     opening_dice = cfg.first_roll
     if opening:
@@ -143,7 +151,7 @@ def simulate_game(*, seed: int = 42, config: GameConfig | None = None,
     turns = []
     start_board = list(board)
     def finish(winner, multiplier, reason):
-        if not cfg.match_length and cfg.jacoby and owner == 'centered':
+        if cfg.gammonless or (jacoby and owner == 'centered'):
             multiplier = 1
         return {'schema_version': 1, 'seed': seed, 'winner': winner,
                 'win_type': {1: 'single', 2: 'gammon', 3: 'backgammon'}[multiplier],
@@ -152,7 +160,7 @@ def simulate_game(*, seed: int = 42, config: GameConfig | None = None,
                 'start_player': turns[0]['player'],
                 'start_scores': [cfg.score1, cfg.score2],
                 'match_length': cfg.match_length, 'is_crawford': cfg.is_crawford,
-                'jacoby': cfg.jacoby and not cfg.match_length, 'beaver': False,
+                'jacoby': jacoby, 'beaver': cfg.beaver, 'gammonless': cfg.gammonless,
                 'max_cube_value': cfg.max_cube_value, 'turns': turns}
     for number in range(cfg.max_turns):
         _check_cancel(cancel)
@@ -161,8 +169,10 @@ def simulate_game(*, seed: int = 42, config: GameConfig | None = None,
                        away1=cfg.match_length - scores[0] if cfg.match_length else 0,
                        away2=cfg.match_length - scores[1] if cfg.match_length else 0,
                        is_crawford=cfg.is_crawford,
-                       jacoby=cfg.jacoby and not cfg.match_length, beaver=False,
+                       jacoby=jacoby, beaver=cfg.beaver,
                        max_cube_value=cfg.max_cube_value)
+        if cfg.gammonless:
+            context['gammonless'] = True
         turn = {'turn': number, 'player': active, 'board': list(board),
                 **context, 'cube_action': None, 'dice': None, 'post_board': None}
         turns.append(turn)
@@ -175,8 +185,9 @@ def simulate_game(*, seed: int = 42, config: GameConfig | None = None,
                 if not response.should_take:
                     turn['cube_action'] = 'double/pass'
                     return finish(active, 1, 'pass')
-                turn['cube_action'] = 'double/take'
-                cube *= 2
+                beaver = cfg.beaver and cube * 4 <= cfg.max_cube_value and response.is_beaver
+                turn['cube_action'] = 'double/beaver' if beaver else 'double/take'
+                cube *= 4 if beaver else 2
                 owner = 'opponent'  # taker owns it; doubler is still on roll
                 context.update(cube_value=cube, cube_owner=owner)
         dice = opening_dice if number == 0 and opening_dice is not None else [rng.randint(1, 6), rng.randint(1, 6)]

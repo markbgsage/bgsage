@@ -18,6 +18,9 @@ namespace bgbot {
 // OPPONENT: the opponent owns the cube.
 enum class CubeOwner { CENTERED, PLAYER, OPPONENT };
 
+// Stage 13 unlimited variants. The last two are experimental comparison policies.
+enum class Gammonless : uint8_t { Off, Fitted, Janowski, ZeroPrice };
+
 // Current state of the doubling cube (money game or match play).
 struct CubeInfo {
     int cube_value = 1;                      // 1, 2, 4, 8, ...
@@ -28,12 +31,15 @@ struct CubeInfo {
     bool beaver = false;                     // Beaver rule (money games only)
     int max_cube_value = 0;                  // 0 = unlimited, >0 = cap (1 = cubeless)
 
+    Gammonless gammonless = Gammonless::Off;
+    bool singles_only() const { return gammonless != Gammonless::Off; }
+
     bool is_money() const { return match.is_money(); }
 
     // Is Jacoby rule currently active? Only when: money game + Jacoby enabled +
     // cube has never been turned (centered). Once the cube is turned, gammons count.
     bool jacoby_active() const {
-        return jacoby && is_money() && owner == CubeOwner::CENTERED;
+        return !singles_only() && jacoby && is_money() && owner == CubeOwner::CENTERED;
     }
 };
 
@@ -54,6 +60,7 @@ inline CubeInfo flip_cube_perspective(const CubeInfo& cube) {
     opp.match = cube.match.flip();
     opp.cube_x_override = cube.cube_x_override;
     opp.jacoby = cube.jacoby;
+    opp.gammonless = cube.gammonless;
     opp.beaver = cube.beaver;
     opp.max_cube_value = cube.max_cube_value;
     return opp;
@@ -199,6 +206,9 @@ float cl2cf_money(const std::array<float, NUM_OUTPUTS>& probs,
 // (W=1, L=1, dead-cube equity = 2*P(win)-1).
 float cl2cf_money(const std::array<float, NUM_OUTPUTS>& probs,
                   CubeOwner owner, float cube_x, bool jacoby_active);
+
+// Gammonless no-double value from the Stage 13 DMP readout, per current cube.
+float gammonless_no_double(float dead, const CubeInfo& ci);
 
 // Unlimited Janowski uses the calibrated contact index or the pure-race pip
 // curve. Match play and fitted residuals keep their original interpolation.

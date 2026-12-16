@@ -1176,6 +1176,28 @@ float fixed_checker_value(const Board& endpoint, Probabilities& mover_probs, con
 }
 } // namespace
 
+float gammonless_no_double(float dead, const CubeInfo& ci) {
+    if (cube_is_dead(ci)) return dead;
+    const Probabilities p{(1.f + dead) * .5f, 0.f, 0.f, 0.f, 0.f};
+    float live = money_live(1.f, 1.f, p[0], ci.owner, false);
+    if (ci.max_cube_value) live += finite_money_delta(p, ci, 1.f);
+    const float vig = .70f * (live - dead);
+    if (ci.gammonless == Gammonless::Janowski) return dead + vig;
+
+    // Ridge residual on the frozen DMP and live-cube values. See
+    // experiments/gammonless/fit.py. All features vanish at a certain result.
+    constexpr float weights[3][4] = {
+        {0.12687271f,  0.01136638f,  0.01555086f, -0.03281717f}, // centered
+        {0.22716382f, -0.03110705f, -0.05553525f,  0.04816646f}, // roller owns
+        {0.32575318f,  0.04601118f, -0.04411784f,  0.04254148f}, // opponent owns
+    };
+    const auto& w = weights[static_cast<int>(ci.owner)];
+    const float tail = 1.f - std::abs(dead);
+    const float v = dead + (1.f + w[0]) * vig + tail * (w[1] + w[2] * dead + w[3] * std::abs(dead));
+    return std::clamp(v, ci.owner == CubeOwner::PLAYER ? dead : -1.f,
+                         ci.owner == CubeOwner::OPPONENT ? dead : 1.f);
+}
+
 FittedCubeVig fitted_cube_vig(const Board& board, const Probabilities& raw,
                               const CubeInfo& cube, const Strategy& strategy, bool need_take) {
     ridge_detail::BoardFacts facts;

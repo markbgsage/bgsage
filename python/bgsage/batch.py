@@ -48,6 +48,7 @@ from .analyzer import (
     resolve_owner,
 )
 from .direct_cubeful import (
+    _gammonless_mode,
     IntuitiveCubefulAnalytics,
     _ArrayLazyIntuitiveCubefulAnalytics,
     _eval_ply_to_label,
@@ -121,6 +122,7 @@ def batch_evaluate(
     filter_max_moves: int = 5,
     filter_threshold: float = 0.08,
     jacoby: bool = True,
+    gammonless: bool | str = False,
     beaver: bool = True,
     max_cube_value: int = 0,
 ) -> list[PositionEval]:
@@ -164,6 +166,10 @@ def batch_evaluate(
     vig_kwargs = _cube_vig_kwargs(weights, cube_vig)
     _validate_cube_limit(1, max_cube_value)
 
+    if weights.strategy_type != "direct_cubeful" and (
+        gammonless or any(p.get("gammonless") for p in positions)
+    ):
+        raise ValueError("gammonless requires Stage 13 unlimited play")
     if weights.strategy_type == "direct_cubeful":
         n_plies = _parse_batch_nplies(eval_level)
         eng = _get_cached_direct_engine(weights)
@@ -181,6 +187,8 @@ def batch_evaluate(
                 "away2": p.get("away2", 0),
                 "is_crawford": p.get("is_crawford", False),
                 "max_cube_value": cap,
+                "gammonless": _gammonless_mode(p.get("gammonless", gammonless)),
+                "beaver": p.get("beaver", beaver),
             })
         raw_cds = eng.batch_cube_action(
             direct_reqs,
@@ -312,6 +320,7 @@ def batch_post_move_evaluate(
     filter_max_moves: int = 5,
     filter_threshold: float = 0.08,
     jacoby: bool = True,
+    gammonless: bool | str = False,
     beaver: bool = True,
     max_cube_value: int = 0,
 ) -> list[PostMoveAnalysis]:
@@ -353,6 +362,10 @@ def batch_post_move_evaluate(
     vig_kwargs = _cube_vig_kwargs(weights, cube_vig)
     _validate_cube_limit(1, max_cube_value)
 
+    if weights.strategy_type != "direct_cubeful" and (
+        gammonless or any(p.get("gammonless") for p in positions)
+    ):
+        raise ValueError("gammonless requires Stage 13 unlimited play")
     if weights.strategy_type == "direct_cubeful":
         n_plies = _parse_batch_nplies(eval_level)
         level_label = f"{n_plies}-ply"
@@ -376,6 +389,8 @@ def batch_post_move_evaluate(
                 "away2": away1,
                 "is_crawford": p.get("is_crawford", False),
                 "max_cube_value": cap,
+                "gammonless": _gammonless_mode(p.get("gammonless", gammonless)),
+                "beaver": p.get("beaver", beaver),
             })
         raw_cds = eng.batch_cube_action(
             direct_reqs,
@@ -481,6 +496,7 @@ def batch_cube_action(
     filter_max_moves: int = 5,
     filter_threshold: float = 0.08,
     jacoby: bool = True,
+    gammonless: bool | str = False,
     beaver: bool = True,
     max_cube_value: int = 0,
 ) -> list[CubeActionResult]:
@@ -525,6 +541,7 @@ def batch_cube_action(
         filter_max_moves=filter_max_moves,
         filter_threshold=filter_threshold,
         jacoby=jacoby,
+        gammonless=gammonless,
         beaver=beaver,
         max_cube_value=max_cube_value,
     )
@@ -567,6 +584,7 @@ def batch_checker_play(
     filter_max_moves: int = 5,
     filter_threshold: float = 0.08,
     jacoby: bool = True,
+    gammonless: bool | str = False,
     beaver: bool = True,
     max_cube_value: int = 0,
 ) -> list[CheckerPlayResult]:
@@ -612,6 +630,10 @@ def batch_checker_play(
     vig_kwargs = _cube_vig_kwargs(weights, cube_vig)
     _validate_cube_limit(1, max_cube_value)
 
+    if weights.strategy_type != "direct_cubeful" and (
+        gammonless or any(p.get("gammonless") for p in positions)
+    ):
+        raise ValueError("gammonless requires Stage 13 unlimited play")
     if weights.strategy_type == "direct_cubeful":
         n_plies = _parse_batch_nplies(eval_level, for_checker=True)
         level_label = f"{n_plies}-ply"
@@ -632,6 +654,8 @@ def batch_checker_play(
                 "away2": p.get("away2", 0),
                 "is_crawford": p.get("is_crawford", False),
                 "max_cube_value": cap,
+                "gammonless": _gammonless_mode(p.get("gammonless", gammonless)),
+                "beaver": p.get("beaver", beaver),
             })
         (
             offs_arr,

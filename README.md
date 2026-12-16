@@ -56,6 +56,30 @@ The production model is Stage 13 (`stage13`, `PRODUCTION_MODEL` in `python/bgsag
 
 S11 accepts `cube_vig="branch_net"` (default), `"ridge"`, or `"janowski"` on the analyzer and batch APIs. Older models use Janowski. The branch network prices no double and an accepted double separately. In unlimited play it adjusts for the Jacoby and beaver settings. In match play a small network estimates the 21-roll correction using the current board, score and cube state. Pass `max_cube_value` to price the remaining cube turns under a finite cap in either setting. [Algorithm, parameters and benchmark](CUBE_VIG.md)
 
+### Gammonless unlimited play with Stage 13
+
+Pass `gammonless=True` on an analysis call. A win pays one current cube even
+after a take, redouble or beaver. A pass pays the pre-offer cube. Jacoby has
+no effect. Set `beaver` explicitly to select the response rules.
+
+```python
+from bgsage import BgBotAnalyzer, STARTING_BOARD, GameConfig, flip_board, simulate_game
+
+sage = BgBotAnalyzer(eval_level="2ply")
+rules = dict(gammonless=True, beaver=False)
+plays = sage.checker_play(STARTING_BOARD, 6, 4, **rules)
+cube = sage.cube_action(flip_board(plays.moves[0].board), **rules)
+game = simulate_game(config=GameConfig(**rules), seed=42)
+```
+
+The same options apply to post-move analysis, rollouts, recorded paths, luck
+and batch calls. A batch position can override the batch defaults. The public
+Python API rejects gammonless match play and other stages. The default remains
+regular scoring. Use the result's `cubeless_equity` for the rule-aware value.
+`probs` still describes physical finishes and `probs.equity` uses the ordinary
+multiplier formula. The 78 settlement probabilities count all bearoffs as singles.
+See the [gammonless evaluation and validation report](experiments/gammonless/README.md).
+
 ### Experimental Stage 14
 
 Stage 14 (`stage14`, formerly Swift) pairs the Stage 13 evaluator with
