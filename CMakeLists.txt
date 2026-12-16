@@ -28,7 +28,7 @@ endif()
 # wheel, inside the `bgsage` package under `_assets/`.  `weights.py` discovers
 # them there when running from an installed wheel.
 #
-# ONLY the production model is packaged.  `stage13` (PRODUCTION_MODEL in
+# By default only the production model is packaged.  `stage13` (PRODUCTION_MODEL in
 # python/bgsage/weights.py) is a single-file direct cubeful engine, so it
 # resolves to sl_s13_cubeful.dcfn alone.  The historical comparison models --
 # stage12's `.hnfl` pair and the Stage 9/11 `.weights.best` families -- stay in
@@ -46,12 +46,16 @@ endif()
 # failure the C++ compile itself never sees, because it surfaces only when
 # BgBotAnalyzer() tries to load them at runtime.
 set(BGSAGE_MODEL_WEIGHTS "")
-foreach(BGSAGE_WEIGHT_FILE sl_s13_cubeful.dcfn)
+option(BGSAGE_INCLUDE_STAGE14 "Include the experimental Stage 14 search weights" OFF)
+set(BGSAGE_MODEL_FILES sl_s13_cubeful.dcfn)
+if(BGSAGE_INCLUDE_STAGE14)
+    list(APPEND BGSAGE_MODEL_FILES sl_s14_search.s14)
+endif()
+foreach(BGSAGE_WEIGHT_FILE IN LISTS BGSAGE_MODEL_FILES)
     set(BGSAGE_WEIGHT_PATH "${CMAKE_CURRENT_SOURCE_DIR}/models/${BGSAGE_WEIGHT_FILE}")
     if(NOT EXISTS "${BGSAGE_WEIGHT_PATH}")
         message(FATAL_ERROR
-            "models/${BGSAGE_WEIGHT_FILE} is missing; the production model "
-            "stage13 needs it for the wheel build.")
+            "models/${BGSAGE_WEIGHT_FILE} is required for the selected wheel build.")
     endif()
     list(APPEND BGSAGE_MODEL_WEIGHTS "${BGSAGE_WEIGHT_PATH}")
 endforeach()

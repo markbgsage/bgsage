@@ -73,9 +73,9 @@ sdist.exclude = [
 # anchored to the repo root and cannot match copies under .claude/worktrees/.
 sdist.include = [
     "data/bearoff_1sided.db",
-    # Only the production model (stage13). The historical comparison models stay
-    # in git but are not packaged -- see the note in CMakeLists.txt.
+    # Stage 13 is always packaged. Stage 14 is an opt-in wheel build.
     "models/sl_s13_cubeful.dcfn",
+    "models/sl_s14_search.s14",
 ]
 
 # ---------------------------------------------------------------------------

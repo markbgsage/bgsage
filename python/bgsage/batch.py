@@ -60,7 +60,7 @@ from .weights import WeightConfig, WeightConfigPair, default_weights
 _PLY_LABEL_TABLE: tuple[str, ...] = ("Rollout", "1-ply", "2-ply", "3-ply", "4-ply")
 
 
-_DIRECT_ENGINE_CACHE: dict[tuple[str, str, str], Any] = {}
+_DIRECT_ENGINE_CACHE: dict[tuple[str, ...], Any] = {}
 _DIRECT_ENGINE_LOCK = threading.Lock()
 
 

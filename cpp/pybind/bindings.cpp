@@ -6279,6 +6279,19 @@ PYBIND11_MODULE(bgbot_cpp, m) {
     py::class_<DirectCubefulEngine, std::shared_ptr<DirectCubefulEngine>>(m, "DirectCubefulEngine")
         .def(py::init<>())
         .def(py::init<const std::string&>(), py::arg("dcfn_path"))
+        .def(py::init<const std::string&, const std::string&>(),
+             py::arg("dcfn_path"), py::arg("stage14_path"))
+        .def("is_stage14", &DirectCubefulEngine::is_stage14)
+        .def("choose_move_1ply", [](const DirectCubefulEngine& eng, const std::vector<int>& board,
+                                    int d1, int d2, int cube, const std::string& owner,
+                                    bool jacoby, bool beaver, int cap) {
+            const auto b = list_to_board(board);
+            const auto ow = owner=="player" ? CubeOwner::PLAYER :
+                owner=="opponent" ? CubeOwner::OPPONENT : CubeOwner::CENTERED;
+            const CubeInfo ci{cube,ow,{0,0,false},-1.0f,jacoby,beaver,cap};
+            const auto moves = eng.analyze_checker_1ply(b,d1,d2,ci,false,true);
+            return moves.empty() ? b : moves.front().board;
+        })
         .def(py::init<const std::string&, const std::string&, const std::string&>(),
              py::arg("race_hnfl"), py::arg("cont_hnfl"), py::arg("dcfn_path"))
         .def("is_v4", &DirectCubefulEngine::is_v4)
@@ -6457,7 +6470,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             DirectCubeDecision cd;
             {
                 py::gil_scoped_release release;
-                cd = eng.evaluate_cube_nply(b, ci, n_plies, true, n_threads, rolls.get());
+                cd = eng.analyze_cube_nply(b, ci, n_plies, true, n_threads, rolls.get());
             }
             if (rolls) {
                 auto table = [&](int branch, float scale) {
@@ -6529,7 +6542,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 cd = eng.evaluate_cube_1ply(b, ci, true);
             } else {
                 py::gil_scoped_release release;
-                cd = eng.evaluate_cube_nply(b, ci, n_plies, true, n_threads);
+                cd = eng.analyze_cube_nply(b, ci, n_plies, true, n_threads);
             }
             float p78_buf[3 * 78];
             std::memcpy(p78_buf,       cd.outcomes_nd.p.data(),      78 * sizeof(float));
@@ -6588,10 +6601,10 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 }
             }
             if (n_plies <= 1) {
-                return eng.evaluate_checker_1ply(b, die1, die2, ci, true);
+                return eng.analyze_checker_1ply(b, die1, die2, ci, true);
             }
             py::gil_scoped_release release;
-            return eng.evaluate_checker_nply(
+            return eng.analyze_checker_nply(
                 b, die1, die2, ci, n_plies, filter_max_moves, filter_threshold, true,
                 fb_vec.empty() ? nullptr : &fb_vec, n_threads);
         }, py::arg("board"), py::arg("die1"), py::arg("die2"),
@@ -6650,10 +6663,10 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             }
             std::vector<DirectMoveEval> mvs;
             if (n_plies <= 1) {
-                mvs = eng.evaluate_checker_1ply(b, die1, die2, ci, true);
+                mvs = eng.analyze_checker_1ply(b, die1, die2, ci, true);
             } else {
                 py::gil_scoped_release release;
-                mvs = eng.evaluate_checker_nply(
+                mvs = eng.analyze_checker_nply(
                     b, die1, die2, ci, n_plies, filter_max_moves, filter_threshold, true,
                     fb_vec.empty() ? nullptr : &fb_vec, n_threads);
             }
@@ -6813,7 +6826,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                     cd = eng.evaluate_cube_1ply(b, ci, true);
                 } else {
                     py::gil_scoped_release release;
-                    cd = eng.evaluate_cube_nply(b, ci, n_plies, true, n_threads);
+                    cd = eng.analyze_cube_nply(b, ci, n_plies, true, n_threads);
                 }
                 // Mode 0 eager pack: [mode(1), has_cl(1), pad(2), probs5(20), p78_3x78(936), sc_so_6i32(24)] = 984 bytes
                 struct Mode0CubePack {
@@ -6939,7 +6952,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
             std::vector<DirectMoveEval> mvs;
             py::bytes pack_py;
 
-            if (n_plies <= 1 && eng.is_v6()) {
+            if (n_plies <= 1 && eng.is_v6() && !eng.is_stage14()) {
                 std::vector<DirectCubefulEngine::V6LazyMoveItem> lazy_items;
                 DirectCubefulEngine::V6LazyMoveHeader hdr{};
                 eng.eval_checker_1ply_v6_lazy(b, die1, die2, ci, mvs, lazy_items, hdr);
@@ -6961,10 +6974,10 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                     }
                 }
                 if (n_plies <= 1) {
-                    mvs = eng.evaluate_checker_1ply(b, die1, die2, ci, true);
+                    mvs = eng.analyze_checker_1ply(b, die1, die2, ci, true);
                 } else {
                     py::gil_scoped_release release;
-                    mvs = eng.evaluate_checker_nply(
+                    mvs = eng.analyze_checker_nply(
                         b, die1, die2, ci, n_plies, filter_max_moves, filter_threshold, true,
                         fb_vec.empty() ? nullptr : &fb_vec, n_threads);
                 }
@@ -7100,7 +7113,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                     } else {
                         for (size_t i = 0; i < n; ++i) {
                             res[i] = (n_plies <= 1) ? eng.evaluate_cube_1ply(reqs[i].b, reqs[i].ci, with_outcomes)
-                                                    : eng.evaluate_cube_nply(reqs[i].b, reqs[i].ci, n_plies, with_outcomes, req_t);
+                                                    : eng.analyze_cube_nply(reqs[i].b, reqs[i].ci, n_plies, with_outcomes, req_t);
                         }
                     }
                 } else {
@@ -7118,7 +7131,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                             } else {
                                 for (size_t k = i; k < end; ++k) {
                                     res[k] = (n_plies <= 1) ? eng.evaluate_cube_1ply(reqs[k].b, reqs[k].ci, with_outcomes)
-                                                            : eng.evaluate_cube_nply(reqs[k].b, reqs[k].ci, n_plies, with_outcomes, 1);
+                                                            : eng.analyze_cube_nply(reqs[k].b, reqs[k].ci, n_plies, with_outcomes, 1);
                                 }
                             }
                         }
@@ -7172,7 +7185,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 const int hw_t = static_cast<int>(std::max(1u, std::thread::hardware_concurrency()));
                 const int req_t = (n_threads <= 0) ? hw_t : n_threads;
                 const int nw = std::max(1, std::min(static_cast<int>(n), req_t));
-                const bool use_v6_chunk = eng.is_v6() && (n_plies <= 1);
+                const bool use_v6_chunk = eng.is_v6() && n_plies <= 1 && !eng.is_stage14();
                 const bool use_v5_chunk = eng.is_v5() && (n_plies <= 1);
                 const size_t chunk_sz = (use_v6_chunk || use_v5_chunk) ? 16 : ((n_plies >= 3) ? 1 : ((n_plies == 2) ? 2 : 8));
                 if (nw <= 1) {
@@ -7188,8 +7201,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                     } else {
                         for (size_t i = 0; i < n; ++i) {
                             res[i] = (n_plies <= 1)
-                                ? eng.evaluate_checker_1ply(reqs[i].b, reqs[i].d1, reqs[i].d2, reqs[i].ci, with_outcomes)
-                                : eng.evaluate_checker_nply(reqs[i].b, reqs[i].d1, reqs[i].d2, reqs[i].ci, n_plies, filter_max_moves, filter_threshold, with_outcomes, nullptr, req_t);
+                                ? eng.analyze_checker_1ply(reqs[i].b, reqs[i].d1, reqs[i].d2, reqs[i].ci, with_outcomes)
+                                : eng.analyze_checker_nply(reqs[i].b, reqs[i].d1, reqs[i].d2, reqs[i].ci, n_plies, filter_max_moves, filter_threshold, with_outcomes, nullptr, req_t);
                         }
                     }
                 } else {
@@ -7207,8 +7220,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                             } else {
                                 for (size_t k = i; k < end; ++k) {
                                     res[k] = (n_plies <= 1)
-                                        ? eng.evaluate_checker_1ply(reqs[k].b, reqs[k].d1, reqs[k].d2, reqs[k].ci, with_outcomes)
-                                        : eng.evaluate_checker_nply(reqs[k].b, reqs[k].d1, reqs[k].d2, reqs[k].ci, n_plies, filter_max_moves, filter_threshold, with_outcomes, nullptr, 1);
+                                        ? eng.analyze_checker_1ply(reqs[k].b, reqs[k].d1, reqs[k].d2, reqs[k].ci, with_outcomes)
+                                        : eng.analyze_checker_nply(reqs[k].b, reqs[k].d1, reqs[k].d2, reqs[k].ci, n_plies, filter_max_moves, filter_threshold, with_outcomes, nullptr, 1);
                                 }
                             }
                         }
@@ -7263,7 +7276,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 const int hw_t = static_cast<int>(std::max(1u, std::thread::hardware_concurrency()));
                 const int req_t = (n_threads <= 0) ? hw_t : n_threads;
                 const int nw = std::max(1, std::min(static_cast<int>(std::max<size_t>(1, n)), req_t));
-                const bool use_v6_chunk = eng.is_v6() && (n_plies <= 1);
+                const bool use_v6_chunk = eng.is_v6() && n_plies <= 1 && !eng.is_stage14();
                 const bool use_v5_chunk = eng.is_v5() && (n_plies <= 1);
                 const size_t chunk_sz = (use_v6_chunk || use_v5_chunk) ? 16 : ((n_plies >= 3) ? 1 : ((n_plies == 2) ? 2 : 8));
                 if (nw <= 1) {
@@ -7279,8 +7292,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                     } else {
                         for (size_t i = 0; i < n; ++i) {
                             res[i] = (n_plies <= 1)
-                                ? eng.evaluate_checker_1ply(reqs[i].b, reqs[i].d1, reqs[i].d2, reqs[i].ci, with_outcomes)
-                                : eng.evaluate_checker_nply(reqs[i].b, reqs[i].d1, reqs[i].d2, reqs[i].ci, n_plies, filter_max_moves, filter_threshold, with_outcomes, nullptr, req_t);
+                                ? eng.analyze_checker_1ply(reqs[i].b, reqs[i].d1, reqs[i].d2, reqs[i].ci, with_outcomes)
+                                : eng.analyze_checker_nply(reqs[i].b, reqs[i].d1, reqs[i].d2, reqs[i].ci, n_plies, filter_max_moves, filter_threshold, with_outcomes, nullptr, req_t);
                         }
                     }
                 } else {
@@ -7298,8 +7311,8 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                             } else {
                                 for (size_t k = i; k < end; ++k) {
                                     res[k] = (n_plies <= 1)
-                                        ? eng.evaluate_checker_1ply(reqs[k].b, reqs[k].d1, reqs[k].d2, reqs[k].ci, with_outcomes)
-                                        : eng.evaluate_checker_nply(reqs[k].b, reqs[k].d1, reqs[k].d2, reqs[k].ci, n_plies, filter_max_moves, filter_threshold, with_outcomes, nullptr, 1);
+                                        ? eng.analyze_checker_1ply(reqs[k].b, reqs[k].d1, reqs[k].d2, reqs[k].ci, with_outcomes)
+                                        : eng.analyze_checker_nply(reqs[k].b, reqs[k].d1, reqs[k].d2, reqs[k].ci, n_plies, filter_max_moves, filter_threshold, with_outcomes, nullptr, 1);
                                 }
                             }
                         }
@@ -7492,7 +7505,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                         const bool bev = (!is_m) && ((fl & 4) != 0);
                         const CubeInfo ci{cv, ow, {a1, a2, craw}, -1.0f, jac, bev, cap};
 
-                        const auto mvs = eng.evaluate_checker_1ply(b, d1, d2, ci, false);
+                        const auto mvs = eng.analyze_checker_1ply(b, d1, d2, ci, false);
                         const int m = static_cast<int>(mvs.size());
                         if (m < 2) continue;
 
@@ -7649,7 +7662,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                 const int tot_t = n_threads > 0 ? n_threads
                     : static_cast<int>(std::max(1u, std::thread::hardware_concurrency()));
                 if (n == 1) {
-                    res[0] = eng.evaluate_cube_rollout(
+                    res[0] = eng.analyze_cube_rollout(
                         reqs[0].b, reqs[0].ci, level_code, n_trials_override, seed, tot_t,
                         truncation_depth, decision_ply, late_ply, late_threshold, truncation_ply,
                         cube_ply, cube_late_ply, hooks.progress ? &hooks : nullptr);
@@ -7659,7 +7672,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                     std::atomic<size_t> cursor{0};
                     if (nw <= 1) {
                         for (size_t i = 0; i < n; ++i) {
-                            res[i] = eng.evaluate_cube_rollout(
+                            res[i] = eng.analyze_cube_rollout(
                                 reqs[i].b, reqs[i].ci, level_code, n_trials_override, seed, inner_t,
                                 truncation_depth, decision_ply, late_ply, late_threshold, truncation_ply,
                                 cube_ply, cube_late_ply);
@@ -7669,7 +7682,7 @@ PYBIND11_MODULE(bgbot_cpp, m) {
                             while (true) {
                                 const size_t i = cursor.fetch_add(1, std::memory_order_relaxed);
                                 if (i >= n) break;
-                                res[i] = eng.evaluate_cube_rollout(
+                                res[i] = eng.analyze_cube_rollout(
                                     reqs[i].b, reqs[i].ci, level_code, n_trials_override, seed, inner_t,
                                     truncation_depth, decision_ply, late_ply, late_threshold, truncation_ply,
                                     cube_ply, cube_late_ply);

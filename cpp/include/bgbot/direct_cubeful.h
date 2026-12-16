@@ -1056,6 +1056,8 @@ struct SharedCacheSlot {
 
 } // namespace dcfn_detail
 
+#include "stage14.h"
+
 class DirectCubefulEngine {
 public:
     static constexpr uint32_t DCFN_MAGIC = 0x4E464344u;
@@ -1065,6 +1067,13 @@ public:
     {
         load("", "", dcfn_path);
     }
+    DirectCubefulEngine(const std::string& dcfn_path, const std::string& search_path)
+        : DirectCubefulEngine(dcfn_path)
+    {
+        if (!is_v6_) throw std::invalid_argument("Stage 14 requires a v6 DCFN");
+        stage14_ = std::make_unique<const stage14::Search>(search_path);
+    }
+    bool is_stage14() const { return bool(stage14_); }
     DirectCubefulEngine(const std::string& race_hnfl_path,
                         const std::string& cont_hnfl_path,
                         const std::string& dcfn_path)
@@ -1130,6 +1139,7 @@ public:
               const std::string& cont_hnfl_path,
               const std::string& dcfn_path)
     {
+        stage14_.reset();
         init_escape_tables();
 
         std::ifstream f(dcfn_path, std::ios::binary);
@@ -2284,6 +2294,64 @@ public:
         return moves_1p;
     }
 
+    // Public decisions are separate from internal evaluators. In particular,
+    // the rollout prefilter must never include the standalone 2P ensemble.
+    std::vector<DirectMoveEval> analyze_checker_1ply(
+        const Board& b, int d1, int d2, const CubeInfo& ci, bool outcomes,
+        bool choice_only = false) const
+    {
+        if (!stage14_ || !ci.is_money()) return evaluate_checker_1ply(b,d1,d2,ci,outcomes);
+        return eval_checker_1ply_v6(b,d1,d2,ci,outcomes,stage14_.get(),choice_only);
+    }
+
+    std::vector<DirectMoveEval> analyze_checker_nply(
+        const Board& b, int d1, int d2, const CubeInfo& ci, int ply, int limit,
+        float threshold, bool outcomes, const std::vector<Board>* forced, int threads) const
+    {
+        auto moves = evaluate_checker_nply(b,d1,d2,ci,ply,limit,threshold,outcomes,forced,threads);
+        if (stage14_ && ci.is_money() && ply==2 && moves.size()>1)
+            stage14::blend_moves(moves,evaluate_checker_1ply(b,d1,d2,ci,outcomes),.35f);
+        return moves;
+    }
+
+    DirectCubeDecision analyze_cube_nply(
+        const Board& b, const CubeInfo& ci, int ply, bool outcomes,
+        int threads, DirectRollDetails* details=nullptr) const
+    {
+        auto cd = evaluate_cube_nply(b,ci,ply,outcomes,threads,details);
+        if (stage14_ && ci.is_money() && ply==2) {
+            const auto shallow = evaluate_cube_1ply(b,ci,outcomes);
+            // The 1P contribution is constant across rolls. The 2P table
+            // stores the take and capped beaver branches in their own units.
+            const bool deep_beaver = cd.is_beaver;
+            stage14::blend_cube(cd,shallow,ci,.5f);
+            if (details && !dcfn_detail::exact_board_award(b)) {
+                const int src = deep_beaver && ci.max_cube_value ? 2 : 1;
+                const int dst = cd.is_beaver && ci.max_cube_value ? 2 : 1;
+                for (int r=0; r<21; ++r) {
+                    details->value[0][r] = .5f*(details->value[0][r]+shallow.equity_nd);
+                    if (!can_double(ci)) continue;
+                    const float deep = (deep_beaver ? 4.f : 2.f)*details->value[src][r];
+                    details->value[dst][r] = .5f*(deep+shallow.equity_dt)/(cd.is_beaver ? 4.f : 2.f);
+                    details->board[dst][r] = details->board[src][r];
+                    details->probs[dst][r] = details->probs[src][r];
+                }
+            }
+        }
+        return cd;
+    }
+
+    template<typename... Args>
+    DirectCubeDecision analyze_cube_rollout(
+        const Board& b, const CubeInfo& ci, int level, int trials, uint32_t seed,
+        int threads, Args... options) const
+    {
+        auto cd = evaluate_cube_rollout(b,ci,level,trials,seed,threads,options...);
+        if (stage14_ && ci.is_money() && level==1 && !is_cancelled())
+            stage14::blend_cube(cd,evaluate_cube_nply(b,ci,3,true,threads),ci,.25f);
+        return cd;
+    }
+
     // =========================================================================
     // 1T, 2T, 3T & Full Rollouts (Direct Cubeful + VR + Monte-Carlo Outcomes!)
     // =========================================================================
@@ -2526,6 +2594,11 @@ public:
         });
         const float best_eq = moves[0].equity;
         for (auto& m : moves) m.equity_diff = m.equity - best_eq;
+        if (stage14_ && mover_ci.is_money() && level_code==1 && !is_cancelled()) {
+            auto other = evaluate_checker_nply(mover_board,die1,die2,mover_ci,3,
+                filter_max_moves,filter_threshold,true,force_boards,n_inner_threads);
+            stage14::blend_moves(moves,other,.25f);
+        }
         return moves;
     }
 
@@ -2546,6 +2619,7 @@ private:
     bool is_v4_ = false;
     bool is_v5_ = false;
     bool is_v6_ = false;
+    std::unique_ptr<const stage14::Search> stage14_;
     dcfn_v4::UnifiedDcfnV4 v4_{};
     dcfn_v5::UnifiedDcfnV5 v5_{};
     dcfn_v6::UnifiedDcfnV6 v6_{};
@@ -3187,6 +3261,8 @@ private:
             const auto& roll = dcfn_detail::ROLLS_21[r];
             tls_cands.clear();
             possible_boards_unsorted(board, roll.d1, roll.d2, tls_cands);
+            const bool screen = stage14_ && st.is_money && !st.pre_race && st.v6_pinned_regime20<13;
+            if (screen) stage14_->filter(tls_cands,aci_in[0],is_root_fixed ? stage14_->leaf : stage14_->deep);
             const int n_cand = static_cast<int>(tls_cands.size());
             if (n_cand == 0) {
                 st.roll_no_moves[r] = true;
@@ -3194,7 +3270,7 @@ private:
                 continue;
             }
             const std::vector<Board>* eval_set = &tls_cands;
-            if (use_pubeval && n_cand > 5) {
+            if (!screen && use_pubeval && n_cand > 5) {
                 const int nc = specialist ? std::min(n_cand, 64) : n_cand;
                 auto* sc = dcfn_detail::filter_scores(nc);
                 for (int c = 0; c < nc; ++c) {
@@ -4255,6 +4331,8 @@ private:
 
                 loc_raw.clear();
                 possible_boards_unsorted(rb.board, rl.d1, rl.d2, loc_raw);
+                if (stage14_ && !rb.pre_race && rb.root_regime20<13 && roller_ci.is_money())
+                    stage14_->filter(loc_raw,roller_ci,stage14_->leaf);
                 const int n_raw = static_cast<int>(loc_raw.size());
                 if (n_raw == 0) continue;
 
@@ -6060,6 +6138,8 @@ private:
             const auto& rl = dcfn_detail::ROLLS_21[r];
             tls_cands.clear();
             possible_boards_unsorted(roller_b, rl.d1, rl.d2, tls_cands);
+            if (stage14_ && !backgame && !pre_race && cis[0].is_money())
+                stage14_->filter(tls_cands,cis[0],stage14_->rollout);
             const int n_raw = static_cast<int>(tls_cands.size());
             if constexpr (Recording) {
                 if (r == fan->actual) fan->legal = std::max(1, n_raw);
@@ -9859,7 +9939,9 @@ public:
     std::vector<DirectMoveEval> eval_checker_1ply_v6(const Board& mover_board,
                                                      int die1, int die2,
                                                      const CubeInfo& mover_ci,
-                                                     bool with_outcomes) const
+                                                     bool with_outcomes,
+                                                     const stage14::Search* search=nullptr,
+                                                     bool choice_only=false) const
     {
         static thread_local std::vector<Board> tls_cands;
         static thread_local std::vector<int> tls_nn_idx;
@@ -9871,6 +9953,9 @@ public:
         std::vector<DirectMoveEval> out;
         if (tls_cands.empty()) return out;
 
+        if (search && dcfn_v6::classify_v6_regime(flip(mover_board),mover_board,35,2)>=25)
+            search=nullptr;
+        if (search && choice_only) search->filter(tls_cands,mover_ci,search->root,true);
         const int n = static_cast<int>(tls_cands.size());
         out.resize(static_cast<size_t>(n));
         const CubeInfo opp_ci = flip_cube_perspective(mover_ci);
@@ -10022,6 +10107,7 @@ public:
             if (a.equity != b.equity) return a.equity > b.equity;
             return a.board < b.board;
         });
+        if (search) search->refine(out,mover_ci);
         const float best_eq = out[0].equity;
         for (auto& m : out) m.equity_diff = m.equity - best_eq;
         return out;

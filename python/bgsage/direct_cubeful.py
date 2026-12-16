@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 # Copyright (C) 2026 Mark Higgins
-"""Stage 13 Pure-Neural Direct Cubeful Engine interface and 78-way CubefulOutcomes analytics (cube states 1..32+).
+"""Stage 13 and Stage 14 direct cubeful engines and 78-way outcome analytics.
 
 Unlike traditional backgammon engines that predict 5 cubeless probabilities
 [W, GW, BW, GL, BL] and bolt on a post-hoc cube-vig heuristic, Stage 13
@@ -8,7 +8,9 @@ Unlike traditional backgammon engines that predict 5 cubeless probabilities
 models cubeful continuation equity directly across all evaluation levels
 (1P..4P / 1ply..4ply, 1T..3T / truncated1..3, and rollout), all unlimited rules
 (Jacoby, beaver, max_cube_value), and all match scores (including >25-away),
-with zero BearoffDB lookup table and zero cubeless probabilities.
+without a BearoffDB lookup table. A separate head supplies cubeless probabilities.
+Stage 14 adds learned move screening and close-play evaluation in unlimited
+play. The Stage 13 network still supplies the outcome distributions at 1P.
 
 Every evaluation returns detailed cubeful game and cube-state outcome probabilities
 (`CubefulOutcomes`, 78 mutually exclusive buckets) covering settled cube levels
@@ -536,8 +538,8 @@ def resolve_direct_weights(
     *,
     weights: WeightConfig | WeightConfigPair | None = None,
     model: str = "stage13",
-) -> tuple[str, str, str]:
-    """Resolve Stage 13 weight paths (supports single-file unified .dcfn v4 or 3-file .dcfn v3)."""
+) -> tuple[str, str, str] | tuple[str, str]:
+    """Resolve native constructor arguments, including Stage 14's search weights."""
     if dcfn_path is not None and race_hnfl is None and cont_hnfl is None:
         return "", "", str(dcfn_path)
     if race_hnfl is not None and cont_hnfl is None and dcfn_path is None and str(race_hnfl).endswith(".dcfn"):
@@ -554,13 +556,15 @@ def resolve_direct_weights(
     paths = weights.weight_paths_list
     if len(paths) == 1:
         return "", "", str(paths[0])
+    if len(paths) == 2:
+        return str(paths[0]), str(paths[1])
     if len(paths) == 3:
         return str(paths[0]), str(paths[1]), str(paths[2])
-    raise ValueError(f"Expected 1 or 3 weight files for direct_cubeful, got {len(paths)}")
+    raise ValueError(f"Expected 1, 2 or 3 weight files for direct_cubeful, got {len(paths)}")
 
 
 class DirectCubefulAnalyzer:
-    """Unified Python wrapper around C++17 AVX2 DirectCubefulEngine (Stage 13, .dcfn v3) across 1P-4P and 1T-3T/rollout.
+    """Python wrapper for Stage 13 and Stage 14 across 1P-4P and 1T-3T/rollout.
 
     Can be constructed straight from the model registry (`DirectCubefulAnalyzer()` defaults to `"stage13"`),
     from a `WeightConfigPair` (`DirectCubefulAnalyzer(weights=WeightConfig.from_model("stage13"))`),
@@ -601,7 +605,7 @@ class DirectCubefulAnalyzer:
                 f"Unsupported eval_level={eval_level!r}; expected one of "
                 f"1ply..4ply (1P..4P), truncated1..3 (1T..3T), or rollout"
             )
-        r_p, c_p, d_p = resolve_direct_weights(
+        paths = resolve_direct_weights(
             race_hnfl, cont_hnfl, dcfn_path, weights=weights, model=model
         )
         self._mode, self._code, self._level_label = LEVEL_ALIASES[key]
@@ -617,7 +621,7 @@ class DirectCubefulAnalyzer:
         self._cube_ply = int(cube_ply)
         self._cube_late_ply = int(cube_late_ply)
         self._seed = int(seed)
-        self._engine = bgbot_cpp.DirectCubefulEngine(r_p, c_p, d_p)
+        self._engine = bgbot_cpp.DirectCubefulEngine(*paths)
         self._engine.set_bifurcation_policy(int(bifurcation_policy), 0.005)
 
     @property
@@ -896,6 +900,31 @@ class DirectCubefulAnalyzer:
             probs=(Probabilities.from_list(list(cd.probs)) if has_cl else None),
             cubeless_equity=(float(cd.cubeless_equity) if has_cl else None),
         )
+
+    def choose_move(
+        self, board: list[int], die1: int, die2: int,
+        cube_value: int = 1, cube_owner: str | Any = "centered", *,
+        jacoby: bool = True, beaver: bool = True, max_cube_value: int = 0,
+    ) -> list[int] | None:
+        """Choose an unlimited play, returning None on a forced pass.
+
+        Stage 14 uses its fast shortlist at 1P. Use checker_play for an
+        analysis of every legal play, including moves outside that shortlist.
+        """
+        if not 1 <= die1 <= 6 or not 1 <= die2 <= 6:
+            raise ValueError("Dice must be in 1..6")
+        _validate_direct_cube_limit(cube_value, max_cube_value)
+        owner = _normalize_owner_str(cube_owner)
+        if self._mode == "ply" and self._code == 1:
+            chosen = self._engine.choose_move_1ply(
+                board, die1, die2, cube_value, owner, jacoby, beaver, max_cube_value)
+        else:
+            moves = self.checker_play(board, die1, die2, cube_value, owner, jacoby=jacoby,
+                                      beaver=beaver, max_cube_value=max_cube_value)
+            if not moves:
+                return None
+            chosen = moves[0].board
+        return None if list(chosen) == list(board) else list(chosen)
 
     def checker_play(
         self,

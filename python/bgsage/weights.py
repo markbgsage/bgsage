@@ -36,6 +36,13 @@ MODELS: dict[str, dict[str, Any]] = {
         "files": ("sl_s13_cubeful.dcfn",),
         "plans": "direct_cubeful",
     },
+    "stage14": {
+        # Stage 14 adds three search networks to the Stage 13 value model.
+        # The additional weights apply only to unlimited play.
+        "hidden": (160, 64),
+        "files": ("sl_s13_cubeful.dcfn", "sl_s14_search.s14"),
+        "plans": "direct_cubeful",
+    },
     "stage12": {
         # Stage 12 (production 2026-12-09 to 2026-12-12, superseded by Stage 13)
         # — 2-file Dual-Stem HybridNNUE-Funnel architecture (4.96 MB
@@ -493,6 +500,8 @@ class WeightConfigPair:
         if self.strategy_type == "direct_cubeful":
             if len(self.paths) == 1:
                 return ("unified_dcfn",)
+            if len(self.paths) == 2:
+                return ("unified_dcfn", "stage14_search")
             return ("purerace", "contact_20h", "cubeful_dcfn")[:len(self.paths)]
         if self.strategy_type == "hybrid_funnel":
             return ("purerace", "contact_20h", "pc_dovn")[:len(self.paths)]

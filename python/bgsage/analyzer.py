@@ -1463,7 +1463,7 @@ class BgBotAnalyzer:
         if weights.strategy_type == "direct_cubeful":
             if not cubeful:
                 raise ValueError(
-                    "direct_cubeful models (stage13) model cubeful equity directly and do not support cubeful=False"
+                    "direct_cubeful models (stage13 and stage14) model cubeful equity directly and do not support cubeful=False"
                 )
             self._prefilter_threshold = 0.0
             self._cubeful_trial_moves = True

@@ -56,6 +56,30 @@ The production model is Stage 13 (`stage13`, `PRODUCTION_MODEL` in `python/bgsag
 
 S11 accepts `cube_vig="branch_net"` (default), `"ridge"`, or `"janowski"` on the analyzer and batch APIs. Older models use Janowski. The branch network prices no double and an accepted double separately. In unlimited play it adjusts for the Jacoby and beaver settings. In match play a small network estimates the 21-roll correction using the current board, score and cube state. Pass `max_cube_value` to price the remaining cube turns under a finite cap in either setting. [Algorithm, parameters and benchmark](CUBE_VIG.md)
 
+### Experimental Stage 14
+
+Stage 14 (`stage14`, formerly Swift) pairs the Stage 13 evaluator with
+three learned networks for unlimited checker play. Match play retains
+Stage 13 behavior. Use a source build or build an opt-in wheel with
+`python -m pip wheel . --no-deps --config-settings "cmake.define.BGSAGE_INCLUDE_STAGE14=ON"`.
+Standard wheels include only Stage 13 weights.
+
+```python
+from bgsage import BgBotAnalyzer, DirectCubefulAnalyzer, STARTING_BOARD, WeightConfig
+
+player = DirectCubefulAnalyzer(model="stage14", eval_level="1ply")
+choice = player.choose_move(STARTING_BOARD, 3, 1)
+analyzer = BgBotAnalyzer(weights=WeightConfig.from_model("stage14"), eval_level="3ply")
+cube = analyzer.cube_action(STARTING_BOARD)
+```
+
+At 1P, `choose_move` shortlists up to 12 contact plays and returns the
+chosen board or `None` on a forced pass. `checker_play` scores all legal
+plays and can find a move outside that shortlist. The close-play adjustment
+affects 1P equities only. Its accompanying outcome probabilities come from
+Stage 13. See [network design](experiments/swift/NOTES.md) and
+[full benchmark results](experiments/swift/FULL.md).
+
 ## Benchmarking multi-ply and truncated-rollout analytics
 
 The timing runner measures 100 checker calls, 100 cube calls and 100 post-move calls. Each 100-position set is split evenly between unlimited play and five-point matches, with 20 positions per game plan. The cube and post-move calls use the same physical positions from opposite players' perspectives. The runner saves every returned field and reports timings by API, game plan and play format. [Positions and commands](data/multi_ply_benchmark/README.md)
