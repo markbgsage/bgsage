@@ -1,0 +1,62 @@
+{
+  "status": "stopped",
+  "planned": 50000,
+  "complete": 48579,
+  "settings": {
+    "games": 50000,
+    "seed": 20261216,
+    "policy": [
+      "Swift",
+      "S13"
+    ],
+    "level": "truncated3",
+    "threads": 4,
+    "schedule_sha256": "134d458640811acb6e09f47c4288e9d44f99898b86ead0e1bdd01a8226e023b4",
+    "sha256": "67f22a4c6b0423a9c93e3c74fdab512975583daede4f67f2b26e025fdad0eec2",
+    "image": "a53dfefc4fa1ea94b1d26f9b3daf397c1f5f864fb777e9427cdd35e3d2fdd13b",
+    "openings": [
+      25000,
+      25000
+    ],
+    "beta": 1,
+    "reference": "S13 2P",
+    "jacoby": true,
+    "beaver": false,
+    "cap": 1024
+  },
+  "stage14_wins": 24344,
+  "openers": [
+    24300,
+    24279
+  ],
+  "ordered_receipt_digest": "5dbdf4cca9347061a530e456d69f0df996152a74d81a93a598d65b7a24ba326b",
+  "stats": {
+    "raw_points": {
+      "total": 630.0,
+      "balanced_ppg": 0.012938100243110057,
+      "se": 0.012883192004090174,
+      "ci95": [
+        -0.012312492090821078,
+        0.03818869257704119
+      ]
+    },
+    "luck_points": {
+      "total": 572.7967478173889,
+      "balanced_ppg": 0.011759283746680501,
+      "se": 0.012671215404724722,
+      "ci95": [
+        -0.013075842086929072,
+        0.036594409580290074
+      ]
+    },
+    "adjusted_points": {
+      "total": 57.203252182611095,
+      "balanced_ppg": 0.0011788164964295586,
+      "se": 0.001296412882009285,
+      "ci95": [
+        -0.001362106061402414,
+        0.003719739054261531
+      ]
+    }
+  }
+}

@@ -1,0 +1,7 @@
+FROM python:3.14-slim AS builder
+RUN apt-get update && apt-get install -y --no-install-recommends cmake ninja-build g++ && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir pybind11 numpy
+COPY . /src/
+RUN cmake -S /src -B /out -G Ninja -DBGBOT_BUILD_APPS=OFF -DCMAKE_BUILD_TYPE=Release -Dpybind11_DIR=$(python -m pybind11 --cmakedir) && ninja -C /out -j6 bgbot_cpp
+FROM scratch
+COPY --from=builder /out/bgbot_cpp*.so /

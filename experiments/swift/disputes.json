@@ -1,0 +1,1307 @@
+{
+  "legacy": "1796482:data/money_benchmark/benchmark.json.gz",
+  "xg_sha256": "55299e8ddd977d55ecc0843ac2ac0815b037839aa0d3356546ff2f8e2546d618",
+  "xg_positions": 5969,
+  "levels": {
+    "1P": {
+      "results": {
+        "all": {
+          "positions": 453,
+          "decisions": 453,
+          "counts": {
+            "checker": 453,
+            "Swift": 251,
+            "S13": 194,
+            "ties": 8
+          },
+          "net_equity_for_swift": 1.06063839173085,
+          "mean_equity_for_swift": 0.002341365103158609,
+          "mean_interval": [
+            -0.00019204023931233605,
+            0.004835343434757918
+          ]
+        },
+        "3P": {
+          "positions": 18,
+          "decisions": 18,
+          "counts": {
+            "checker": 18,
+            "Swift": 11,
+            "S13": 7
+          },
+          "net_equity_for_swift": 0.1541379801928997,
+          "mean_equity_for_swift": 0.00856322112182776,
+          "mean_interval": [
+            -0.0347029108631735,
+            0.04710066063950459
+          ]
+        },
+        "legacy": {
+          "positions": 453,
+          "decisions": 453,
+          "counts": {
+            "checker": 453,
+            "Swift": 245,
+            "S13": 200,
+            "ties": 8
+          },
+          "net_equity_for_swift": 1.4522252584093065,
+          "mean_equity_for_swift": 0.0032057952724267253,
+          "mean_interval": [
+            0.0008388556116917524,
+            0.00558521452402243
+          ]
+        },
+        "rollout": {
+          "positions": 367,
+          "decisions": 367,
+          "counts": {
+            "checker": 367,
+            "Swift": 200,
+            "S13": 159,
+            "ties": 8
+          },
+          "net_equity_for_swift": 0.6877378913029184,
+          "mean_equity_for_swift": 0.0018739452079098594,
+          "mean_interval": [
+            0.00038766592853879114,
+            0.0033294644753442647
+          ]
+        },
+        "fully_rolled": {
+          "positions": 359,
+          "decisions": 359,
+          "counts": {
+            "checker": 359,
+            "Swift": 200,
+            "S13": 153,
+            "ties": 6
+          },
+          "net_equity_for_swift": 0.908144087675768,
+          "mean_equity_for_swift": 0.002529649269291833,
+          "mean_interval": [
+            0.0011799773641168773,
+            0.0039482861949356515
+          ]
+        },
+        "XG": {
+          "positions": 273,
+          "decisions": 273,
+          "counts": {
+            "checker": 273,
+            "Swift": 147,
+            "S13": 120,
+            "ties": 6
+          },
+          "net_equity_for_swift": 0.4017542917281389,
+          "mean_equity_for_swift": 0.001471627442227615,
+          "mean_interval": [
+            0.0002506987543589985,
+            0.0027763249003860103
+          ]
+        },
+        "common_XG": {
+          "positions": 258,
+          "decisions": 258,
+          "counts": {
+            "checker": 258,
+            "Swift": 137,
+            "S13": 115,
+            "ties": 6
+          },
+          "net_equity_for_swift": 0.2972509730607271,
+          "mean_equity_for_swift": 0.0011521355544989423,
+          "mean_interval": [
+            3.214902636882058e-05,
+            0.0023145679934025876
+          ]
+        },
+        "common_S13": {
+          "positions": 258,
+          "decisions": 258,
+          "counts": {
+            "checker": 258,
+            "Swift": 138,
+            "S13": 116,
+            "ties": 4
+          },
+          "net_equity_for_swift": 0.23399705412574034,
+          "mean_equity_for_swift": 0.000906965326068761,
+          "mean_interval": [
+            -0.00022222972092226405,
+            0.0021178599758936503
+          ]
+        },
+        "partly_graded": {
+          "positions": 8,
+          "decisions": 8,
+          "counts": {
+            "checker": 8,
+            "S13": 6,
+            "ties": 2
+          },
+          "net_equity_for_swift": -0.2204061963728496,
+          "mean_equity_for_swift": -0.0275507745466062
+        },
+        "3T": {
+          "positions": 68,
+          "decisions": 68,
+          "counts": {
+            "checker": 68,
+            "S13": 28,
+            "Swift": 40
+          },
+          "net_equity_for_swift": 0.21876252023503184,
+          "mean_equity_for_swift": 0.003217095885809292,
+          "mean_interval": [
+            -0.007388917862071292,
+            0.013221480734940812
+          ]
+        }
+      },
+      "legacy_pr": [
+        1.2233480025807222,
+        1.1819386710036102
+      ],
+      "legacy_gain_interval": [
+        0.010214452910100594,
+        0.07197909524489642
+      ],
+      "checker_coverage": {
+        "(True, True)": 359,
+        "(True, False)": 8
+      }
+    },
+    "2P": {
+      "results": {
+        "all": {
+          "positions": 1078,
+          "decisions": 1078,
+          "counts": {
+            "double": 65,
+            "S13": 400,
+            "checker": 985,
+            "Swift": 653,
+            "ties": 25,
+            "take": 28
+          },
+          "net_equity_for_swift": 1.8525800877465635,
+          "mean_equity_for_swift": 0.0017185344042175913,
+          "mean_interval": [
+            0.00033138886036568175,
+            0.0031027971091791037
+          ]
+        },
+        "rollout": {
+          "positions": 903,
+          "decisions": 903,
+          "counts": {
+            "double": 38,
+            "S13": 318,
+            "checker": 858,
+            "Swift": 560,
+            "ties": 25,
+            "take": 7
+          },
+          "net_equity_for_swift": 1.8184773773169844,
+          "mean_equity_for_swift": 0.0020138176935957748,
+          "mean_interval": [
+            0.0012909828729974625,
+            0.002791000555090099
+          ]
+        },
+        "legacy": {
+          "positions": 1078,
+          "decisions": 1078,
+          "counts": {
+            "double": 65,
+            "Swift": 653,
+            "checker": 985,
+            "S13": 409,
+            "take": 28,
+            "ties": 16
+          },
+          "net_equity_for_swift": 3.0726674920879082,
+          "mean_equity_for_swift": 0.0028503409017513063,
+          "mean_interval": [
+            0.001352596132247221,
+            0.004305470503850875
+          ]
+        },
+        "fully_rolled": {
+          "positions": 902,
+          "decisions": 902,
+          "counts": {
+            "double": 38,
+            "S13": 317,
+            "checker": 857,
+            "Swift": 560,
+            "ties": 25,
+            "take": 7
+          },
+          "net_equity_for_swift": 1.8341004699683516,
+          "mean_equity_for_swift": 0.0020333708092775517,
+          "mean_interval": [
+            0.0013096276138004363,
+            0.002817068702824738
+          ]
+        },
+        "XG": {
+          "positions": 685,
+          "decisions": 685,
+          "counts": {
+            "double": 42,
+            "Swift": 403,
+            "checker": 635,
+            "S13": 268,
+            "ties": 14,
+            "take": 8
+          },
+          "net_equity_for_swift": 1.195921801845543,
+          "mean_equity_for_swift": 0.0017458712435701358,
+          "mean_interval": [
+            0.0008013790997146681,
+            0.0026833995993215147
+          ]
+        },
+        "common_XG": {
+          "positions": 631,
+          "decisions": 631,
+          "counts": {
+            "double": 31,
+            "Swift": 378,
+            "checker": 596,
+            "S13": 239,
+            "ties": 14,
+            "take": 4
+          },
+          "net_equity_for_swift": 1.2007193474564701,
+          "mean_equity_for_swift": 0.0019028832764761809,
+          "mean_interval": [
+            0.0010806876976983979,
+            0.0027616410946086716
+          ]
+        },
+        "common_S13": {
+          "positions": 631,
+          "decisions": 631,
+          "counts": {
+            "double": 31,
+            "S13": 222,
+            "checker": 596,
+            "Swift": 393,
+            "ties": 16,
+            "take": 4
+          },
+          "net_equity_for_swift": 0.8975678378000292,
+          "mean_equity_for_swift": 0.0014224529917591588,
+          "mean_interval": [
+            0.0007773352020286653,
+            0.0020689065618361936
+          ]
+        },
+        "3T": {
+          "positions": 146,
+          "decisions": 146,
+          "counts": {
+            "checker": 111,
+            "Swift": 71,
+            "double": 23,
+            "S13": 75,
+            "take": 12
+          },
+          "net_equity_for_swift": -0.9184491406194866,
+          "mean_equity_for_swift": -0.006290747538489634,
+          "mean_interval": [
+            -0.01371462310840428,
+            0.0007987755346780065
+          ]
+        },
+        "3P": {
+          "positions": 29,
+          "decisions": 29,
+          "counts": {
+            "take": 9,
+            "S13": 7,
+            "checker": 16,
+            "Swift": 22,
+            "double": 4
+          },
+          "net_equity_for_swift": 0.9525518510490656,
+          "mean_equity_for_swift": 0.03284661555341605,
+          "mean_interval": [
+            0.009216067708313026,
+            0.053519804535813086
+          ]
+        },
+        "partly_graded": {
+          "positions": 1,
+          "decisions": 1,
+          "counts": {
+            "checker": 1,
+            "S13": 1
+          },
+          "net_equity_for_swift": -0.015623092651367188,
+          "mean_equity_for_swift": -0.015623092651367188
+        }
+      },
+      "legacy_pr": [
+        0.9098372411041415,
+        0.8222219718686724
+      ],
+      "legacy_gain_interval": [
+        0.03893689296811243,
+        0.13428035452813225
+      ],
+      "checker_coverage": {
+        "(True, True)": 857,
+        "(True, False)": 1
+      }
+    },
+    "3P": {
+      "results": {
+        "all": {
+          "positions": 765,
+          "decisions": 765,
+          "counts": {
+            "checker": 755,
+            "Swift": 469,
+            "S13": 293,
+            "double": 6,
+            "ties": 3,
+            "take": 4
+          },
+          "net_equity_for_swift": 2.2188931955697804,
+          "mean_equity_for_swift": 0.0029005139811369676,
+          "mean_interval": [
+            0.0015509578417296519,
+            0.004253052193906983
+          ]
+        },
+        "3T": {
+          "positions": 72,
+          "decisions": 72,
+          "counts": {
+            "checker": 67,
+            "Swift": 54,
+            "S13": 18,
+            "double": 2,
+            "take": 3
+          },
+          "net_equity_for_swift": 1.2546833441592753,
+          "mean_equity_for_swift": 0.01742615755776771,
+          "mean_interval": [
+            0.007927549332847596,
+            0.026826263463822584
+          ]
+        },
+        "legacy": {
+          "positions": 765,
+          "decisions": 765,
+          "counts": {
+            "checker": 755,
+            "Swift": 478,
+            "S13": 284,
+            "ties": 3,
+            "double": 6,
+            "take": 4
+          },
+          "net_equity_for_swift": 3.487585652561787,
+          "mean_equity_for_swift": 0.00455893549354482,
+          "mean_interval": [
+            0.0031299708496231498,
+            0.005985000764717173
+          ]
+        },
+        "XG": {
+          "positions": 555,
+          "decisions": 555,
+          "counts": {
+            "checker": 549,
+            "Swift": 351,
+            "S13": 203,
+            "double": 4,
+            "ties": 1,
+            "take": 2
+          },
+          "net_equity_for_swift": 1.0451553407183383,
+          "mean_equity_for_swift": 0.001883162776069078,
+          "mean_interval": [
+            0.0011089584395184663,
+            0.002670216741553955
+          ]
+        },
+        "rollout": {
+          "positions": 688,
+          "decisions": 688,
+          "counts": {
+            "checker": 683,
+            "Swift": 415,
+            "S13": 270,
+            "double": 4,
+            "ties": 3,
+            "take": 1
+          },
+          "net_equity_for_swift": 1.3579971609379022,
+          "mean_equity_for_swift": 0.001973833082758579,
+          "mean_interval": [
+            0.0010925605122053795,
+            0.0028971345738895925
+          ]
+        },
+        "fully_rolled": {
+          "positions": 680,
+          "decisions": 680,
+          "counts": {
+            "checker": 675,
+            "Swift": 415,
+            "S13": 262,
+            "double": 4,
+            "ties": 3,
+            "take": 1
+          },
+          "net_equity_for_swift": 1.7708722207525822,
+          "mean_equity_for_swift": 0.002604223854047915,
+          "mean_interval": [
+            0.0018340262246470198,
+            0.0033876174870776047
+          ]
+        },
+        "common_XG": {
+          "positions": 535,
+          "decisions": 535,
+          "counts": {
+            "checker": 531,
+            "Swift": 338,
+            "S13": 196,
+            "double": 4,
+            "ties": 1
+          },
+          "net_equity_for_swift": 0.9433176535239909,
+          "mean_equity_for_swift": 0.0017632105673345624,
+          "mean_interval": [
+            0.0010732093229508814,
+            0.002446772730621471
+          ]
+        },
+        "common_S13": {
+          "positions": 535,
+          "decisions": 535,
+          "counts": {
+            "checker": 531,
+            "Swift": 318,
+            "S13": 215,
+            "double": 4,
+            "ties": 2
+          },
+          "net_equity_for_swift": 0.785458533862262,
+          "mean_equity_for_swift": 0.0014681467922659105,
+          "mean_interval": [
+            0.0008581352348101419,
+            0.002087842375296716
+          ]
+        },
+        "3P": {
+          "positions": 5,
+          "decisions": 5,
+          "counts": {
+            "checker": 5,
+            "S13": 5
+          },
+          "net_equity_for_swift": -0.39378730952739716,
+          "mean_equity_for_swift": -0.07875746190547943
+        },
+        "partly_graded": {
+          "positions": 8,
+          "decisions": 8,
+          "counts": {
+            "checker": 8,
+            "S13": 8
+          },
+          "net_equity_for_swift": -0.41287505981468015,
+          "mean_equity_for_swift": -0.05160938247683502
+        }
+      },
+      "legacy_pr": [
+        0.5422285917502885,
+        0.4427821802144522
+      ],
+      "legacy_gain_interval": [
+        0.06735469210860366,
+        0.1341830036299126
+      ],
+      "checker_coverage": {
+        "(True, True)": 675,
+        "(True, False)": 8
+      }
+    },
+    "4P": {
+      "results": {
+        "all": {
+          "positions": 945,
+          "decisions": 945,
+          "counts": {
+            "checker": 900,
+            "Swift": 576,
+            "S13": 367,
+            "double": 31,
+            "ties": 2,
+            "take": 14
+          },
+          "net_equity_for_swift": 2.5172656889225107,
+          "mean_equity_for_swift": 0.0026637732157910165,
+          "mean_interval": [
+            0.0012381969184606916,
+            0.004001740088367673
+          ]
+        },
+        "3T": {
+          "positions": 88,
+          "decisions": 88,
+          "counts": {
+            "checker": 72,
+            "Swift": 72,
+            "double": 11,
+            "S13": 16,
+            "take": 5
+          },
+          "net_equity_for_swift": 1.9460211067926139,
+          "mean_equity_for_swift": 0.02211387621355243,
+          "mean_interval": [
+            0.01410586556997992,
+            0.029326774901490105
+          ]
+        },
+        "legacy": {
+          "positions": 945,
+          "decisions": 945,
+          "counts": {
+            "checker": 900,
+            "Swift": 619,
+            "S13": 324,
+            "double": 31,
+            "ties": 2,
+            "take": 14
+          },
+          "net_equity_for_swift": 5.120847224710794,
+          "mean_equity_for_swift": 0.005418885952074915,
+          "mean_interval": [
+            0.0036740786199913355,
+            0.007347463684432964
+          ]
+        },
+        "XG": {
+          "positions": 684,
+          "decisions": 684,
+          "counts": {
+            "checker": 655,
+            "Swift": 421,
+            "S13": 262,
+            "double": 24,
+            "take": 5,
+            "ties": 1
+          },
+          "net_equity_for_swift": 1.2716452979657333,
+          "mean_equity_for_swift": 0.0018591305525814815,
+          "mean_interval": [
+            0.0011003745002107505,
+            0.002606489359316373
+          ]
+        },
+        "rollout": {
+          "positions": 839,
+          "decisions": 839,
+          "counts": {
+            "checker": 814,
+            "S13": 333,
+            "Swift": 504,
+            "ties": 2,
+            "double": 20,
+            "take": 5
+          },
+          "net_equity_for_swift": 1.74456181150514,
+          "mean_equity_for_swift": 0.0020793346978607154,
+          "mean_interval": [
+            0.0011052611402931854,
+            0.002996188243283223
+          ]
+        },
+        "fully_rolled": {
+          "positions": 825,
+          "decisions": 825,
+          "counts": {
+            "checker": 800,
+            "S13": 320,
+            "Swift": 503,
+            "ties": 2,
+            "double": 20,
+            "take": 5
+          },
+          "net_equity_for_swift": 2.2922655977704225,
+          "mean_equity_for_swift": 0.0027785037548732393,
+          "mean_interval": [
+            0.0020569510463856722,
+            0.003525631359461209
+          ]
+        },
+        "common_XG": {
+          "positions": 650,
+          "decisions": 650,
+          "counts": {
+            "checker": 628,
+            "S13": 253,
+            "Swift": 396,
+            "double": 18,
+            "take": 4,
+            "ties": 1
+          },
+          "net_equity_for_swift": 1.024308953754371,
+          "mean_equity_for_swift": 0.0015758599288528785,
+          "mean_interval": [
+            0.0008795206967609987,
+            0.002258588745998967
+          ]
+        },
+        "common_S13": {
+          "positions": 650,
+          "decisions": 650,
+          "counts": {
+            "checker": 628,
+            "S13": 266,
+            "Swift": 384,
+            "double": 18,
+            "take": 4
+          },
+          "net_equity_for_swift": 1.002806030585097,
+          "mean_equity_for_swift": 0.0015427785085924569,
+          "mean_interval": [
+            0.0008615726687308753,
+            0.0022399362384925192
+          ]
+        },
+        "partly_graded": {
+          "positions": 14,
+          "decisions": 14,
+          "counts": {
+            "checker": 14,
+            "S13": 13,
+            "Swift": 1
+          },
+          "net_equity_for_swift": -0.5477037862652824,
+          "mean_equity_for_swift": -0.03912169901894874,
+          "mean_interval": [
+            -0.053845713327949254,
+            -0.022845885305641554
+          ]
+        },
+        "3P": {
+          "positions": 18,
+          "decisions": 18,
+          "counts": {
+            "checker": 14,
+            "S13": 18,
+            "take": 4
+          },
+          "net_equity_for_swift": -1.1733172293752432,
+          "mean_equity_for_swift": -0.06518429052084684,
+          "mean_interval": [
+            -0.07287967866834473,
+            -0.05912095042264187
+          ]
+        }
+      },
+      "legacy_pr": [
+        0.5320545470123473,
+        0.38603666207619725
+      ],
+      "legacy_gain_interval": [
+        0.09744039193085519,
+        0.2027195247100933
+      ],
+      "checker_coverage": {
+        "(True, True)": 800,
+        "(True, False)": 14
+      }
+    },
+    "1T": {
+      "results": {
+        "all": {
+          "positions": 726,
+          "decisions": 726,
+          "counts": {
+            "checker": 651,
+            "S13": 296,
+            "Swift": 421,
+            "double": 57,
+            "take": 18,
+            "ties": 9
+          },
+          "net_equity_for_swift": 2.2190669570646264,
+          "mean_equity_for_swift": 0.003056566056562846,
+          "mean_interval": [
+            0.0013096068933394897,
+            0.004830278900138533
+          ]
+        },
+        "rollout": {
+          "positions": 653,
+          "decisions": 653,
+          "counts": {
+            "checker": 613,
+            "S13": 280,
+            "Swift": 364,
+            "double": 36,
+            "take": 4,
+            "ties": 9
+          },
+          "net_equity_for_swift": -0.1927399485775255,
+          "mean_equity_for_swift": -0.00029516071757660874,
+          "mean_interval": [
+            -0.0016182333849648414,
+            0.0007669259376820446
+          ]
+        },
+        "legacy": {
+          "positions": 726,
+          "decisions": 726,
+          "counts": {
+            "checker": 651,
+            "S13": 270,
+            "Swift": 446,
+            "double": 57,
+            "take": 18,
+            "ties": 10
+          },
+          "net_equity_for_swift": 5.339691764465314,
+          "mean_equity_for_swift": 0.007354947333974262,
+          "mean_interval": [
+            0.0049859086770677455,
+            0.010093177745782882
+          ]
+        },
+        "fully_rolled": {
+          "positions": 640,
+          "decisions": 640,
+          "counts": {
+            "checker": 600,
+            "S13": 267,
+            "Swift": 364,
+            "double": 36,
+            "take": 4,
+            "ties": 9
+          },
+          "net_equity_for_swift": 0.4813705878416846,
+          "mean_equity_for_swift": 0.0007521415435026322,
+          "mean_interval": [
+            -1.8555674289348604e-05,
+            0.0014966047431262078
+          ]
+        },
+        "XG": {
+          "positions": 503,
+          "decisions": 503,
+          "counts": {
+            "checker": 474,
+            "S13": 182,
+            "Swift": 314,
+            "double": 25,
+            "take": 4,
+            "ties": 7
+          },
+          "net_equity_for_swift": 0.936352490214631,
+          "mean_equity_for_swift": 0.0018615357658342564,
+          "mean_interval": [
+            0.0006536035299825053,
+            0.003268478024461886
+          ]
+        },
+        "common_XG": {
+          "positions": 483,
+          "decisions": 483,
+          "counts": {
+            "checker": 460,
+            "S13": 171,
+            "Swift": 305,
+            "double": 20,
+            "take": 3,
+            "ties": 7
+          },
+          "net_equity_for_swift": 1.0766839870484546,
+          "mean_equity_for_swift": 0.002229159393475061,
+          "mean_interval": [
+            0.0010652047964346831,
+            0.003613895886180117
+          ]
+        },
+        "common_S13": {
+          "positions": 483,
+          "decisions": 483,
+          "counts": {
+            "checker": 460,
+            "S13": 205,
+            "Swift": 276,
+            "double": 20,
+            "take": 3,
+            "ties": 2
+          },
+          "net_equity_for_swift": 0.26570613089665646,
+          "mean_equity_for_swift": 0.0005501162130365559,
+          "mean_interval": [
+            -0.0002698949356931498,
+            0.0013494240055851746
+          ]
+        },
+        "3T": {
+          "positions": 40,
+          "decisions": 40,
+          "counts": {
+            "checker": 27,
+            "Swift": 24,
+            "double": 9,
+            "S13": 16,
+            "take": 4
+          },
+          "net_equity_for_swift": -0.23510975018143654,
+          "mean_equity_for_swift": -0.005877743754535913,
+          "mean_interval": [
+            -0.02087385669889811,
+            0.007883876981904956
+          ]
+        },
+        "3P": {
+          "positions": 33,
+          "decisions": 33,
+          "counts": {
+            "checker": 11,
+            "Swift": 33,
+            "take": 10,
+            "double": 12
+          },
+          "net_equity_for_swift": 2.6469166558235884,
+          "mean_equity_for_swift": 0.08020959563101783,
+          "mean_interval": [
+            0.06972716180556317,
+            0.09182909837125668
+          ]
+        },
+        "partly_graded": {
+          "positions": 13,
+          "decisions": 13,
+          "counts": {
+            "checker": 13,
+            "S13": 13
+          },
+          "net_equity_for_swift": -0.6741105364192101,
+          "mean_equity_for_swift": -0.05185465664763155,
+          "mean_interval": [
+            -0.07113477052736562,
+            -0.030038102563809267
+          ]
+        }
+      },
+      "legacy_pr": [
+        0.5431664620415153,
+        0.39090835641091026
+      ],
+      "legacy_gain_interval": [
+        0.09997679739295615,
+        0.2103552178220161
+      ],
+      "checker_coverage": {
+        "(True, True)": 600,
+        "(True, False)": 13
+      }
+    },
+    "2T": {
+      "results": {
+        "all": {
+          "positions": 357,
+          "decisions": 357,
+          "counts": {
+            "checker": 322,
+            "Swift": 120,
+            "take": 13,
+            "S13": 234,
+            "double": 22,
+            "ties": 3
+          },
+          "net_equity_for_swift": -1.881446843530496,
+          "mean_equity_for_swift": -0.005270159225575619,
+          "mean_interval": [
+            -0.008325366309813951,
+            -0.0022540591623539195
+          ]
+        },
+        "rollout": {
+          "positions": 326,
+          "decisions": 326,
+          "counts": {
+            "checker": 311,
+            "Swift": 109,
+            "take": 3,
+            "S13": 214,
+            "double": 12,
+            "ties": 3
+          },
+          "net_equity_for_swift": -1.4590911469715435,
+          "mean_equity_for_swift": -0.004475739714636637,
+          "mean_interval": [
+            -0.00671427396789299,
+            -0.0026429773703045014
+          ]
+        },
+        "legacy": {
+          "positions": 357,
+          "decisions": 357,
+          "counts": {
+            "checker": 322,
+            "Swift": 183,
+            "take": 13,
+            "S13": 173,
+            "double": 22,
+            "ties": 1
+          },
+          "net_equity_for_swift": 1.0049647953827239,
+          "mean_equity_for_swift": 0.0028150274380468457,
+          "mean_interval": [
+            -0.0005525966160236014,
+            0.006287806681163907
+          ]
+        },
+        "fully_rolled": {
+          "positions": 314,
+          "decisions": 314,
+          "counts": {
+            "checker": 299,
+            "Swift": 109,
+            "take": 3,
+            "S13": 202,
+            "double": 12,
+            "ties": 3
+          },
+          "net_equity_for_swift": -0.7897505731881118,
+          "mean_equity_for_swift": -0.0025151292139748782,
+          "mean_interval": [
+            -0.003457539643100263,
+            -0.0015923639399666619
+          ]
+        },
+        "XG": {
+          "positions": 254,
+          "decisions": 254,
+          "counts": {
+            "checker": 239,
+            "Swift": 128,
+            "S13": 124,
+            "double": 12,
+            "take": 3,
+            "ties": 2
+          },
+          "net_equity_for_swift": 0.14759034477174282,
+          "mean_equity_for_swift": 0.0005810643494950505,
+          "mean_interval": [
+            -0.0006180098824757731,
+            0.001798243996928054
+          ]
+        },
+        "common_XG": {
+          "positions": 242,
+          "decisions": 242,
+          "counts": {
+            "checker": 233,
+            "Swift": 121,
+            "S13": 119,
+            "double": 7,
+            "take": 2,
+            "ties": 2
+          },
+          "net_equity_for_swift": 0.1611743327230215,
+          "mean_equity_for_swift": 0.0006660096393513286,
+          "mean_interval": [
+            -0.00043490260246177006,
+            0.0018577844049588327
+          ]
+        },
+        "common_S13": {
+          "positions": 242,
+          "decisions": 242,
+          "counts": {
+            "checker": 233,
+            "Swift": 82,
+            "S13": 160,
+            "double": 7,
+            "take": 2
+          },
+          "net_equity_for_swift": -0.5506705432470596,
+          "mean_equity_for_swift": -0.002275498112591155,
+          "mean_interval": [
+            -0.0031680834030420268,
+            -0.001340706841907192
+          ]
+        },
+        "3P": {
+          "positions": 14,
+          "decisions": 14,
+          "counts": {
+            "checker": 5,
+            "Swift": 10,
+            "take": 7,
+            "double": 2,
+            "S13": 4
+          },
+          "net_equity_for_swift": 0.4875400513410568,
+          "mean_equity_for_swift": 0.03482428938150406,
+          "mean_interval": [
+            -0.007267649223407109,
+            0.06899243670945558
+          ]
+        },
+        "partly_graded": {
+          "positions": 12,
+          "decisions": 12,
+          "counts": {
+            "checker": 12,
+            "S13": 12
+          },
+          "net_equity_for_swift": -0.6693405737834317,
+          "mean_equity_for_swift": -0.055778381148619306,
+          "mean_interval": [
+            -0.07404458721357036,
+            -0.031339965074288635
+          ]
+        },
+        "3T": {
+          "positions": 17,
+          "decisions": 17,
+          "counts": {
+            "take": 3,
+            "S13": 16,
+            "double": 8,
+            "checker": 6,
+            "Swift": 1
+          },
+          "net_equity_for_swift": -0.9098957479000092,
+          "mean_equity_for_swift": -0.05352327928823583,
+          "mean_interval": [
+            -0.08148305921870119,
+            -0.03214336999637239
+          ]
+        }
+      },
+      "legacy_pr": [
+        0.4075733195593324,
+        0.3789173516271193
+      ],
+      "legacy_gain_interval": [
+        -0.005631702313699429,
+        0.0630047231463571
+      ],
+      "checker_coverage": {
+        "(True, True)": 299,
+        "(True, False)": 12
+      }
+    },
+    "3T": {
+      "results": {
+        "all": {
+          "positions": 451,
+          "decisions": 451,
+          "counts": {
+            "checker": 408,
+            "S13": 282,
+            "Swift": 165,
+            "double": 30,
+            "ties": 4,
+            "take": 13
+          },
+          "net_equity_for_swift": -2.374426273019356,
+          "mean_equity_for_swift": -0.005264803266118306,
+          "mean_interval": [
+            -0.0076667607517382904,
+            -0.0029210962771730286
+          ]
+        },
+        "rollout": {
+          "positions": 433,
+          "decisions": 433,
+          "counts": {
+            "checker": 404,
+            "S13": 269,
+            "Swift": 160,
+            "double": 24,
+            "ties": 4,
+            "take": 5
+          },
+          "net_equity_for_swift": -1.6888701443982548,
+          "mean_equity_for_swift": -0.0039003929431830364,
+          "mean_interval": [
+            -0.005814777804567571,
+            -0.0021927579337275797
+          ]
+        },
+        "legacy": {
+          "positions": 451,
+          "decisions": 451,
+          "counts": {
+            "checker": 408,
+            "S13": 215,
+            "Swift": 236,
+            "double": 30,
+            "take": 13
+          },
+          "net_equity_for_swift": 1.2579386690873566,
+          "mean_equity_for_swift": 0.0027892209957591056,
+          "mean_interval": [
+            -0.0005717021468803105,
+            0.006389546386668612
+          ]
+        },
+        "fully_rolled": {
+          "positions": 421,
+          "decisions": 421,
+          "counts": {
+            "checker": 392,
+            "S13": 257,
+            "Swift": 160,
+            "double": 24,
+            "ties": 4,
+            "take": 5
+          },
+          "net_equity_for_swift": -1.029163984681694,
+          "mean_equity_for_swift": -0.0024445700348733825,
+          "mean_interval": [
+            -0.0036729856685395116,
+            -0.0012405908868745364
+          ]
+        },
+        "XG": {
+          "positions": 313,
+          "decisions": 313,
+          "counts": {
+            "checker": 292,
+            "S13": 156,
+            "Swift": 155,
+            "double": 15,
+            "take": 6,
+            "ties": 2
+          },
+          "net_equity_for_swift": -0.23158872174099088,
+          "mean_equity_for_swift": -0.0007399000694600348,
+          "mean_interval": [
+            -0.0028348809895602594,
+            0.0007961912043757282
+          ]
+        },
+        "common_XG": {
+          "positions": 308,
+          "decisions": 308,
+          "counts": {
+            "checker": 289,
+            "S13": 154,
+            "Swift": 152,
+            "double": 15,
+            "take": 4,
+            "ties": 2
+          },
+          "net_equity_for_swift": -0.24388450430706143,
+          "mean_equity_for_swift": -0.0007918328061917579,
+          "mean_interval": [
+            -0.002951930806697692,
+            0.0008182568602728265
+          ]
+        },
+        "common_S13": {
+          "positions": 308,
+          "decisions": 308,
+          "counts": {
+            "checker": 289,
+            "S13": 192,
+            "Swift": 115,
+            "double": 15,
+            "take": 4,
+            "ties": 1
+          },
+          "net_equity_for_swift": -0.6025509296009603,
+          "mean_equity_for_swift": -0.001956334187016105,
+          "mean_interval": [
+            -0.002873824712965738,
+            -0.001071157642359748
+          ]
+        },
+        "partly_graded": {
+          "positions": 12,
+          "decisions": 12,
+          "counts": {
+            "checker": 12,
+            "S13": 12
+          },
+          "net_equity_for_swift": -0.6597061597165608,
+          "mean_equity_for_swift": -0.0549755133097134
+        },
+        "3P": {
+          "positions": 10,
+          "decisions": 10,
+          "counts": {
+            "take": 5,
+            "Swift": 5,
+            "double": 3,
+            "S13": 5,
+            "checker": 2
+          },
+          "net_equity_for_swift": -0.058409735560417175,
+          "mean_equity_for_swift": -0.005840973556041717,
+          "mean_interval": [
+            -0.047130677029490475,
+            0.046053167755405106
+          ]
+        },
+        "3T": {
+          "positions": 8,
+          "decisions": 8,
+          "counts": {
+            "take": 3,
+            "S13": 8,
+            "checker": 2,
+            "double": 3
+          },
+          "net_equity_for_swift": -0.6271463930606842,
+          "mean_equity_for_swift": -0.07839329913258553
+        }
+      },
+      "legacy_pr": [
+        0.40830566050222583,
+        0.3724362944033561
+      ],
+      "legacy_gain_interval": [
+        -0.00771342492843543,
+        0.0851428251202034
+      ],
+      "checker_coverage": {
+        "(True, True)": 392,
+        "(True, False)": 12
+      }
+    }
+  },
+  "positions_by_number_of_truncated_levels": {
+    "all": {
+      "1": 908,
+      "2": 211,
+      "3": 68
+    },
+    "rollout": {
+      "1": 827,
+      "2": 201,
+      "3": 61
+    },
+    "3T_or_rollout": {
+      "1": 874,
+      "2": 204,
+      "3": 65
+    },
+    "XG_rolled": {
+      "1": 706,
+      "2": 140,
+      "3": 28
+    }
+  }
+}
