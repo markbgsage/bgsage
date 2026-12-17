@@ -125,6 +125,35 @@ def test_head_to_head_scoring_and_luck():
         assert g['win_type'] == 'single' and np.isfinite(g['luck_points'])
 
 
+def test_head_to_head_per_seat_decision_override():
+    from bgsage import h2h
+
+    class Recorder:
+        def __init__(self):
+            self.calls = []
+
+        def checker_play(self, board, d1, d2, **kw):
+            self.calls.append(kw)
+
+        def cube_action(self, board, **kw):
+            self.calls.append(kw)
+
+    rec = Recorder()
+    h2h._GammonlessDecisions(rec, False).cube_action(STARTING_BOARD, jacoby=False, gammonless=True)
+    h2h._GammonlessDecisions(rec, True).checker_play(STARTING_BOARD, 3, 1, jacoby=True)
+    assert rec.calls == [{'jacoby': False}, {'jacoby': True, 'gammonless': True}]
+
+    r = h2h.run_head_to_head(games=2, workers=1, seed=7, gammonless=True, gammonless_b=False)
+    assert r['rules']['gammonless'] and 'decides_gammonless' not in r['player_a']
+    assert r['player_b']['decides_gammonless'] is False
+    for g in r['games']:
+        assert abs(g['raw_points']) == g['cube_at_end'] and g['win_type'] == 'single'
+    with pytest.raises(ValueError, match='Sage seat'):
+        h2h.run_head_to_head(games=2, gammonless=True, gammonless_b=False, bot_b='gnubg')
+    with pytest.raises(ValueError, match='Stage 13'):
+        h2h.run_head_to_head(games=2, gammonless_a=True, model_a='stage12')
+
+
 @pytest.mark.parametrize('level', ['2ply', '3ply'])
 def test_capped_beaver_details(level):
     a = BgBotAnalyzer(eval_level=level, parallel_threads=2)

@@ -299,6 +299,16 @@ Jacoby is then ignored. Use `--beaver` to enable beavers in Sage versus Sage
 unlimited games. The Python equivalents are `gammonless=True` and `beaver=True`.
 The reference uses the same rules and the checker-time cube after a beaver.
 
+`--gammonless` sets the scoring rules, and by default both seats make their
+decisions under those rules. To make one seat's decisions differ while the
+rules and the luck reference stay the same, use `--gammonless-a` /
+`--no-gammonless-a` (and the matching `-b` flags). For example,
+`--gammonless --no-gammonless-b` scores every game gammonless while B plays
+ordinary Stage 13, with Jacoby off, as if gammons still counted. The Python
+equivalents are `gammonless_a` and `gammonless_b`. An override that sets a
+seat to gammonless requires a Stage 13 Sage seat. The report marks an
+overridden seat with `decides_gammonless`.
+
 The scorer obtains a complete no-double dice table from a separate Sage
 2-ply cube analysis, which returns a 1-ply continuation value for each dice
 outcome. It reads the board, roller and checker-time cube from the simulator's

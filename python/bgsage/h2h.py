@@ -125,11 +125,37 @@ class _LuckScorer:
         return fsum(deltas)
 
 
+class _GammonlessDecisions:
+    """Sage policy that decides as if gammons do (False) or don't (True) count.
+
+    The game's own rules, settlement and luck reference are unchanged; only
+    this seat's checker and cube decisions see the overridden ``gammonless``.
+    """
+
+    def __init__(self, analyzer, gammonless: bool):
+        self.analyzer = analyzer
+        self.gammonless = gammonless
+
+    def _context(self, kwargs):
+        kwargs = dict(kwargs)
+        if self.gammonless:
+            kwargs["gammonless"] = True
+        else:
+            kwargs.pop("gammonless", None)
+        return kwargs
+
+    def checker_play(self, board, die1, die2, **kwargs):
+        return self.analyzer.checker_play(board, die1, die2, **self._context(kwargs))
+
+    def cube_action(self, board, **kwargs):
+        return self.analyzer.cube_action(board, **self._context(kwargs))
+
+
 class _GameRunner:
     def __init__(self, player_a, player_b, config, beta, bot_a="sage", bot_b="sage", gnubg_cli=None,
-                 model_a=None, model_b=None, reference_model=None, gnubg_policy_factory=None, *,
-                 xg_policy=None):
-        def create_player(bot, level, model):
+                 model_a=None, model_b=None, reference_model=None, gnubg_policy_factory=None,
+                 gammonless_a=None, gammonless_b=None, *, xg_policy=None):
+        def create_player(bot, level, model, gammonless_override=None):
             if bot == "xg":
                 return xg_policy
             if bot == "gnubg":
@@ -141,10 +167,13 @@ class _GameRunner:
 
                 return PureTDPolicy(level)
             weights = None if model is None else WeightConfig.from_model(model)
-            return BgBotAnalyzer(weights=weights, eval_level=level, parallel_threads=1)
+            analyzer = BgBotAnalyzer(weights=weights, eval_level=level, parallel_threads=1)
+            if gammonless_override is None or gammonless_override == config.gammonless:
+                return analyzer
+            return _GammonlessDecisions(analyzer, gammonless_override)
 
-        self.players = (create_player(bot_a, player_a, model_a),
-                        create_player(bot_b, player_b, model_b))
+        self.players = (create_player(bot_a, player_a, model_a, gammonless_a),
+                        create_player(bot_b, player_b, model_b, gammonless_b))
         ref_weights = None if reference_model is None else WeightConfig.from_model(reference_model)
         self.scorer = _LuckScorer(BgBotAnalyzer(weights=ref_weights, eval_level="2ply", parallel_threads=1), config)
         self.config = config
@@ -325,14 +354,35 @@ def run_head_to_head(
     xg_profile: str | None = None, xg_exe: str | None = None, xg_template: str | None = None,
     xg_session_factory=None, gnubg_policy_factory=None,
     match_length: int = 0, gammonless: bool = False, beaver: bool = False,
+    gammonless_a: bool | None = None, gammonless_b: bool | None = None,
     start_board: tuple[int, ...] | list[int] | None = None,
     first_roll: tuple[int, int] | list[int] | None = None,
     start_board_perspective: str = "on_roll",
 ) -> dict:
-    """Run unlimited games (0) or one-point matches (1) in player A's points."""
+    """Run unlimited games (0) or one-point matches (1) in player A's points.
+
+    ``gammonless`` sets the scoring rules (and the luck reference). By default
+    each seat decides under those rules; ``gammonless_a`` / ``gammonless_b``
+    override one seat's decisions only, e.g. ``gammonless=True,
+    gammonless_b=False`` has B play as if gammons still counted while every
+    game is scored gammonless.
+    """
     if type(match_length) is not int or match_length not in (0, 1):
         raise ValueError("Head-to-head match length must be 0 (unlimited) or 1")
     player_a, player_b = _level_name(player_a), _level_name(player_b)
+    overrides = {"a": gammonless_a, "b": gammonless_b}
+    for seat, value in overrides.items():
+        if value is not None and type(value) is not bool:
+            raise ValueError(f"gammonless_{seat} must be a bool or None")
+    decides_gammonless = {seat: gammonless if value is None else value for seat, value in overrides.items()}
+    for seat, bot, model in (("a", bot_a, model_a), ("b", bot_b, model_b)):
+        if overrides[seat] is not None and overrides[seat] != gammonless:
+            if bot != "sage":
+                raise ValueError(f"gammonless_{seat} requires a Sage seat")
+            if match_length:
+                raise ValueError(f"gammonless_{seat} requires unlimited play")
+            if overrides[seat] and (model or PRODUCTION_MODEL) != "stage13":
+                raise ValueError(f"gammonless_{seat} requires a Stage 13 player")
     if gammonless or beaver:
         if bot_a != "sage" or bot_b != "sage":
             raise ValueError("gammonless and beaver comparisons require two Sage seats")
@@ -351,6 +401,9 @@ def run_head_to_head(
         info = {"bot": bot, "eval_level": level}
         if bot == "sage":
             info["model"] = model or PRODUCTION_MODEL
+            seat = "a" if len(players) == 0 else "b"
+            if decides_gammonless[seat] != gammonless:
+                info["decides_gammonless"] = decides_gammonless[seat]
         if bot == "gnubg":
             if level not in GNUBG_PLIES_BY_LEVEL:
                 raise ValueError("GNUbg requires an evaluation level from 1P to 4P")
@@ -407,7 +460,7 @@ def run_head_to_head(
     jobs = _game_schedule(seed, games, alternate_openers=alternate_openers,
                           start_board_perspective=start_board_perspective)
     args = (player_a, player_b, config, beta, bot_a, bot_b, gnubg_cli,
-            model_a, model_b, reference_model, gnubg_policy_factory)
+            model_a, model_b, reference_model, gnubg_policy_factory, gammonless_a, gammonless_b)
     xg = None
     if uses_xg:
         records, xg = play_xg_games(
@@ -495,6 +548,10 @@ def main():
     parser.add_argument("--beta", type=float, default=1.0, help="fixed multiplier on total game luck")
     parser.add_argument("--jacoby", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--gammonless", action="store_true", help="Stage 13 unlimited, all wins count once")
+    parser.add_argument("--gammonless-a", action=argparse.BooleanOptionalAction, default=None,
+                        help="A decides as if gammonless (or not), overriding the game rules for A only")
+    parser.add_argument("--gammonless-b", action=argparse.BooleanOptionalAction, default=None,
+                        help="B decides as if gammonless (or not), overriding the game rules for B only")
     parser.add_argument("--beaver", action="store_true", help="allow the taker to immediately redouble and retain the cube")
     parser.add_argument("--max-cube-value", type=int, default=1024)
     parser.add_argument("--max-turns", type=int, default=1000)
