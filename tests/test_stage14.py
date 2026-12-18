@@ -51,16 +51,48 @@ def test_models_can_alternate_without_cross_contamination():
         (m.board, m.equity) for m in new.checker_play(CONTACT, 3, 2, **rules)]
 
 
-def test_choice_and_complete_analysis():
+@pytest.mark.parametrize("gammonless", [False, True])
+def test_choice_and_complete_analysis(gammonless):
     player = DirectCubefulAnalyzer(model="stage14", eval_level="1ply")
-    plays = player.checker_play(STARTING_BOARD, 3, 3)
+    plays = player.checker_play(STARTING_BOARD, 3, 3, gammonless=gammonless)
     assert len(plays) > 12
-    assert player.choose_move(STARTING_BOARD, 3, 3) in [m.board for m in plays]
+    assert player.choose_move(STARTING_BOARD, 3, 3, gammonless=gammonless) in [m.board for m in plays]
     assert all(m.equity_diff == pytest.approx(m.equity - plays[0].equity) for m in plays)
     blocked = [0, 14] + [0] * 17 + [-2] * 6 + [1]
-    assert player.choose_move(blocked, 1, 2) is None
+    assert player.choose_move(blocked, 1, 2, gammonless=gammonless) is None
     with pytest.raises(ValueError):
         player.choose_move(STARTING_BOARD, 0, 6)
+
+
+def test_gammonless_choice_and_close_plays_use_win_only_equity():
+    old, new = [DirectCubefulAnalyzer(model=m, eval_level="1ply") for m in ("stage13", "stage14")]
+    args = STARTING_BOARD, 2, 1
+    moves = new.checker_play(*args, gammonless=True)
+    expected = old.checker_play(*args, gammonless=True)
+    assert [m.board for m in moves] == [m.board for m in expected]
+    assert [m.equity for m in moves] == pytest.approx([m.equity for m in expected], abs=2e-6)
+    assert new.choose_move(*args, gammonless=True) == moves[0].board
+    assert new.choose_move(*args) != moves[0].board
+
+
+@pytest.mark.parametrize("level", ["2ply", "truncated1"])
+def test_gammonless_blends_before_selecting_beaver(level):
+    # The shallow and deep estimates disagree on which response costs less.
+    board = [0, 0, 0, 2, 1, 0, 3, 0, 2, 0, 1, 1, -2, 3, 0, -2, -1, -3, -2, -5, 0, 0, 0, 0, 1, 1]
+    a = DirectCubefulAnalyzer(model="stage14", eval_level=level, n_trials=36, parallel_threads=1)
+    rules = dict(gammonless=True, max_cube_value=4)
+    choice = a.cube_action(board, beaver=True, incl_2ply_details=level == "2ply", **rules)
+    take = a.cube_action(board, beaver=False, **rules)
+    beaver = a.cube_action(board, cube_owner="opponent", cube_value=4, **rules)
+    assert choice.is_beaver and choice.equity_dt < take.equity_dt
+    assert choice.equity_dt == pytest.approx(4 * beaver.equity_nd, abs=2e-6)
+    assert choice.outcomes_dt.cube_probs[:2] == (0, 0)
+    if level == "truncated1":
+        assert choice.equity_dt_se == pytest.approx(4 * beaver.equity_nd_se)
+    else:
+        avg = sum(r["cubeful_equity"] * (1 if r["die1"] == r["die2"] else 2)
+                  for r in choice.details["dt"]) / 36
+        assert avg == pytest.approx(choice.equity_dt, abs=2e-6)
 
 
 @pytest.mark.parametrize("level", ["1ply", "2ply", "3ply"])

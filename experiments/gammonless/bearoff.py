@@ -1,4 +1,5 @@
 """All 441 two-vs-two home-board pairs. Exact recursion, no beavers."""
+import argparse
 from functools import cache
 from itertools import combinations_with_replacement, product
 
@@ -37,9 +38,12 @@ def optimal(x, y, owner):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--model', choices=('stage13', 'stage14'), default='stage13')
+    args = parser.parse_args()
     sides = list(combinations_with_replacement(range(1, 7), 2))
     for level in ('1ply', '2ply'):
-        a = DirectCubefulAnalyzer(eval_level=level)
+        a = DirectCubefulAnalyzer(model=args.model, eval_level=level)
         errors = []
         for x, y in product(sides, repeat=2):
             b = board(x, y)

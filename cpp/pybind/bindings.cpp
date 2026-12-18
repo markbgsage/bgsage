@@ -465,8 +465,8 @@ static std::shared_ptr<Strategy> make_strategy_from_type(
 static CubeInfo direct_rules(const DirectCubefulEngine& eng, CubeInfo ci, int mode) {
     if (!mode) return ci;
     if (mode < 0 || mode > static_cast<int>(Gammonless::ZeroPrice) ||
-        !eng.is_v6() || eng.is_stage14() || !ci.is_money() || ci.match.is_crawford)
-        throw std::invalid_argument("gammonless requires Stage 13 unlimited play");
+        !eng.is_v6() || !ci.is_money() || ci.match.is_crawford)
+        throw std::invalid_argument("gammonless requires Stage 13 or Stage 14 unlimited play");
     ci.gammonless = static_cast<Gammonless>(mode);
     ci.jacoby = false;
     return ci;
@@ -6294,14 +6294,15 @@ PYBIND11_MODULE(bgbot_cpp, m) {
         .def("is_stage14", &DirectCubefulEngine::is_stage14)
         .def("choose_move_1ply", [](const DirectCubefulEngine& eng, const std::vector<int>& board,
                                     int d1, int d2, int cube, const std::string& owner,
-                                    bool jacoby, bool beaver, int cap) {
+                                    bool jacoby, bool beaver, int cap, int gammonless) {
             const auto b = list_to_board(board);
             const auto ow = owner=="player" ? CubeOwner::PLAYER :
                 owner=="opponent" ? CubeOwner::OPPONENT : CubeOwner::CENTERED;
-            const CubeInfo ci{cube,ow,{0,0,false},-1.0f,jacoby,beaver,cap};
+            const auto ci = direct_rules(eng, CubeInfo{cube,ow,{0,0,false},-1.0f,jacoby,beaver,cap}, gammonless);
             const auto moves = eng.analyze_checker_1ply(b,d1,d2,ci,false,true);
             return moves.empty() ? b : moves.front().board;
-        })
+        }, py::arg("board"), py::arg("d1"), py::arg("d2"), py::arg("cube"), py::arg("owner"),
+           py::arg("jacoby"), py::arg("beaver"), py::arg("cap"), py::arg("gammonless") = 0)
         .def(py::init<const std::string&, const std::string&, const std::string&>(),
              py::arg("race_hnfl"), py::arg("cont_hnfl"), py::arg("dcfn_path"))
         .def("is_v4", &DirectCubefulEngine::is_v4)

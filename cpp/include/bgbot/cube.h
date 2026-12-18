@@ -18,7 +18,7 @@ namespace bgbot {
 // OPPONENT: the opponent owns the cube.
 enum class CubeOwner { CENTERED, PLAYER, OPPONENT };
 
-// Stage 13 unlimited variants. The last two are experimental comparison policies.
+// Stage 13 and 14 unlimited variants. The last two are experimental comparison policies.
 enum class Gammonless : uint8_t { Off, Fitted, Janowski, ZeroPrice };
 
 // Current state of the doubling cube (money game or match play).

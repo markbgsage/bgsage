@@ -1,4 +1,4 @@
-"""Stage 13 gammonless unlimited. Exercise the same analyzer across rules."""
+"""Stage 13 and 14 gammonless unlimited. Exercise the same analyzer across rules."""
 from types import SimpleNamespace
 
 import numpy as np
@@ -13,14 +13,19 @@ CONTACT = [0, -1, 0, 0, 3, -2, 3, 3, 2, 0, 2, 0, 0, 0, 0, 0, 2, -1, -1, -2, -2, 
 FINISH = [0, 1, -1] + [0] * 21 + [-14, 0]
 
 
+@pytest.fixture(params=['stage13', 'stage14'])
+def weights(request):
+    return WeightConfig.from_model(request.param)
+
+
 def singles(out):
     assert sum(out.probs78) == pytest.approx(1, abs=1e-5)
     assert out.gammon_win == out.gammon_loss == 0
 
 
 @pytest.mark.parametrize('level', ['1ply', '2ply', '3ply', 'truncated1', 'rollout'])
-def test_settlement_and_jacoby(level):
-    a = BgBotAnalyzer(eval_level=level, n_trials=36, parallel_threads=2)
+def test_settlement_and_jacoby(level, weights):
+    a = BgBotAnalyzer(weights=weights, eval_level=level, n_trials=36, parallel_threads=2)
     kw = dict(cube_value=2, cube_owner='player', gammonless=True)
     move = a.checker_play(FINISH, 2, 1, **kw).moves[0]
     assert move.equity == move.cubeless_equity == 1
@@ -35,13 +40,13 @@ def test_settlement_and_jacoby(level):
 
 
 @pytest.mark.parametrize('level', ['1ply', '2ply'])
-def test_mixed_batch_and_cache(level):
-    a = BgBotAnalyzer(eval_level=level, parallel_threads=1)
+def test_mixed_batch_and_cache(level, weights):
+    a = BgBotAnalyzer(weights=weights, eval_level=level, parallel_threads=1)
     rows = [dict(board=CONTACT, gammonless=value) for value in
             [False, True, 'janowski', 'zero_price', False, True]]
-    cubes = batch_cube_action(rows, eval_level=level, n_threads=2)
-    plays = batch_checker_play([dict(r, die1=6, die2=4) for r in rows], eval_level=level, n_threads=2)
-    posts = batch_post_move_evaluate(rows, eval_level=level, n_threads=2)
+    cubes = batch_cube_action(rows, weights=weights, eval_level=level, n_threads=2)
+    plays = batch_checker_play([dict(r, die1=6, die2=4) for r in rows], weights=weights, eval_level=level, n_threads=2)
+    posts = batch_post_move_evaluate(rows, weights=weights, eval_level=level, n_threads=2)
     for row, cube, play, post in zip(rows, cubes, plays, posts):
         c = a.cube_action(**row)
         m = a.checker_play(die1=6, die2=4, **row).moves[0]
@@ -56,8 +61,8 @@ def test_mixed_batch_and_cache(level):
     assert cubes[0].equity_nd != cubes[1].equity_nd
 
 
-def test_dead_cube_and_live_beavers():
-    a = BgBotAnalyzer()
+def test_dead_cube_and_live_beavers(weights):
+    a = BgBotAnalyzer(weights=weights)
     kw = dict(gammonless=True)
     dmp = a.cube_action(STARTING_BOARD, away1=1, away2=1, is_crawford=True)
     capped = a.cube_action(STARTING_BOARD, max_cube_value=2, **kw)
@@ -70,18 +75,18 @@ def test_dead_cube_and_live_beavers():
     assert on.outcomes_dt.cube_probs[:2] == (0, 0)
 
 
-def test_verified_bearoff_control():
+def test_verified_bearoff_control(weights):
     board = [0] * 26
     board[1], board[6], board[23] = 1, 1, -2
-    a = BgBotAnalyzer(eval_level='2ply')
+    a = BgBotAnalyzer(weights=weights, eval_level='2ply')
     regular = a.cube_action(board, jacoby=False, beaver=False)
     c = a.cube_action(board, gammonless=True, beaver=False)
     assert not c.should_double
     assert (c.equity_nd, c.equity_dt) == pytest.approx((regular.equity_nd, regular.equity_dt))
 
 
-def test_record_paths():
-    a = BgBotAnalyzer(eval_level='rollout', n_trials=36, parallel_threads=2)
+def test_record_paths(weights):
+    a = BgBotAnalyzer(weights=weights, eval_level='rollout', n_trials=36, parallel_threads=2)
     rec = a.record_paths(CONTACT, gammonless=True)
     assert not rec['jacoby_single'].any()
     assert np.all(rec['multiplier'][rec['end_kind'] == 1] == 1)
@@ -106,9 +111,9 @@ def test_beaver_settlement():
     assert game['turns'][0]['cube_action'] == 'double/beaver'
 
 
-def test_no_match_or_implicit_legacy_fallback():
+def test_no_match_or_implicit_legacy_fallback(weights):
     with pytest.raises(ValueError, match='unlimited'):
-        BgBotAnalyzer().cube_action(STARTING_BOARD, away1=1, away2=1, gammonless=True)
+        BgBotAnalyzer(weights=weights).cube_action(STARTING_BOARD, away1=1, away2=1, gammonless=True)
     with pytest.raises(ValueError, match='Stage 13'):
         BgBotAnalyzer(weights=WeightConfig.from_model('stage12')).checker_play(
             STARTING_BOARD, 6, 4, gammonless=True)
@@ -116,9 +121,11 @@ def test_no_match_or_implicit_legacy_fallback():
         GameConfig(match_length=3, gammonless=True)
 
 
-def test_head_to_head_scoring_and_luck():
+@pytest.mark.parametrize('model', ['stage13', 'stage14'])
+def test_head_to_head_scoring_and_luck(model):
     from bgsage.h2h import run_head_to_head
-    r = run_head_to_head(games=4, workers=1, seed=96, gammonless=True, beaver=True)
+    r = run_head_to_head(games=4, workers=1, seed=96, gammonless=True, beaver=True,
+                         model_b=model, reference_model=model)
     assert r['rules']['gammonless'] and r['rules']['beaver'] and not r['rules']['jacoby']
     for g in r['games']:
         assert abs(g['raw_points']) == g['cube_at_end']
@@ -148,6 +155,8 @@ def test_head_to_head_per_seat_decision_override():
     assert r['player_b']['decides_gammonless'] is False
     for g in r['games']:
         assert abs(g['raw_points']) == g['cube_at_end'] and g['win_type'] == 'single'
+    r = h2h.run_head_to_head(games=2, workers=1, seed=7, model_a='stage14', gammonless_a=True)
+    assert r['player_a']['decides_gammonless'] is True and not r['rules'].get('gammonless')
     with pytest.raises(ValueError, match='Sage seat'):
         h2h.run_head_to_head(games=2, gammonless=True, gammonless_b=False, bot_b='gnubg')
     with pytest.raises(ValueError, match='Stage 13'):
@@ -155,8 +164,8 @@ def test_head_to_head_per_seat_decision_override():
 
 
 @pytest.mark.parametrize('level', ['2ply', '3ply'])
-def test_capped_beaver_details(level):
-    a = BgBotAnalyzer(eval_level=level, parallel_threads=2)
+def test_capped_beaver_details(level, weights):
+    a = BgBotAnalyzer(weights=weights, eval_level=level, parallel_threads=2)
     board = [0] * 26
     board[6], board[24] = 15, -15
     c = a.cube_action(board, gammonless=True, beaver=True, max_cube_value=4, incl_2ply_details=True)
@@ -171,8 +180,8 @@ def test_capped_beaver_details(level):
 
 
 @pytest.mark.parametrize('level', ['1ply', '2ply', '3ply', 'truncated1', 'rollout'])
-def test_capped_choice_is_cheaper_response(level):
-    a = BgBotAnalyzer(eval_level=level, n_trials=36, parallel_threads=2)
+def test_capped_choice_is_cheaper_response(level, weights):
+    a = BgBotAnalyzer(weights=weights, eval_level=level, n_trials=36, parallel_threads=2)
     board = [0, 0, 0, 0, 0, -2, 5, 0, 5, 0, 0, 0, -3, 3, 0, 0, -2, -2, 0, -4, -2, 0, 1, 0, 1, 0]
     kw = dict(gammonless=True, max_cube_value=4)
     c = a.cube_action(board, beaver=True, **kw)

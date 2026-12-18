@@ -933,9 +933,10 @@ class DirectCubefulAnalyzer:
             raise ValueError("Dice must be in 1..6")
         _validate_direct_cube_limit(cube_value, max_cube_value)
         owner = _normalize_owner_str(cube_owner)
-        if self._mode == "ply" and self._code == 1 and not gammonless:
+        if self._mode == "ply" and self._code == 1:
             chosen = self._engine.choose_move_1ply(
-                board, die1, die2, cube_value, owner, jacoby, beaver, max_cube_value)
+                board, die1, die2, cube_value, owner, jacoby, beaver, max_cube_value,
+                _gammonless_mode(gammonless))
         else:
             moves = self.checker_play(board, die1, die2, cube_value, owner, jacoby=jacoby,
                                       beaver=beaver, max_cube_value=max_cube_value, gammonless=gammonless)

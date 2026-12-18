@@ -56,7 +56,7 @@ The production model is Stage 13 (`stage13`, `PRODUCTION_MODEL` in `python/bgsag
 
 S11 accepts `cube_vig="branch_net"` (default), `"ridge"`, or `"janowski"` on the analyzer and batch APIs. Older models use Janowski. The branch network prices no double and an accepted double separately. In unlimited play it adjusts for the Jacoby and beaver settings. In match play a small network estimates the 21-roll correction using the current board, score and cube state. Pass `max_cube_value` to price the remaining cube turns under a finite cap in either setting. [Algorithm, parameters and benchmark](CUBE_VIG.md)
 
-### Gammonless unlimited play with Stage 13
+### Gammonless unlimited play with Stage 13 or Stage 14
 
 Pass `gammonless=True` on an analysis call. A win pays one current cube even
 after a take, redouble or beaver. A pass pays the pre-offer cube. Jacoby has
@@ -70,6 +70,17 @@ rules = dict(gammonless=True, beaver=False)
 plays = sage.checker_play(STARTING_BOARD, 6, 4, **rules)
 cube = sage.cube_action(flip_board(plays.moves[0].board), **rules)
 game = simulate_game(config=GameConfig(**rules), seed=42)
+```
+
+To play both sides with the experimental model, use the Stage 14 build
+described below and pass the analyzers to the simulator explicitly.
+
+```python
+from bgsage import WeightConfig
+
+sage14 = BgBotAnalyzer(weights=WeightConfig.from_model("stage14"), eval_level="2ply")
+move = sage14.checker_play(STARTING_BOARD, 6, 4, **rules).moves[0]
+game = simulate_game(config=GameConfig(**rules), players=(sage14, sage14), seed=42)
 ```
 
 The same options apply to post-move analysis, rollouts, recorded paths, luck
@@ -100,8 +111,9 @@ cube = analyzer.cube_action(STARTING_BOARD)
 At 1P, `choose_move` shortlists up to 12 contact plays and returns the
 chosen board or `None` on a forced pass. `checker_play` scores all legal
 plays and can find a move outside that shortlist. The close-play adjustment
-affects 1P equities only. Its accompanying outcome probabilities come from
-Stage 13. See [network design](experiments/swift/NOTES.md) and
+affects ordinary 1P equities only. Gammonless search uses the Stage 13
+win-only readout and screens candidates with zero gammon prices. Both
+modes use the Stage 13 outcome probabilities. See [network design](experiments/swift/NOTES.md) and
 [full benchmark results](experiments/swift/FULL.md).
 
 ## Benchmarking multi-ply and truncated-rollout analytics

@@ -1,4 +1,4 @@
-# Gammonless Stage 13
+# Gammonless Stage 13 and Stage 14
 
 Local Windows CPU experiment, 2026-12-16. Based on engine `fd66014` and
 production `sl_s13_cubeful.dcfn` (SHA-256 prefix `37fe7c59`). The ordinary
@@ -6,7 +6,7 @@ model file is unchanged. Rebuild the native module before using these APIs.
 
 ## Using the variant
 
-Pass `gammonless=True` to the Stage 13 analysis methods, with `beaver=True`
+Pass `gammonless=True` to the Stage 13 or Stage 14 analysis methods, with `beaver=True`
 or `False`. At every cube level a completed game pays the cube once. A drop
 pays the stake before the offer. After a beaver the receiver retains the cube
 at four times its previous value. The normal cube cap still applies. The engine
@@ -21,7 +21,30 @@ Its distribution is an estimate from the existing network. It was not
 retrained to predict gammonless settlements. The engine ranks decisions
 using a separate scalar value.
 
-## Evaluation
+## Experimental Stage 14
+
+Stage 14 uses the same frozen evaluator and fitted coefficients. The
+1P choice screen receives the gammonless cube context. Internal search
+and rollout screening use a separate packed copy of the fast screen
+with a centered, zero-premium context. This keeps candidates consistent
+when no-double, take and beaver branches share a move list. The subsequent
+evaluation uses each branch's actual owner, cap and beaver rules. The
+ordinary close-play adjustment is disabled because it predicts equity
+including gammon premiums. At 2P and 1T, the engine combines estimates
+for each response before selecting the cheaper response. This also keeps
+roll details and rollout error estimates tied to the chosen branch.
+
+On 2026-12-18, the Stage 14 control matched ordinary Stage 14 with Jacoby
+off for all 441 bearoff pairs at 1P and 2P. ND and double/take RMSE against
+exact recursion were .01483/.02328 at 1P and .00757/.01356 at 2P in
+original cube units. Reproduce with
+`python experiments/gammonless/bearoff.py --model stage14`.
+In 100 Stage 14 1P versus 2P games (seed 1826, beavers enabled), every
+absolute score equaled the final cube and every luck value was finite.
+These checks cover scoring and consistency. The calibration and held-out
+results below are for Stage 13 only.
+
+## Stage 13 evaluation
 
 All three approaches share move generation, exact settlement and cube rules.
 They use ordinary S13 with Jacoby off after both players have borne off.

@@ -169,7 +169,7 @@ def batch_evaluate(
     if weights.strategy_type != "direct_cubeful" and (
         gammonless or any(p.get("gammonless") for p in positions)
     ):
-        raise ValueError("gammonless requires Stage 13 unlimited play")
+        raise ValueError("gammonless requires Stage 13 or Stage 14 unlimited play")
     if weights.strategy_type == "direct_cubeful":
         n_plies = _parse_batch_nplies(eval_level)
         eng = _get_cached_direct_engine(weights)
@@ -365,7 +365,7 @@ def batch_post_move_evaluate(
     if weights.strategy_type != "direct_cubeful" and (
         gammonless or any(p.get("gammonless") for p in positions)
     ):
-        raise ValueError("gammonless requires Stage 13 unlimited play")
+        raise ValueError("gammonless requires Stage 13 or Stage 14 unlimited play")
     if weights.strategy_type == "direct_cubeful":
         n_plies = _parse_batch_nplies(eval_level)
         level_label = f"{n_plies}-ply"
@@ -633,7 +633,7 @@ def batch_checker_play(
     if weights.strategy_type != "direct_cubeful" and (
         gammonless or any(p.get("gammonless") for p in positions)
     ):
-        raise ValueError("gammonless requires Stage 13 unlimited play")
+        raise ValueError("gammonless requires Stage 13 or Stage 14 unlimited play")
     if weights.strategy_type == "direct_cubeful":
         n_plies = _parse_batch_nplies(eval_level, for_checker=True)
         level_label = f"{n_plies}-ply"

@@ -9,8 +9,10 @@ struct Search {
     SharedStemFp16 screen, residual, sieve;
     PackedLinearInt8 mix;
     alignas(64) float output[48];
-    alignas(64) int16_t rows[811][128];
-    alignas(64) float gains[64];
+    struct PackedScreen {
+        alignas(64) int16_t rows[811][128];
+        alignas(64) float gains[64];
+    } regular, singles;
     alignas(64) float score[64], readout[128];
     float bias;
     PackedLinearInt8 proj, up[3], down[3];
@@ -53,7 +55,8 @@ struct Search {
         };
         stem(screen,64,23);
         get(score,64);
-        pack();
+        pack(regular, false);
+        pack(singles, true);
         stem(sieve,128,23);
         layer(mix,128,96);
         get(output,48);
@@ -84,15 +87,23 @@ struct Search {
         return ci.owner==CubeOwner::CENTERED ? 0 : ci.owner==CubeOwner::PLAYER ? 1 : 2;
     }
 
-    void pack() {
+    void pack(PackedScreen& packed, bool win_only) {
+        auto& [rows, gains] = packed;
         // A separate scale per channel, bounded by one row per point, up to
         // four bar/off rows and the largest possible bias. Leave rounding room.
         alignas(64) float ctx_bias[3][128], scale[128];
         for (int i=0;i<3;++i) {
             CubeInfo ci{};
-            ci.cube_value=i==0 ? 1 : 2;
-            ci.owner=i==0 ? CubeOwner::CENTERED : i==1 ? CubeOwner::PLAYER : CubeOwner::OPPONENT;
-            ci.jacoby=ci.beaver=true;
+            // A search node shares its candidate set across ND, take and
+            // beaver. Screen with one neutral singles context regardless of
+            // which branch is first. Keep regular quantization unchanged.
+            if (win_only) {
+                ci.gammonless = Gammonless::Fitted;
+            } else {
+                ci.cube_value=i==0 ? 1 : 2;
+                ci.owner=i==0 ? CubeOwner::CENTERED : i==1 ? CubeOwner::PLAYER : CubeOwner::OPPONENT;
+                ci.jacoby=ci.beaver=true;
+            }
             alignas(64) float ctx[23];
             context(ci,ctx);
 
@@ -119,7 +130,9 @@ struct Search {
         for (int j=0;j<64;++j) gains[j]=scale[j]*scale[j+64]*score[j];
     }
 
-    inline float rank(const Board& b, int ow) const {
+    inline float rank(const Board& b, const PackedScreen& packed, int ow) const {
+        const auto& rows = packed.rows;
+        const auto& gains = packed.gains;
 #if defined(BGBOT_DCFN_AVX2)
         __m256i a[8];
         for (int j=0;j<8;++j) a[j]=_mm256_load_si256((const __m256i*)(rows[808+ow]+16*j));
@@ -187,10 +200,11 @@ struct Search {
     void filter(std::vector<Board>& moves, const CubeInfo& ci, int k, bool use_strong=false) const {
         if (k<=0 || moves.size()<=size_t(k)) return;
         alignas(64) float ctx[23];
+        const auto& packed = ci.singles_only() ? singles : regular;
         if (use_strong) context(ci,ctx);
         auto* values = dcfn_detail::filter_scores(moves.size());
         for (int i=0;i<int(moves.size());++i)
-            values[i] = {-(use_strong ? strong(moves[i],ctx) : rank(moves[i],owner(ci))),i};
+            values[i] = {-(use_strong ? strong(moves[i],ctx) : rank(moves[i],packed,owner(ci))),i};
         std::partial_sort(values,values+k,values+moves.size());
         // Keep generation order to preserve deterministic tie handling.
         std::sort(values,values+k,[](auto a,auto b){return a.second<b.second;});
@@ -254,6 +268,9 @@ struct Search {
     }
 
     void refine(std::vector<DirectMoveEval>& moves,const CubeInfo& ci) const {
+        // The close-play network predicts regular equity. Keep the fitted
+        // win-only values for both ranking and reporting under singles rules.
+        if (ci.singles_only()) return;
         if (moves.size()<2 || moves[0].equity-moves[1].equity>threshold) return;
         alignas(64) float g[MAX_GLOB_DIM];
         float changes[finalists]{};
@@ -283,6 +300,19 @@ template <size_t N>
 inline void blend(std::array<float,N>& dst, const std::array<float,N>& src, float w) {
     for (size_t i=0;i<N;++i) dst[i] += w*(src[i]-dst[i]);
 }
+
+// At gammonless roots the two estimates may prefer different responses.
+// Blend in each branch's own units before the receiver chooses take or beaver.
+struct CubeEstimate {
+    float value[3]{};
+    CubefulOutcomes outcomes[3]{};
+    std::array<float,5> probs{};
+
+    void mix(int branch, float& eq, CubefulOutcomes& out, float weight) const {
+        eq += weight*(value[branch]-eq);
+        blend(out.p,outcomes[branch].p,weight);
+    }
+};
 
 inline void blend_moves(std::vector<DirectMoveEval>& moves,
                         const std::vector<DirectMoveEval>& other, float w) {

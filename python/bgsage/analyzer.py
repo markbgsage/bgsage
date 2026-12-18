@@ -1772,7 +1772,7 @@ class BgBotAnalyzer:
             away1: Points player needs to win (0 = money game).
             away2: Points opponent needs to win (0 = money game).
             is_crawford: True if this is the Crawford game.
-            gammonless: Stage 13 unlimited only. All wins pay one current cube. Ignores Jacoby.
+            gammonless: Stage 13 or Stage 14 unlimited only. All wins pay one current cube. Ignores Jacoby.
             jacoby: If True, gammons/backgammons don't count when cube is
                 centered (money games only). Auto-disabled for match play.
             max_cube_value: Maximum cube (0 = unlimited), or a power of two >= 2.
@@ -1790,7 +1790,7 @@ class BgBotAnalyzer:
             jacoby = False
             beaver = False
         if gammonless and self._direct_analyzer is None:
-            raise ValueError("gammonless requires Stage 13 unlimited play")
+            raise ValueError("gammonless requires Stage 13 or Stage 14 unlimited play")
         if self._direct_analyzer is not None:
             da = self._direct_analyzer
             if da._mode == "ply" and not include_game_plans and not gammonless:
@@ -1918,7 +1918,7 @@ class BgBotAnalyzer:
             away1: Points player needs to win (0 = money game).
             away2: Points opponent needs to win (0 = money game).
             is_crawford: True if this is the Crawford game.
-            gammonless: Stage 13 unlimited only. All wins pay one current cube. Ignores Jacoby.
+            gammonless: Stage 13 or Stage 14 unlimited only. All wins pay one current cube. Ignores Jacoby.
             jacoby: If True, gammons/backgammons don't count when cube is
                 centered (money games only). Auto-disabled for match play.
             beaver: Allow a beaver in unlimited play.
@@ -1934,7 +1934,7 @@ class BgBotAnalyzer:
             jacoby = False
             beaver = False
         if gammonless and self._direct_analyzer is None:
-            raise ValueError("gammonless requires Stage 13 unlimited play")
+            raise ValueError("gammonless requires Stage 13 or Stage 14 unlimited play")
         if self._direct_analyzer is not None:
             try:
                 dpm = self._direct_analyzer.post_move_analytics(
@@ -2110,7 +2110,7 @@ class BgBotAnalyzer:
             away1: Points player needs to win (0 = money game).
             away2: Points opponent needs to win (0 = money game).
             is_crawford: True if this is the Crawford game.
-            gammonless: Stage 13 unlimited only. All wins pay one current cube. Ignores Jacoby.
+            gammonless: Stage 13 or Stage 14 unlimited only. All wins pay one current cube. Ignores Jacoby.
             jacoby: If True, gammons/backgammons don't count when cube is
                 centered (money games only). Auto-disabled for match play.
             max_cube_value: Maximum cube (0 = unlimited), or a power of two >= 2.
@@ -2129,7 +2129,7 @@ class BgBotAnalyzer:
             jacoby = False
             beaver = False
         if gammonless and self._direct_analyzer is None:
-            raise ValueError("gammonless requires Stage 13 unlimited play")
+            raise ValueError("gammonless requires Stage 13 or Stage 14 unlimited play")
         if self._direct_analyzer is not None:
             da = self._direct_analyzer
             if da._mode == "ply" and not incl_2ply_details and not gammonless:
@@ -2355,7 +2355,7 @@ class BgBotAnalyzer:
             probabilities (terminal or bearoff database).
         """
         if gammonless and self._direct_analyzer is None:
-            raise ValueError("gammonless requires Stage 13 unlimited play")
+            raise ValueError("gammonless requires Stage 13 or Stage 14 unlimited play")
         if self._direct_analyzer is not None:
             direct = self._direct_analyzer
             if direct._mode != "rollout" or direct._code != 0:

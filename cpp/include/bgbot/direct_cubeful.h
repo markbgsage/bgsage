@@ -2320,6 +2320,14 @@ public:
         const Board& b, const CubeInfo& ci, int ply, bool outcomes,
         int threads, DirectRollDetails* details=nullptr) const
     {
+        if (stage14_ && ply==2 && ci.singles_only() && can_double(ci) && can_beaver(ci)
+            && !dcfn_detail::exact_board_award(b)) {
+            stage14::CubeEstimate shallow;
+            eval_cube_1ply_v6(b,ci,outcomes,&shallow);
+            DirectCubeDecision cd;
+            eval_cube_2ply_multi_roots_v6(&b,1,ci,outcomes,threads,&cd,details,&shallow);
+            return cd;
+        }
         auto cd = evaluate_cube_nply(b,ci,ply,outcomes,threads,details);
         if (stage14_ && ci.is_money() && ply==2) {
             const auto shallow = evaluate_cube_1ply(b,ci,outcomes);
@@ -2343,12 +2351,16 @@ public:
         return cd;
     }
 
-    template<typename... Args>
     DirectCubeDecision analyze_cube_rollout(
         const Board& b, const CubeInfo& ci, int level, int trials, uint32_t seed,
-        int threads, Args... options) const
+        int threads, int depth=-1, int decision=-1, int late=-1, int threshold=-1,
+        int leaf=-1, int cube=-1, int cube_late=-1, RolloutHooks* hooks=nullptr) const
     {
-        auto cd = evaluate_cube_rollout(b,ci,level,trials,seed,threads,options...);
+        const bool blend_responses = stage14_ && level==1 && ci.singles_only()
+            && can_double(ci) && can_beaver(ci) && !dcfn_detail::exact_board_award(b);
+        auto cd = evaluate_cube_rollout(b,ci,level,trials,seed,threads,depth,decision,late,
+                                       threshold,leaf,cube,cube_late,hooks,blend_responses);
+        if (blend_responses) return cd;
         if (stage14_ && ci.is_money() && level==1 && !is_cancelled())
             stage14::blend_cube(cd,evaluate_cube_nply(b,ci,3,true,threads),ci,.25f);
         return cd;
@@ -2371,7 +2383,8 @@ public:
         int leaf_ply_override = -1,
         int cube_ply_override = -1,
         int cube_late_ply_override = -1,
-        RolloutHooks* hooks = nullptr) const
+        RolloutHooks* hooks = nullptr,
+        bool blend_responses = false) const
     {
         const int award = dcfn_detail::exact_board_award(roller_board);
         if (award != 0) return evaluate_cube_1ply(roller_board, roller_ci, true);
@@ -2410,7 +2423,7 @@ public:
             return rollout_cube_fused_v6(
                 roller_board, roller_ci, n_trials, trunc_depth,
                 dec_ply, late_ply, late_thresh, leaf_ply, cube_ply, cube_late_ply,
-                seed, n_inner_threads, hooks);
+                seed, n_inner_threads, hooks, nullptr, blend_responses);
         }
 
         CubefulOutcomes o_nd{};
@@ -4127,7 +4140,8 @@ private:
         const CubeInfo& roller_ci,
         bool with_outcomes,
         int n_threads,
-        DirectCubeDecision* out_cds, DirectRollDetails* details = nullptr) const
+        DirectCubeDecision* out_cds, DirectRollDetails* details = nullptr,
+        const stage14::CubeEstimate* shallow = nullptr) const
     {
         CubeInfo branches[3];
         CubeInfo opp_br[3];
@@ -4698,6 +4712,13 @@ private:
                 }
             }
             for (int b = 0; b < cci; ++b) vals[b] *= (1.0f / 36.0f);
+            if (shallow) {
+                for (int b = 0; b < cci; ++b) {
+                    shallow->mix(b, vals[b], o_br[b], .5f);
+                    if (details) for (float& v : details->value[b]) v = .5f*(v + shallow->value[b]);
+                }
+                if (want_cl) stage14::blend(cl_acc, shallow->probs, .5f);
+            }
 
             const float nd_eq = to_branch_eq(vals[0], branches[0]);
             if (!legal) {
@@ -4739,7 +4760,7 @@ private:
         bool with_outcomes,
         int n_threads,
         DirectCubeDecision* out_cds, DirectRollDetails* details = nullptr,
-        bool specialist_root = false) const
+        bool specialist_root = false, stage14::CubeEstimate* estimate = nullptr) const
     {
         if (n_roots <= 0) return;
         if (is_v6_ && n_plies == 2) {
@@ -4893,6 +4914,13 @@ private:
             }
             const float tk_eq = to_branch_eq(vals[1], branches[1]);
             const auto& o_tk = with_outcomes ? root_outs[static_cast<size_t>(m)][1] : empty;
+            if (estimate) {
+                for (int b = 0; b < cci; ++b) {
+                    estimate->value[b] = vals[b];
+                    if (with_outcomes) estimate->outcomes[b] = root_outs[m][b];
+                }
+                if (want_cl) estimate->probs = root_cls[m];
+            }
             const float bev_eq = has_cap_bev ? (4.0f * to_branch_eq(vals[2], branches[2]))
                                              : std::numeric_limits<float>::infinity();
             auto cd = dcfn_detail::combine_nd_take_direct(
@@ -6825,7 +6853,7 @@ private:
         uint32_t seed,
         int n_inner_threads,
         RolloutHooks* hooks = nullptr,
-        double* fixed_trials = nullptr) const
+        double* fixed_trials = nullptr, bool blend_responses = false) const
     {
         const bool is_money = roller_ci.is_money();
         const bool legal_root = can_double(roller_ci);
@@ -7508,6 +7536,18 @@ private:
             return cd;
         }
 
+        stage14::CubeEstimate deterministic;
+        if (blend_responses && !is_cancelled()) {
+            DirectCubeDecision ignored;
+            const bool specialist = hnfl_detail::classify_contact_regime20(start_board) >= 13;
+            evaluate_cube_nply_multi_roots(&start_board, 1, roller_ci, 3, true,
+                n_inner_threads, &ignored, nullptr, specialist, &deterministic);
+            for (int b = 0; b < 2; ++b) {
+                deterministic.mix(b, eq_b[b], outs_b[b], .25f);
+                se_b[b] *= .75f;
+            }
+            if (want_cl) stage14::blend(cl_nd, deterministic.probs, .25f);
+        }
         DirectCubeDecision bv{};
         float bv_eq = std::numeric_limits<float>::infinity();
         if (capped_beaver && !is_cancelled()) {
@@ -7519,6 +7559,10 @@ private:
             bv = rollout_cube_fused_v6(start_board, bc, n_trials, trunc_depth,
                 dec_ply, late_ply, late_thresh, leaf_ply, cube_ply, cube_late_ply,
                 seed, n_inner_threads, hooks, bv_trials.data());
+            if (blend_responses) {
+                deterministic.mix(2, bv.equity_nd, bv.outcomes_nd, .25f);
+                bv.equity_nd_se *= .75f;
+            }
             bv_eq = 4.0f * bv.equity_nd;
             if (bv_eq < 2.0f * eq_b[1]) {
                 for (int tr = 0; tr < n_trials; ++tr) {
@@ -7534,6 +7578,7 @@ private:
         const auto& gap = use_beaver ? beaver_gap : take_gap;
         cd.equity_double_gap_se = gap_se_in_equity(
             gap.se(n_trials, complete == n_trials, trunc_depth), roller_ci);
+        if (blend_responses) cd.equity_double_gap_se *= .75f;
         cd.equity_nd_se = se_b[0];
         if (is_money) {
             const float take_se = (cd.is_beaver && roller_ci.max_cube_value > 0) ? bv.equity_nd_se : se_b[1];
@@ -9877,7 +9922,8 @@ public:
 
     DirectCubeDecision eval_cube_from_summary_v6(const dcfn_v6::BoardSummaryV6& sum,
                                                  const CubeInfo& roller_ci,
-                                                 bool with_outcomes) const
+                                                 bool with_outcomes,
+                                                 stage14::CubeEstimate* estimate = nullptr) const
     {
         const bool legal = can_double(roller_ci);
         const bool has_cap_bev = legal && roller_ci.is_money() && roller_ci.max_cube_value > 0 && can_beaver(roller_ci);
@@ -9925,17 +9971,25 @@ public:
             cd.probs = cl_probs;
             cd.cubeless_equity = dcfn_detail::cubeless_equity_from_probs(cl_probs, roller_ci);
         }
+        if (estimate) {
+            std::copy_n(eq_br, n_br, estimate->value);
+            estimate->outcomes[0] = o_nd;
+            estimate->outcomes[1] = o_tk;
+            estimate->outcomes[2] = o_bv;
+            estimate->probs = cd.probs;
+        }
         return cd;
     }
 
     DirectCubeDecision eval_cube_1ply_v6(const Board& roller_board,
                                          const CubeInfo& roller_ci,
-                                         bool with_outcomes) const
+                                         bool with_outcomes,
+                                         stage14::CubeEstimate* estimate = nullptr) const
     {
         const Board post_b = flip(roller_board);
         dcfn_v6::BoardSummaryV6 sum{};
         v6_.encode_single_board_summary(roller_board, post_b, sum, -1, /*use_deep_cube=*/true);
-        return eval_cube_from_summary_v6(sum, roller_ci, with_outcomes);
+        return eval_cube_from_summary_v6(sum, roller_ci, with_outcomes, estimate);
     }
 
     std::vector<DirectMoveEval> eval_checker_1ply_v6(const Board& mover_board,

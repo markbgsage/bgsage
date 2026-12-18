@@ -40,7 +40,7 @@ Scores cap at the match target, while each game retains raw `points` separately
 from `points_awarded`. Low-level `GameConfig` can supply a game's match context;
 the complete-match driver currently starts at 0-0.
 
-For Stage 13 unlimited games, `GameConfig(gammonless=True)` ignores Jacoby
+For Stage 13 or Stage 14 unlimited games, `GameConfig(gammonless=True)` ignores Jacoby
 and records every win as a single at the final cube. Use `beaver=True` to
 allow a taker to retain the cube and immediately raise the stake to four
 times the original cube, subject to the cap. This records `double/beaver`.

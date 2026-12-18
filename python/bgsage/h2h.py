@@ -25,7 +25,7 @@ from .analyzer import BgBotAnalyzer
 from .board import STARTING_BOARD, flip_board
 from .gnubg import GNUBG_PLIES_BY_LEVEL, GnuBgPolicy, gnubg_version, resolve_gnubg_cli
 from .simulation import GameConfig, SimulationLimitExceeded, simulate_game
-from .weights import MODELS, PRODUCTION_MODEL, WeightConfig
+from .weights import MODELS, PRODUCTION_MODEL, WeightConfig, is_direct_cubeful_model
 from .xg_h2h import XG_LEVELS, play_xg_games
 
 
@@ -381,13 +381,14 @@ def run_head_to_head(
                 raise ValueError(f"gammonless_{seat} requires a Sage seat")
             if match_length:
                 raise ValueError(f"gammonless_{seat} requires unlimited play")
-            if overrides[seat] and (model or PRODUCTION_MODEL) != "stage13":
-                raise ValueError(f"gammonless_{seat} requires a Stage 13 player")
+            if overrides[seat] and not is_direct_cubeful_model(model or PRODUCTION_MODEL):
+                raise ValueError(f"gammonless_{seat} requires a Stage 13 or Stage 14 player")
     if gammonless or beaver:
         if bot_a != "sage" or bot_b != "sage":
             raise ValueError("gammonless and beaver comparisons require two Sage seats")
-        if gammonless and any((m or PRODUCTION_MODEL) != "stage13" for m in (model_a, model_b, reference_model)):
-            raise ValueError("gammonless requires Stage 13 players and luck reference")
+        if gammonless and any(not is_direct_cubeful_model(m or PRODUCTION_MODEL)
+                              for m in (model_a, model_b, reference_model)):
+            raise ValueError("gammonless requires Stage 13 or Stage 14 players and luck reference")
     players = []
     for bot, level, model in ((bot_a, player_a, model_a), (bot_b, player_b, model_b)):
         if bot not in _BOT_NAMES:
@@ -547,7 +548,7 @@ def main():
                         help="concurrent game streams (default: one per available CPU)")
     parser.add_argument("--beta", type=float, default=1.0, help="fixed multiplier on total game luck")
     parser.add_argument("--jacoby", action=argparse.BooleanOptionalAction, default=True)
-    parser.add_argument("--gammonless", action="store_true", help="Stage 13 unlimited, all wins count once")
+    parser.add_argument("--gammonless", action="store_true", help="Stage 13 or Stage 14 unlimited, all wins count once")
     parser.add_argument("--gammonless-a", action=argparse.BooleanOptionalAction, default=None,
                         help="A decides as if gammonless (or not), overriding the game rules for A only")
     parser.add_argument("--gammonless-b", action=argparse.BooleanOptionalAction, default=None,

@@ -294,8 +294,11 @@ and a fixed $\beta=1$. Set `--no-jacoby`,
 `--max-cube-value` or `--beta` to change those settings. The rules are those
 of the standard-opening `bgsage.simulate_game` API. [Simulation rules](SIMULATION.md)
 
-Use `--gammonless` for two Stage 13 seats with a Stage 13 luck reference.
-Jacoby is then ignored. Use `--beaver` to enable beavers in Sage versus Sage
+With `--gammonless`, each Sage seat and the luck reference can independently
+use Stage 13 or Stage 14. For example, `--gammonless --model-a stage14
+--model-b stage13 --reference-model stage13` compares the two models with
+Stage 13 as the luck reference. Stage 14 requires the opt-in search weights.
+Gammonless play ignores Jacoby. Use `--beaver` to enable beavers in Sage versus Sage
 unlimited games. The Python equivalents are `gammonless=True` and `beaver=True`.
 The reference uses the same rules and the checker-time cube after a beaver.
 
@@ -303,10 +306,10 @@ The reference uses the same rules and the checker-time cube after a beaver.
 decisions under those rules. To make one seat's decisions differ while the
 rules and the luck reference stay the same, use `--gammonless-a` /
 `--no-gammonless-a` (and the matching `-b` flags). For example,
-`--gammonless --no-gammonless-b` scores every game gammonless while B plays
-ordinary Stage 13, with Jacoby off, as if gammons still counted. The Python
+`--gammonless --no-gammonless-b` scores every game gammonless while B
+plays with Jacoby off, as if gammons still counted. The Python
 equivalents are `gammonless_a` and `gammonless_b`. An override that sets a
-seat to gammonless requires a Stage 13 Sage seat. The report marks an
+seat to gammonless requires a Stage 13 or Stage 14 Sage seat. The report marks an
 overridden seat with `decides_gammonless`.
 
 The scorer obtains a complete no-double dice table from a separate Sage
