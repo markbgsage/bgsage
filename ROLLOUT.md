@@ -26,10 +26,12 @@ One half-move is one player's roll and checker play. Half-move 0 is the first ro
 | --- | ---: | ---: | --- | --- | --- | --- | --- |
 | `truncated1` (1T) | 72 | 5 | 1P | 1P | 1P | 1P | 1P |
 | `truncated2` (2T) | 360 | 7 | 2P | 1P | 1P | 2P | 2P |
-| `truncated3` (3T) | 360 | 7 | 3P | 1P | 2P | Direct 3P → 2P at move 2, legacy 3P | 3P |
+| `truncated3` (3T) | 360 | 7 normally, 17 or 18 for deep backgame cubes¹ | 3P | 1P | 2P | Direct 3P → 2P at move 2, legacy 3P | 3P normally, 2P for the extension¹ |
 | `rollout`, public defaults | 1,296 | To completion | 1P | 1P | 1P | 1P | 1P |
 
-Here 1P denotes a static evaluation and higher ply counts denote lookahead. The second checker move uses 1P in all four presets. The 2T late checker threshold is 1 and the 3T threshold is 2. Stage 13 and Stage 14 use cube-aware checker play throughout. Their 3T trial cube depth switches from 3P to 2P at move 2, with a 3P horizon. A full rollout configured with 3P checker and cube evaluators is distinct from the default full preset. [Preset construction](python/bgsage/analyzer.py) · [Configuration reference](#17-configuration-reference)
+Here 1P denotes a static evaluation and higher ply counts denote lookahead. The second checker move uses 1P in all four presets. The 2T late checker threshold is 1 and the 3T threshold is 2. Stage 13 and Stage 14 use cube-aware checker play throughout. Their 3T trial cube depth switches from 3P to 2P at move 2. A full rollout configured with 3P checker and cube evaluators is distinct from the default full preset. [Preset construction](python/bgsage/analyzer.py) · [Configuration reference](#17-configuration-reference)
+
+¹ Stage 13 v6.3 extends the 3T cube preset for unlimited games with gammons enabled and an uncapped cube or a cap of at least 2. The starting board must be classified as a deep backgame. The player behind in pips holds at least two of the opponent’s first three points. The separate massive-backgame class is excluded. Simulate through the original leader’s ninth play, at most 17 half-moves if the leader starts or 18 if the trailer starts. The final 2P search averages over the original trailer’s next roll. All cube branches use the same schedule, including a standalone evaluation after a take. The schedule stays fixed if an anchor breaks. Checker comparisons, matches, other presets, custom rollouts and Stage 14 retain their existing horizons. [Paired checks and benchmarks](experiments/s13_cutoff/README.md)
 
 On the legacy driver the 1T ultra-late threshold is 2. The 2T, 3T and default full rollouts set it to 9,999. With default cube-aware checker play, that makes 1T choose by cubeless equity from move 2 and leaves 2T and 3T cube-aware at all seven moves. The cube decision itself uses the configured cube strength throughout.
 

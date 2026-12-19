@@ -6,12 +6,91 @@ import numpy as np
 import pytest
 
 from .record_paths_regression_cases import BgBotAnalyzer, bgbot_cpp
-from bgsage import WeightConfig, flip_board
+from bgsage import DirectCubefulAnalyzer, WeightConfig, flip_board
 
 
 BACKGAME = [0, 2, -2, -3, 2, 3, 3, 3, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -2, -2, -2, -1, -1, -2, 0]
 CONTACT = [0, -1, 0, 0, 3, -2, 3, 3, 2, 0, 2, 0, 0, 0, 0, 0, 2, -1, -1, -2, -2, -3, -2, 0, -1, 0]
 BEAVER = [0, 0, 0, 0, 0, -2, 5, 0, 5, 0, 0, 0, -3, 3, 0, 0, -2, -2, 0, -4, -2, 0, 1, 0, 1, 0]
+
+
+def test_3t_backgame_take_at_default_trial_count():
+    # The 7-play + 3P cutoff passed here at +1.012. Four independent full
+    # batches gave +0.960 under 3T's in-trial policy, +0.938 keeping 3P.
+    a = BgBotAnalyzer(weights=WeightConfig.from_model("stage13"), eval_level="truncated3",
+                      parallel_threads=4, seed=42)
+    result = a.cube_action(BACKGAME)
+    assert result.should_double and result.should_take and not result.is_beaver
+    assert result.equity_dt == pytest.approx(0.960, abs=0.035)
+
+
+def test_3t_cube_horizon_is_selected_per_position_and_preserves_overrides():
+    engine = DirectCubefulAnalyzer(model="stage13").engine
+    deep = BACKGAME.copy()
+    deep[1], deep[2] = deep[2], deep[1]  # 1-3 backgame
+    middle = BACKGAME.copy()
+    middle[3], middle[4] = middle[4], middle[3]  # 2-4 backgame
+    cases = [
+        (dict(board=BACKGAME), 17, 2),
+        (dict(board=flip_board(deep), cube_value=2, cube_owner="player"), 18, 2),
+        (dict(board=middle), 7, 3),
+        (dict(board=CONTACT), 7, 3),
+        (dict(board=BACKGAME, away1=5, away2=3), 7, 3),
+        (dict(board=BACKGAME, gammonless=1), 7, 3),
+        (dict(board=BACKGAME, max_cube_value=1), 7, 3),
+    ]
+
+    def run(items, level=3, **kw):
+        return engine.batch_rollout_cube(items, level_code=level, n_trials_override=36,
+                                         n_threads=4, seed=1729, **kw)
+
+    def values(r):
+        return (r.equity_nd, r.equity_dt, r.equity_nd_se, r.equity_dt_se,
+                r.equity_double_gap_se, r.cubeless_equity)
+
+    # Rebuild the preset using only explicit custom settings. The 2P finish
+    # averages over the trailer's roll regardless of who rolled first.
+    presets = run([row for row, _, _ in cases])
+    for actual, (row, depth, leaf) in zip(presets, cases, strict=True):
+        expected, = run([row], level=0, truncation_depth=depth, truncation_ply=leaf,
+                        decision_ply=3, late_ply=2, late_threshold=2)
+        assert values(actual) == pytest.approx(values(expected), abs=2e-6)
+
+    # A partial override keeps the usual defaults for the unspecified fields.
+    root = [dict(board=BACKGAME)]
+    old, = run(root, truncation_depth=7, truncation_ply=3)
+    for override in (dict(truncation_depth=7), dict(truncation_ply=3)):
+        explicit, = run(root, **override)
+        assert values(explicit) == pytest.approx(values(old), abs=2e-6)
+
+
+def test_3t_checker_candidates_keep_the_same_horizon_when_an_anchor_breaks():
+    analyzer = DirectCubefulAnalyzer(model="stage13", eval_level="truncated3", parallel_threads=4)
+    engine = analyzer.engine
+    board = [0, 0, -2, -2, 3, 1, 5, 0, 2, 0, 0, -2, -3, 3, 1, -1, 0, -1, 0, -2, -2, 0, 0, 0, 0, 0]
+    row = dict(board=flip_board(board), die1=6, die2=5, cube_value=2, cube_owner="player")
+
+    def rolled(**kw):
+        moves, = engine.batch_rollout_checker([row], level_code=3, n_threads=4,
+                                               n_trials_override=36, **kw)
+        return {tuple(m.board): m.equity for m in moves if m.eval_ply == 0}
+
+    actual = rolled()
+    assert {"deep", "none"} <= {bgbot_cpp.backgame_category(list(b)) for b in actual}
+    assert actual == pytest.approx(rolled(truncation_depth=7, truncation_ply=3), abs=2e-6)
+    for post, equity in actual.items():
+        single = analyzer.post_move_analytics(list(post), cube_owner="player", cube_value=2,
+                                               n_trials_override=36)
+        assert single.cubeful_equity == pytest.approx(equity, abs=2e-6)
+
+
+def test_stage14_keeps_its_3t_horizon():
+    engine = DirectCubefulAnalyzer(model="stage14").engine
+    kw = dict(positions=[dict(board=BACKGAME)], level_code=3, n_trials_override=36, n_threads=4)
+    preset, = engine.batch_rollout_cube(**kw)
+    fixed, = engine.batch_rollout_cube(**kw, truncation_depth=7, truncation_ply=3)
+    assert (preset.equity_nd, preset.equity_dt) == pytest.approx(
+        (fixed.equity_nd, fixed.equity_dt), abs=2e-6)
 
 
 @pytest.mark.parametrize("depth", [1, 2])

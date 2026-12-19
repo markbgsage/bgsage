@@ -2356,6 +2356,22 @@ public:
         int threads, int depth=-1, int decision=-1, int late=-1, int threshold=-1,
         int leaf=-1, int cube=-1, int cube_late=-1, RolloutHooks* hooks=nullptr) const
     {
+        // In deep backgames the usual seven plays + 3P overvalue the leader
+        // when the static evaluation lands on the trailer's turn. Continue
+        // through the leader's ninth play, then average the trailer's replies
+        // with 2P. See experiments/s13_cutoff for the paired comparison.
+        // Select once before ND, DT and any beaver diverge. Checker rankings
+        // keep a common horizon even when only some moves break an anchor.
+        constexpr int deep_backgame = 13 + static_cast<int>(BackgameCategory::DEEP);
+        if (level == 3 && is_v6_ && v6_.has_deep_cube_v63 && !stage14_ &&
+            ci.is_money() && !ci.singles_only() && ci.max_cube_value != 1 &&
+            depth < 0 && leaf < 0 && decision < 0 && late < 0 &&
+            threshold < 0 && cube < 0 && cube_late < 0 &&
+            hnfl_detail::classify_contact_regime20(b) == deep_backgame) {
+            const auto [roller, opponent] = pip_counts(b);
+            depth = roller < opponent ? 17 : 18;
+            leaf = 2;
+        }
         const bool blend_responses = stage14_ && level==1 && ci.singles_only()
             && can_double(ci) && can_beaver(ci) && !dcfn_detail::exact_board_award(b);
         auto cd = evaluate_cube_rollout(b,ci,level,trials,seed,threads,depth,decision,late,

@@ -795,6 +795,7 @@ class DirectCubefulAnalyzer:
         n_trials_override: int = 0,
         incl_2ply_details: bool = False,
         progress: Any = None,
+        _checker_candidate: bool = False,
     ) -> DirectCubeResult:
         """Cube action. At rollout levels ``progress(completed, total)`` reports
         trials as they finish, and a cancel() raises ``bgbot_cpp.RolloutCancelled``."""
@@ -866,6 +867,11 @@ class DirectCubefulAnalyzer:
                 max_cube_value=max_cube_value,
             )
             ro_kw = self._rollout_overrides(n_trials_override)
+            if _checker_candidate and self._code == 3:
+                # A separately re-evaluated move must use the same fixed
+                # horizon as evaluate_checker_rollout, even if it retains
+                # a deep anchor that another candidate breaks.
+                ro_kw["truncation_depth"] = 7
             cd = self._engine.batch_rollout_cube(
                 [req],
                 level_code=self._code,
@@ -1067,6 +1073,7 @@ class DirectCubefulAnalyzer:
             gammonless=gammonless,
             n_trials_override=n_trials_override,
             progress=progress,
+            _checker_candidate=True,
         )
         se: float | None = None
         if self._mode == "rollout":
