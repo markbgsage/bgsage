@@ -2236,8 +2236,10 @@ class BgBotAnalyzer:
         """Play ``n_trials`` games of one cubeful branch out and keep them all.
 
         The Rollout Simulator plays one branch using the rollout's dice and
-        decision policy and returns the games as flat numpy arrays. A direct
-        single branch can choose different moves from a fused ND/DT rollout.
+        decision policy and returns the games as flat numpy arrays. Stage 13
+        and Stage 14 use the same checker policy for a recorded branch and
+        its counterpart in a cube rollout. Record ND and DT with the same
+        seed to pair their dice even when their checker plays differ.
         Requires a full rollout, a positive multiple of 36 trials, cube-aware
         moves and N-ply evaluators. See ROLLOUT.md "Recorded rollouts".
 

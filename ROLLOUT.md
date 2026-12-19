@@ -2,6 +2,8 @@
 
 A rollout plays a set of seeded trial games from a backgammon position. It estimates five cubeless outcome probabilities and their standard errors. A cubeful rollout also estimates the value of playing on, doubling and taking, or playing a checker move that gives the opponent the opportunity to double. A full rollout ordinarily ends at a terminal result. A truncated rollout evaluates the board after a configured number of half-moves.
 
+Stage 13 and Stage 14 use the [direct cubeful driver](cpp/include/bgbot/direct_cubeful.h). See [cube decision rollout](#7-cube-decision-rollout) for how the branches share dice and choose checker plays. The implementation details of `RolloutStrategy`, `run_trial_unified` and the caches in [rollout.cpp](cpp/src/rollout.cpp) apply to Stage 12 and earlier models.
+
 ## 1. Goal
 
 The three public calls answer different questions about the same game. Their board perspectives determine who acts first and whose equity appears in the result.
@@ -24,16 +26,20 @@ One half-move is one player's roll and checker play. Half-move 0 is the first ro
 | --- | ---: | ---: | --- | --- | --- | --- | --- |
 | `truncated1` (1T) | 72 | 5 | 1P | 1P | 1P | 1P | 1P |
 | `truncated2` (2T) | 360 | 7 | 2P | 1P | 1P | 2P | 2P |
-| `truncated3` (3T) | 360 | 7 | 3P | 1P | 2P | 3P | 3P |
+| `truncated3` (3T) | 360 | 7 | 3P | 1P | 2P | Direct 3P → 2P at move 2, legacy 3P | 3P |
 | `rollout`, public defaults | 1,296 | To completion | 1P | 1P | 1P | 1P | 1P |
 
-Here 1P denotes a static evaluation and higher ply counts denote lookahead. The shared opening-reply table selects the second checker move at 1P in all four presets. The 2T late checker threshold is 1 and the 3T threshold is 2. The 1T ultra-late threshold is 2. The 2T, 3T and default full rollouts set it to 9,999. With default cube-aware checker play, that makes 1T choose by cubeless equity from move 2 and leaves 2T and 3T cube-aware at all seven moves. The cube decision itself uses the configured cube strength throughout. A full rollout configured with 3P checker and cube evaluators is distinct from the default full preset. [Preset construction](python/bgsage/analyzer.py) · [Configuration reference](#17-configuration-reference)
+Here 1P denotes a static evaluation and higher ply counts denote lookahead. The second checker move uses 1P in all four presets. The 2T late checker threshold is 1 and the 3T threshold is 2. Stage 13 and Stage 14 use cube-aware checker play throughout. Their 3T trial cube depth switches from 3P to 2P at move 2, with a 3P horizon. A full rollout configured with 3P checker and cube evaluators is distinct from the default full preset. [Preset construction](python/bgsage/analyzer.py) · [Configuration reference](#17-configuration-reference)
 
-The opening checker and cube decisions select one cube-vig estimator for the whole run. If either starts at 1P, the rollout uses the analyzer’s selected estimator (normally `branch_net` on S11). If both start deeper, it uses Janowski throughout, even after a scheduled drop to 1P. A child rollout is a deeper decision for this purpose. Thus 1T uses the selected estimator and 2T and 3T use Janowski, including their checker filters and 1P variance-reduction evaluations. [S11 cube vig](CUBE_VIG.md)
+On the legacy driver the 1T ultra-late threshold is 2. The 2T, 3T and default full rollouts set it to 9,999. With default cube-aware checker play, that makes 1T choose by cubeless equity from move 2 and leaves 2T and 3T cube-aware at all seven moves. The cube decision itself uses the configured cube strength throughout.
+
+Stage 13 and Stage 14 estimate cubeful equity directly. In the legacy driver, the opening checker and cube depths select one cube-vig estimator for the whole run. If either starts at 1P, the rollout uses the analyzer’s selected estimator (normally `branch_net` on S11). If both start deeper, it uses Janowski throughout, even after a scheduled drop to 1P. A child rollout is a deeper decision for this purpose. Thus legacy 1T uses the selected estimator and legacy 2T and 3T use Janowski, including their checker filters and 1P variance-reduction evaluations. [S11 cube vig](CUBE_VIG.md)
 
 ## 3. Stratified dice generation
 
-The engine prepares an ordered dice pair for each trial index `t` and half-move `m`. A seeded `std::mt19937` shuffles permutations of the integers 0 through 35. The permutation table has six levels and 128 turn indices. For each level `i`, the engine initializes turns `i` through 127. It advances through each permutation from the first entry, swapping with a pseudo-random entry among the remaining entries.
+Stage 13 and Stage 14 stratify the opening roll and reply. Each full block of 36 trials covers all ordered first rolls and 1,296 trials cover all 36 × 36 ordered opening pairs. From half-move 2, trial `t` draws one pair per half-move from `std::mt19937(seed + 2654435761 × t)` in 32-bit unsigned arithmetic. Both branches use this pair even after their boards diverge. Ending one branch leaves the other branch's dice sequence unchanged.
+
+The legacy driver prepares an ordered dice pair for each trial index `t` and half-move `m`. A seeded `std::mt19937` shuffles permutations of the integers 0 through 35. The permutation table has six levels and 128 turn indices. For each level `i`, the engine initializes turns `i` through 127. It advances through each permutation from the first entry, swapping with a pseudo-random entry among the remaining entries.
 
 For `m < 128`, start with `j = 0`. For each level `i` from 0 through `min(5, m)`, set `j = permutation[i][m][(floor(t / 36^i) + j) mod 36]`. The dice are `(floor(j / 6) + 1, (j mod 6) + 1)`. Every block of 36 opening rolls covers the ordered pairs once. With 1,296 trials the first two rolls are jointly stratified over all 36 × 36 ordered-pair combinations. A 360-trial batch has ten complete opening strata.
 
@@ -41,7 +47,9 @@ At half-move 128 and later a per-trial generator draws each die uniformly from 1
 
 ## 4. Variance reduction (VR)
 
-The engine estimates the luck of a sampled roll by comparing a static evaluation of the move played with a weighted static baseline over the possible rolls. Each of the six doubles has weight 1 and each of the fifteen non-doubles has weight 2. The weights sum to 36.
+Each of the six doubles has weight 1 and each of the fifteen non-doubles has weight 2. The weights sum to 36. For Stage 13 and Stage 14, each branch estimates roll luck using its own 1P winner on the sampled dice minus its own weighted 1P mean over all 21 rolls, even when a deeper search chooses a different play. The opening roll is stratified and gets no correction.
+
+The remainder of this section describes the legacy driver, which compares a static evaluation of the move played with a weighted static baseline over the possible rolls.
 
 For each roll `r`, generate its legal candidates and select a 1P winner. Let `p[r]` be that winner's five probabilities in mover perspective. A forced pass uses the unchanged board. An exact terminal outcome takes precedence over a network evaluation. The baseline is `mean_p = Σ weight[r] × p[r] / 36`. Its ranking objective follows the trial's cubeful or cubeless selection mode, including the driving branch. A deeper checker policy can select a different move on the actual dice. In that case the engine evaluates the played move at 1P for the correction. The static baseline is an approximation to the deeper policy's expected play.
 
@@ -53,7 +61,7 @@ The engine skips the move-0 correction when the number of trials is divisible by
 
 ## 5. The unified trial function
 
-`run_trial_unified` takes a starting board, its pre-roll or post-move convention, the cube branches, a trial's dice sequence and the opening caches. On a pre-roll start the starting player moves on even half-moves. On a post-move start the board flips first, so the starting player moves on odd half-moves. During play the board, cube ownership and away scores refer to the player on roll.
+Stage 12 and earlier use `run_trial_unified` with a starting board, its pre-roll or post-move convention, the cube branches, a trial's dice sequence and the opening caches. On a pre-roll start the starting player moves on even half-moves. On a post-move start the board flips first, so the starting player moves on odd half-moves. During play the board, cube ownership and away scores refer to the player on roll. The following steps apply to that legacy driver. Stage 13 and Stage 14 use the [separate branch logic in section 7](#7-cube-decision-rollout).
 
 1. **Resolve cube decisions.** Skip the opening half-move because its branch definitions already specify the opening cube action. From move 1, test eligible unfinished branches before throwing the dice. A pass settles only that branch. If all branches pass, obtain static pre-roll cubeless probabilities from the board where play stopped, apply the accumulated correction and finish.
 2. **Generate legal boards.** Use `possible_boards_unsorted` to enumerate unique legal endpoints in first-seen order. Compute all 21 roll lists for an uncached VR mean, or the played roll where needed. For a ready opening reply, its entry supplies the game state and selection.
@@ -73,19 +81,25 @@ Public `post_move_analytics` uses this native cubeful position path when `cubefu
 
 ## 7. Cube decision rollout
 
-`cubeful_cube_decision` starts with the player on roll. Each branch uses the input cube value as its basis. **ND** retains the input cube and owner. **DT** starts at twice that cube with the opponent owning it. With a finite cap and a legal beaver, a third branch starts at four times the cube with the opponent owning it. At the cap only ND is needed. All branches see the same dice and checker board. They can have different future cube decisions and finish on different half-moves. Their estimates are correlated. Cubeless probabilities and equity come from this same trial trajectory.
+The starting player rolls first. **ND** retains the input cube and owner. **DT** starts at twice that cube with the opponent owning it. With a finite cap and a legal beaver, a third branch starts at four times the cube with the opponent owning it. At the cap only ND is needed. All branches see the same dice for each trial index and half-move. Their cube decisions and end times can differ. The engine pairs their results by trial index when estimating [the error of the equity difference](#13-statistical-aggregation-and-target-se-batching).
+
+**Stage 13 and Stage 14.** Each branch chooses checker plays under its own cube state, starting with the opening roll and the cached 1P reply. For example, every reply can lose exactly one point to a cash on a centered cube, while keeping an anchor may be much better than breaking it after a take. Each branch uses the checker policy it would use in a standalone simulation from its starting cube. When the boards coincide, the engine can share candidate evaluation for the 21-roll variance reduction calculation. Each branch ranks its own candidates and can search its own top two. If the plays diverge, each branch continues on its own board with the same dice stream. A pass or bearoff ends only that branch. Each surviving branch evaluates its own board at truncation. ND supplies the reported cubeless probabilities and equity. [Branch regression tests](tests/test_stage13_rollout_branches.py)
+
+For unlimited 1T, Stage 14 blends 75% rollout and 25% deterministic 3P estimates. It scales sampling errors by 0.75. In gammonless play with beavers it blends the response values before choosing between take and beaver. This adjustment applies after the simulation. [Stage 14 blending](cpp/include/bgbot/stage14.h)
+
+**Stage 12 and earlier.** The legacy `cubeful_cube_decision` uses a single checker board per trial. The first live cube state drives checker play. Cubeless probabilities and equity come from that shared trajectory.
 
 The public cube decision compares `ND` with `min(DT, DP)`. An offer requires a legal double and a strictly greater value for doubling, subject to the automatic post-Crawford double rule in section 15. A take is selected at `DT ≤ DP`. If the player cannot offer the cube, ND determines the action even though the native routine computes a hypothetical DT value.
 
-In unlimited play DP is +1 in units of the starting cube. With an uncapped cube, a beaver doubles the ordinary take value. The reported DT standard error retains the ordinary take scale. With a finite cap, the receiver chooses the cheaper legal acceptance at twice or four times the cube, or passes. The effective DT and its standard error come from the chosen acceptance branch. A cube already at its cap reports ND for both continuations. In match play the comparison uses MWC with the score-specific pass value, then converts the displayed actions and errors to normalized equity. [Cube-decision binding](cpp/pybind/bindings.cpp) · [Native branch simulation](cpp/src/rollout.cpp)
+In unlimited play DP is +1 in units of the starting cube. With an uncapped cube, a beaver doubles the ordinary take value. Stage 13 and Stage 14 scale the DT standard error by the same factor. The legacy driver retains the ordinary take scale for that error. With a finite cap, the receiver chooses the cheaper legal acceptance at twice or four times the cube, or passes. The effective DT and its standard error come from the chosen acceptance branch. A cube already at its cap reports ND for both continuations. In match play the comparison uses MWC with the score-specific pass value, then converts the displayed actions and errors to normalized equity. [Cube-decision binding](cpp/pybind/bindings.cpp) · [Native branch simulation](cpp/src/rollout.cpp)
 
-The trial driver behind this call, `run_cubeful_trials`, is shared with the recorded rollout of section 18: cached stratified dice, the opening prefill stamped with the caller's selection cubes, the worker pool, chunking, progress and cancellation.
+The legacy driver `run_cubeful_trials` also powers legacy recorded rollouts. It manages cached stratified dice, the opening prefill stamped with the caller's selection cubes, the worker pool, chunking, progress and cancellation.
 
 ## 8. Checker selection during trials
 
 At half-move 0 the opening table uses the configured early checker evaluator. Its reply table uses the base evaluator for half-move 1. At subsequent half-moves `ultra_late_threshold` selects the base 1P evaluator first, then `late_threshold` selects the late checker evaluator, otherwise the early evaluator applies. The threshold values are half-move indices, including the opening roll.
 
-When `cubeful_trial_moves` is enabled and a cube is active, the trial supplies the ordered active cube states to the multi-cube selector, subject to `cubeful_late_threshold`. The move selected for ND drives the shared board while ND is active. If ND finishes first, the remaining branch drives it. A single board per trial is a shared-board approximation to independent optimal checker play in both branches. The precomputed opening and reply boards use the selection context supplied at prefill.
+On Stage 12 and earlier, when `cubeful_trial_moves` is enabled and a cube is active, the trial supplies the ordered active cube states to the multi-cube selector, subject to `cubeful_late_threshold`. The move selected for ND drives the shared board while ND is active. If ND finishes first, the remaining branch drives it. The precomputed opening and reply boards use the selection context supplied at prefill.
 
 For a cube-aware VR mean, the production pair model selects its network from the pre-roll board. All 21 rolls share that board's encoded inputs and first-layer hidden sums. The evaluator applies the changed input columns for each legal move, clamps the resulting probabilities, and ranks the moves by the driving cube. Different rolls can produce the same board. A 256-entry table local to those 21 rolls checks full board equality before reusing an endpoint's probabilities and cube value. A collision simply replaces the entry. Each dice outcome keeps its own original move order and weight.
 
@@ -210,7 +224,7 @@ the AVX2 fallback. The generic Linux GCC wheels check AVX-VNNI at runtime.
 
 ## 18. Recorded rollouts
 
-### Stage 13
+### Stage 13 and Stage 14
 
 `BgBotAnalyzer.record_paths` routes direct models to the [native Stage 13 recorder](cpp/include/bgbot/direct_cubeful.h). It plays one branch from the cube supplied by the caller. It shares the stratified dice, cube screen, 21-roll variance reduction and top-two checker search with ordinary direct rollouts. The simulator records each play and up to five alternatives including the selected play, ordered with the selected play first. Ordinary direct rollouts skip this data collection.
 
@@ -218,7 +232,9 @@ In classic backgames, containment games, snakes and massive backgames (contact r
 
 At a search horizon, the checker network picks the play. S13 v6.3 then evaluates the next player's cube options explicitly in classic backgames, containment games and snakes. The latter two use the dedicated cube networks trained against absolute rollout values. Massive backgames retain the checker continuation score at multi-ply leaves because substituting the dedicated network increased PR. In-trial static cube decisions and 1P truncation use the same dedicated networks as standalone cube action. Backgame 2P cube searches use the regular recursive evaluator to keep the checker scores used in variance reduction separate from the backed-up cube values. See the [accuracy and timing results](experiments/s13_horizon/README.md).
 
-The initial roll has display-only luck. Its reply uses the 1P reply policy. Later moves use the configured checker depth, capped at 2P in a six-point bearoff. Every checker decision uses the cube after the step's cube action. `cand_ply` identifies the depth of the equity. Candidate probabilities retain the 1P head when the search rescores equities. The recorded branch ends on a pass, and a separate continuation supplies cubeless accounting. The array format, perspectives and units below are shared by both engines. A single recorded branch can choose different moves from a shared-board ND/DT rollout.
+The initial roll has display-only luck. Its reply uses the 1P reply policy. Later moves use the configured checker depth, capped at 2P in a six-point bearoff. Every checker decision uses the cube after the step's cube action. `cand_ply` identifies the depth of the equity. Candidate probabilities retain the 1P head when the search rescores equities. The recorded branch ends on a pass, and a separate continuation supplies cubeless accounting. The array format, perspectives and units below are shared by both engines.
+
+To replay both sides of an unlimited cube decision at centered 1, record ND at centered 1 and DT at opponent-owned 2 with `basis_cube_value=1`. Use the same board, trial count, seed, rules and evaluation settings for both calls. Pair by trial index and half-move because the branches can play different moves and have different lengths. For each recorded game, subtract the sum of valid roll luck from its raw result before computing the DT−ND difference.
 
 ### Legacy rollout driver
 
