@@ -46,7 +46,7 @@ def _level_name(level: str) -> str:
 
 
 def _game_config(*, match_length=0, jacoby=True, gammonless=False, beaver=False, max_cube_value=1024, max_turns=1000,
-                 start_board=None, first_roll=None, start_board_perspective="on_roll"):
+                 start_board=None, first_roll=None, start_board_perspective="on_roll", fast_selector=True):
     if start_board is not None and not isinstance(start_board, (list, tuple)):
         raise ValueError("start_board must contain 26 integers")
     if start_board_perspective not in ("on_roll", "off_roll"):
@@ -54,7 +54,7 @@ def _game_config(*, match_length=0, jacoby=True, gammonless=False, beaver=False,
     config = GameConfig(jacoby=False if match_length or gammonless else jacoby,
                         gammonless=gammonless, beaver=beaver, max_cube_value=max_cube_value,
                         max_turns=max_turns, match_length=match_length, is_crawford=bool(match_length),
-                        start_board=start_board, first_roll=first_roll)
+                        start_board=start_board, first_roll=first_roll, fast_selector=fast_selector)
     if config.start_board is not None and start_board_perspective == "off_roll":
         config = replace(config, start_board=tuple(flip_board(list(config.start_board))))
     return config
@@ -143,6 +143,9 @@ class _GammonlessDecisions:
         else:
             kwargs.pop("gammonless", None)
         return kwargs
+
+    def choose_move(self, board, die1, die2, **kwargs):
+        return self.analyzer.choose_move(board, die1, die2, **self._context(kwargs))
 
     def checker_play(self, board, die1, die2, **kwargs):
         return self.analyzer.checker_play(board, die1, die2, **self._context(kwargs))
@@ -358,8 +361,12 @@ def run_head_to_head(
     start_board: tuple[int, ...] | list[int] | None = None,
     first_roll: tuple[int, int] | list[int] | None = None,
     start_board_perspective: str = "on_roll",
+    fast_selector: bool = True,
 ) -> dict:
     """Run unlimited games (0) or one-point matches (1) in player A's points.
+
+    Unlimited Sage seats use choose_move by default. Set fast_selector=False
+    to play the first move from the complete checker_play ranking instead.
 
     ``gammonless`` sets the scoring rules (and the luck reference). By default
     each seat decides under those rules; ``gammonless_a`` / ``gammonless_b``
@@ -402,6 +409,7 @@ def run_head_to_head(
         info = {"bot": bot, "eval_level": level}
         if bot == "sage":
             info["model"] = model or PRODUCTION_MODEL
+            info["checker_selection"] = "choose_move" if fast_selector and not match_length else "checker_play"
             seat = "a" if len(players) == 0 else "b"
             if decides_gammonless[seat] != gammonless:
                 info["decides_gammonless"] = decides_gammonless[seat]
@@ -442,7 +450,7 @@ def run_head_to_head(
     config = _game_config(jacoby=jacoby, gammonless=gammonless, beaver=beaver,
                           max_cube_value=max_cube_value, max_turns=max_turns,
                           match_length=match_length, start_board=start_board, first_roll=first_roll,
-                          start_board_perspective=start_board_perspective)
+                          start_board_perspective=start_board_perspective, fast_selector=fast_selector)
     alternate_openers = config.start_board is not None
     external_bot = bot_a != "sage" or bot_b != "sage"
     gnubg = None
@@ -546,6 +554,8 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--workers", type=int,
                         help="concurrent game streams (default: one per available CPU)")
+    parser.add_argument("--fast-selector", action=argparse.BooleanOptionalAction, default=True,
+                        help="use choose_move for unlimited Sage play (default on). Disable for full rankings")
     parser.add_argument("--beta", type=float, default=1.0, help="fixed multiplier on total game luck")
     parser.add_argument("--jacoby", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--gammonless", action="store_true", help="Stage 13 or Stage 14 unlimited, all wins count once")

@@ -217,8 +217,6 @@ def _next_step(state: _State, events: list[_Event]) -> tuple[str, int]:
 
 def _play(level: str, rng: random.Random, parallel_threads: int = 0) -> _GameRecord:
     """Play one Sage-vs-Sage money game (Jacoby + Beaver on)."""
-    from bgsage import possible_moves
-
     analyzer = _make_analyzer(level, parallel_threads=parallel_threads)
     state = _initial_state()
     record = _GameRecord()
@@ -264,16 +262,12 @@ def _play(level: str, rng: random.Random, parallel_threads: int = 0) -> _GameRec
         if kind == "checker_play":
             roll = next(e for e in reversed(record.events) if e.kind == "dice_roll")
             d1, d2 = roll.dice
-            cands = possible_moves(state.board, d1, d2)
-            if not cands:
-                post = list(state.board)
-            else:
-                result = analyzer.checker_play(
-                    state.board, d1, d2,
-                    cube_value=state.cube_value,
-                    cube_owner=state.cube_owner,
-                )
-                post = list(result.moves[0].board)
+            chosen = analyzer.choose_move(
+                state.board, d1, d2,
+                cube_value=state.cube_value,
+                cube_owner=state.cube_owner,
+            )
+            post = list(state.board) if chosen is None else chosen
             record.events.append(_Event("checker_play", player, move_board_mover=post))
             state.board = post
             outcome = _check_game_over(state.board)

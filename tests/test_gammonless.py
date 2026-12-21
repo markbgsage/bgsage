@@ -142,6 +142,9 @@ def test_head_to_head_per_seat_decision_override():
         def checker_play(self, board, d1, d2, **kw):
             self.calls.append(kw)
 
+        def choose_move(self, board, d1, d2, **kw):
+            self.calls.append(kw)
+
         def cube_action(self, board, **kw):
             self.calls.append(kw)
 
@@ -149,6 +152,9 @@ def test_head_to_head_per_seat_decision_override():
     h2h._GammonlessDecisions(rec, False).cube_action(STARTING_BOARD, jacoby=False, gammonless=True)
     h2h._GammonlessDecisions(rec, True).checker_play(STARTING_BOARD, 3, 1, jacoby=True)
     assert rec.calls == [{'jacoby': False}, {'jacoby': True, 'gammonless': True}]
+    h2h._GammonlessDecisions(rec, False).choose_move(STARTING_BOARD, 3, 1, gammonless=True)
+    h2h._GammonlessDecisions(rec, True).choose_move(STARTING_BOARD, 3, 1, gammonless=False)
+    assert rec.calls[2:] == [{}, {'gammonless': True}]
 
     r = h2h.run_head_to_head(games=2, workers=1, seed=7, gammonless=True, gammonless_b=False)
     assert r['rules']['gammonless'] and 'decides_gammonless' not in r['player_a']

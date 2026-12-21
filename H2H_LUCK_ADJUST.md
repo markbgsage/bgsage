@@ -289,6 +289,14 @@ game order by seed sequence. Set `--workers N` to select a worker count or
 `--workers 1` for a serial run. When using `run_head_to_head` in a Python script,
 call it under `if __name__ == "__main__":` for multiprocessing.
 
+Unlimited Sage seats default to `choose_move`. At 1P this enables Stage 14's
+shortlist of up to 12 contact plays. Stage 13 has no such shortlist. To
+reproduce the previous full-ranking policy on both seats, pass
+`--no-fast-selector` or `run_head_to_head(..., fast_selector=False)`.
+Each Sage seat reports its `checker_selection`. Matches always use
+score-aware `checker_play`. The switch leaves cube decisions and the
+separate dice-luck evaluator unchanged.
+
 Results are always in A's points. The defaults use Jacoby, a cube cap of 1024
 and a fixed $\beta=1$. Set `--no-jacoby`,
 `--max-cube-value` or `--beta` to change those settings. The rules are those

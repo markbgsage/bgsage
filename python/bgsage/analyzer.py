@@ -1728,6 +1728,29 @@ class BgBotAnalyzer:
         if inner is not None and hasattr(inner, "set_seed"):
             inner.set_seed(seed)
 
+    def choose_move(
+        self, board: list[int], die1: int, die2: int,
+        cube_value: int = 1, cube_owner: str = "centered", *,
+        jacoby: bool = True, beaver: bool = True, max_cube_value: int = 0,
+        gammonless: bool | str = False,
+    ) -> list[int] | None:
+        """Choose one unlimited play, returning None on a forced pass.
+
+        At 1P Stage 14 can shortlist moves. Use checker_play for a complete
+        ranking or for match play.
+        """
+        rules = dict(jacoby=jacoby, beaver=beaver, max_cube_value=max_cube_value,
+                     gammonless=gammonless)
+        direct = self._direct_analyzer
+        if direct is not None and direct._mode == "ply":
+            return direct.choose_move(board, die1, die2, cube_value, cube_owner, **rules)
+        # Keep legacy strategies and rollout cancellation on the analyzer path.
+        result = self.checker_play(board, die1, die2, cube_value, cube_owner, **rules)
+        if not result.moves:
+            return None
+        chosen = list(result.moves[0].board)
+        return None if chosen == list(board) else chosen
+
     def checker_play(
         self,
         board: list[int],

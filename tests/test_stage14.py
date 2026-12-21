@@ -75,6 +75,35 @@ def test_gammonless_choice_and_close_plays_use_win_only_equity():
     assert new.choose_move(*args) != moves[0].board
 
 
+def test_unlimited_play_defaults_to_shortlist_and_preserves_full_ranking():
+    from bgsage import GameConfig, possible_moves, simulate_game
+    from bgsage.h2h import run_head_to_head
+
+    # Seed 1527771642 reaches a 6-3 where the two selectors disagree.
+    board = [0, 0, 0, 2, 0, 0, 4, 0, 2, 0, 0, 0, -3, 4, 0, 0, 0, -4, -3, -5, 1, 2, 0, 0, 0, 0]
+    players = tuple(BgBotAnalyzer(weights=WeightConfig.from_model(m), parallel_threads=1)
+                    for m in ("stage14", "stage13"))
+    rules = dict(beaver=False, max_cube_value=1024)
+    fast = players[0].choose_move(board, 6, 3, **rules)
+    ranked = players[0].checker_play(board, 6, 3, **rules).moves
+    assert sorted(m.board for m in ranked) == sorted(possible_moves(board, 6, 3))
+    assert fast != ranked[0].board
+
+    start = dict(start_board=tuple(board), first_roll=(6, 3))
+    for options, selection, expected in [
+        ({}, "choose_move", fast),
+        ({"fast_selector": False}, "checker_play", ranked[0].board),
+    ]:
+        report = run_head_to_head(player_a="1P", player_b="1P", model_a="stage14", model_b="stage13",
+                                  games=2, workers=1, **start, **options)
+        assert report["player_a"]["checker_selection"] == report["player_b"]["checker_selection"] == selection
+        record = report["games"][0]
+        game = simulate_game(seed=record["seed"], config=GameConfig(**start, **options), players=players)
+        assert game["turns"][0]["post_board"] == expected
+        assert record["rolls"] == sum(t["dice"] is not None for t in game["turns"])
+        assert record["termination"] == game["termination"]
+
+
 @pytest.mark.parametrize("level", ["2ply", "truncated1"])
 def test_gammonless_blends_before_selecting_beaver(level):
     # The shallow and deep estimates disagree on which response costs less.

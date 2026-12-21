@@ -11,7 +11,7 @@ class Policy:
 
     def cube_action(self, board, **context):
         self.calls.append(('cube', context))
-        return NS(should_double=self.double, should_take=self.take)
+        return NS(should_double=self.double, should_take=self.take, is_beaver=False)
 
     def checker_play(self, board, *dice, **context):
         self.calls.append(('checker', context))
@@ -36,6 +36,28 @@ def test_standard_opening_can_start_either_player():
     assert {r['start_player'] for r in results} == {1, 2}
     for r in results:
         assert r['turns'][0]['cube_action'] is None
+
+
+def test_selector_sees_checker_time_rules_and_cannot_pass_a_playable_roll():
+    player = Policy(double=True)
+    calls = []
+
+    def choose(board, *dice, **rules):
+        calls.append(rules)
+        return None
+
+    player.choose_move = choose
+    blocked = [0, 14] + [0] * 17 + [-2] * 6 + [1]
+    config = GameConfig(start_board=tuple(blocked), first_roll=(1, 2), gammonless=True,
+                        beaver=True, max_cube_value=4)
+    # The opponent takes, then offers a redouble which the original mover passes.
+    player.take = False
+    game = simulate_game(config=config, players=(player, Policy(double=True)))
+    assert game['turns'][0]['post_board'] == blocked
+    assert calls == [dict(cube_value=2, cube_owner='opponent', jacoby=False, beaver=True,
+                          max_cube_value=4, gammonless=True)]
+    with pytest.raises(ValueError, match='illegal checker'):
+        simulate_game(players=(player, player))
 
 
 def test_pass_uses_undoubled_cube_and_responder_policy():
@@ -89,7 +111,9 @@ def test_crawford_once_then_post_crawford_and_score_capping(monkeypatch):
 
 
 def test_one_point_match_is_crawford():
-    result = simulate_match(match_length=1, players=(Policy(double=True), Policy(double=True)))
+    player = Policy(double=True)
+    player.choose_move = lambda *args, **kwargs: pytest.fail('matches need score-aware checker play')
+    result = simulate_match(match_length=1, players=(player, player))
     assert len(result['games']) == 1 and result['games'][0]['is_crawford']
     assert all(t['cube_action'] is None for t in result['games'][0]['turns'])
 
@@ -131,7 +155,7 @@ def test_seed_validation(kwargs):
 
 @pytest.mark.parametrize('kwargs', [dict(cube_value=3), dict(max_cube_value=3),
     dict(start_board=[0]*26), dict(start_board=[16]+[0]*25), dict(score1=1),
-    dict(is_crawford=True), dict(player_on_roll=0), dict(max_turns=True)])
+    dict(is_crawford=True), dict(player_on_roll=0), dict(max_turns=True), dict(fast_selector=1)])
 def test_context_validation(kwargs):
     with pytest.raises(ValueError):
         GameConfig(**kwargs)

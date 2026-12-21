@@ -52,6 +52,7 @@ class GameConfig:
     first_roll: tuple[int, int] | None = None
     gammonless: bool = False
     beaver: bool = False
+    fast_selector: bool = True
 
     def __post_init__(self):
         _integer('player_on_roll', self.player_on_roll, 1, 2)
@@ -71,6 +72,8 @@ class GameConfig:
             raise ValueError('jacoby and is_crawford must be booleans')
         if type(self.gammonless) is not bool or type(self.beaver) is not bool:
             raise ValueError('gammonless and beaver must be booleans')
+        if type(self.fast_selector) is not bool:
+            raise ValueError('fast_selector must be a boolean')
         if self.match_length and (self.gammonless or self.beaver):
             raise ValueError('gammonless and beavers require unlimited play')
         for name in ('score1', 'score2'):
@@ -123,6 +126,8 @@ def simulate_game(*, seed: int = 42, config: GameConfig | None = None,
     """Return a JSON-serializable game with every cube/checker decision.
 
     Policies implement ``checker_play`` and ``cube_action`` like BgBotAnalyzer.
+    Unlimited games prefer ``choose_move`` when available unless
+    ``GameConfig(fast_selector=False)`` requests the full ranking.
     The responder policy evaluates the doubler's board: ``should_take`` is the
     opponent's response, as in the public cube API. Returned moves are checked
     against native legal moves. Same seed/policies/engine build reproduce dice
@@ -194,10 +199,19 @@ def simulate_game(*, seed: int = 42, config: GameConfig | None = None,
         opening = False
         _check_cancel(cancel)
         legal = possible_moves(board, *dice)
-        result = players[active - 1].checker_play(list(board), *dice, **context)
-        if not result.moves or list(result.moves[0].board) not in legal:
+        player = players[active - 1]
+        choose = getattr(player, 'choose_move', None) if cfg.fast_selector and not cfg.match_length else None
+        if choose is not None:
+            chosen = choose(list(board), *dice, cube_value=cube, cube_owner=owner,
+                            jacoby=jacoby, beaver=cfg.beaver, max_cube_value=cfg.max_cube_value,
+                            gammonless=cfg.gammonless)
+            # The selector returns None on a dance. Native legality still applies.
+            post = list(board if chosen is None else chosen)
+        else:
+            result = player.checker_play(list(board), *dice, **context)
+            post = list(result.moves[0].board) if result.moves else None
+        if post not in legal:
             raise ValueError('policy returned an illegal checker move')
-        post = list(result.moves[0].board)
         turn.update(dice=list(dice), post_board=post,
                     checker_cube_value=cube, checker_cube_owner=owner)
         outcome = check_game_over(post)

@@ -46,6 +46,7 @@ Truncated and full rollouts both include variance reduction and efficiently para
 
 The engine exposes Python and C++ interfaces. In Python, import `BgBotAnalyzer` from `bgsage`, create an analyzer with `eval_level="3ply"` and reuse it across positions to keep the model loaded. Pass `parallel_threads` to set the worker count. Each analytics call takes one 26-element board and the cube and match context relative to the player whose perspective the board represents.
 
+* `choose_move(board, die1, die2, ...)` selects one board for unlimited play and returns `None` on a forced pass. Unlimited simulation and head-to-head games use this by default.
 * `checker_play(board, die1, die2, ...)` ranks legal moves by equity and gives post-move probabilities and the evaluation level for each move.
 * `post_move_analytics(board, ...)` returns cubeless probabilities, cubeless equity and cubeful equity for the player who just moved, before the opponent rolls.
 * `cube_action(board, ...)` returns the optimal cube action, no-double, double/take and double/pass equities, and cubeless probabilities and equity for the player on roll.
@@ -108,9 +109,11 @@ analyzer = BgBotAnalyzer(weights=WeightConfig.from_model("stage14"), eval_level=
 cube = analyzer.cube_action(STARTING_BOARD)
 ```
 
-At 1P, `choose_move` shortlists up to 12 contact plays and returns the
-chosen board or `None` on a forced pass. `checker_play` scores all legal
-plays and can find a move outside that shortlist. The close-play adjustment
+At 1P, Stage 14's `choose_move` shortlists up to 12 contact plays.
+`checker_play` scores all legal plays and can find a move outside that
+shortlist. At 2P both calls use the same search. To reproduce a game
+played using full rankings, pass `GameConfig(fast_selector=False)` to
+`simulate_game` or use `--no-fast-selector` in `bgsage.h2h`. The close-play adjustment
 affects ordinary 1P equities only. Gammonless search uses the Stage 13
 win-only readout and screens candidates with zero gammon prices. Both
 modes use the Stage 13 outcome probabilities. See [network design](experiments/swift/NOTES.md) and

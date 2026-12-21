@@ -34,6 +34,13 @@ Unlimited games default to Jacoby and a maximum cube of 1024. Jacoby suppresses
 gammons/backgammons only while the cube remains centered. Pass awards the cube
 before doubling; taking doubles the cube and gives ownership to the taker.
 Only the owner or either player with a centered cube can offer a double.
+
+Unlimited games default to `choose_move` for policies that provide it.
+Stage 14 can shortlist contact moves at 1P, so its choice can differ from
+the top move in a full ranking. To replay the earlier selection policy,
+use `GameConfig(fast_selector=False)`. Matches always use score-aware
+`checker_play`. Neither setting changes cube decisions.
+
 Matches start at 0-0, use score-aware evaluations, disable Jacoby, apply Crawford
 once (including the one-point match), and resume doubling after Crawford.
 Scores cap at the match target, while each game retains raw `points` separately
@@ -72,8 +79,11 @@ external policy is responsible for its own randomness. A seed alone is not
 independent validation evidence; split research by complete games or matches.
 
 For bespoke strategies, pass two objects implementing `checker_play` and
-`cube_action` with the `BgBotAnalyzer` signatures. Return the same result shapes;
-the selected checker board must be a native legal move. Cube responses are
+`cube_action` with the `BgBotAnalyzer` signatures. An optional `choose_move`
+receives the board, dice, checker-time cube value and owner, Jacoby, beaver,
+cube cap and gammonless settings. It returns one legal board or `None` if
+the roll cannot be played. Both selection paths verify native legality.
+Cube responses are
 queried from the responder's policy with the **doubler's perspective**, because
 the public cube API's `should_take` describes the opponent's action. Do not flip
 that board before returning `should_take`. The API never runs arbitrary code
