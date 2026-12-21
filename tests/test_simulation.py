@@ -110,6 +110,50 @@ def test_crawford_once_then_post_crawford_and_score_capping(monkeypatch):
     assert all(not c.jacoby for c in calls)
 
 
+@pytest.mark.parametrize('score1,score2,crawford,expected', [
+    (3, 1, False, [False, True, False]),   # reaches match point: Crawford, then post-Crawford
+    (4, 1, True, [True, False, False]),
+    (4, 1, False, [False, False, False]),  # already post-Crawford
+])
+def test_match_starts_from_a_configured_first_game(monkeypatch, score1, score2, crawford, expected):
+    calls = []
+
+    def game(**kwargs):
+        calls.append(kwargs['config'])
+        # Player 1 stops one point short, then player 2 wins the rest.
+        return {'winner': 1, 'points': 1} if calls[-1].score1 < 4 else {'winner': 2, 'points': 2}
+
+    monkeypatch.setattr(sim, 'simulate_game', game)
+    first = GameConfig(match_length=5, score1=score1, score2=score2, is_crawford=crawford, max_turns=70,
+                       start_board=tuple(STARTING_BOARD), first_roll=(4, 4), player_on_roll=2)
+    result = simulate_match(config=first, players=(Policy(), Policy()))
+    assert (calls[0].score1, calls[0].score2, calls[0].first_roll) == (score1, score2, (4, 4))
+    assert calls[0].start_board == tuple(STARTING_BOARD) and calls[0].player_on_roll == 2
+    assert all(c.start_board is None and c.first_roll is None for c in calls[1:])
+    assert [c.is_crawford for c in calls] == expected[:len(calls)]
+    assert result['match_length'] == 5 and result['final_scores'] == [4, 5]
+    assert all(c.max_turns == 70 for c in calls)
+
+
+def test_match_config_needs_a_match_length():
+    with pytest.raises(ValueError, match='match_length'):
+        simulate_match(config=GameConfig(), players=(Policy(), Policy()))
+
+
+@pytest.mark.parametrize('score1,score2,cube,asked', [
+    (0, 0, 1, {1, 2}), (3, 0, 2, {2}), (4, 0, 1, {2}), (4, 4, 1, set()), (0, 0, 8, set()),
+])
+def test_match_policies_decide_only_cubes_that_can_matter(score1, score2, cube, asked):
+    # Matches to 5. A cube already worth the points a player needs is dead for that player.
+    players = Policy(), Policy()
+    for first in (1, 2):
+        simulate_game(players=players, config=GameConfig(
+            match_length=5, score1=score1, score2=score2, cube_value=cube, player_on_roll=first,
+            cube_owner='centered' if cube == 1 else 'player', start_board=tuple(STARTING_BOARD)))
+    assert {seat for seat, player in enumerate(players, 1)
+            if any(kind == 'cube' for kind, _ in player.calls)} == asked
+
+
 def test_one_point_match_is_crawford():
     player = Policy(double=True)
     player.choose_move = lambda *args, **kwargs: pytest.fail('matches need score-aware checker play')

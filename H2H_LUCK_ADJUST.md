@@ -18,8 +18,9 @@ $$
 
 Here $P$ is the actual award. In unlimited play, bearing off awards the current
 cube times the single, gammon or backgammon multiplier under the configured
-rules. A cube pass awards the pre-offer cube to the doubler. In a one-point
-match, the cube stays at 1 and every win awards one point. Positive $\mu$ means
+rules. A cube pass awards the pre-offer cube to the doubler. In match play each
+outcome is a complete match with $P=1$, so $\mu$ is A's match wins minus losses
+per match and A's match-winning rate is $(1+\mu)/2$. Positive $\mu$ means
 A has the edge. All games play to settlement under the two tested
 policies. A separate reference evaluator supplies numbers for a control
 variate. Its evaluations leave the moves, cube actions and settlement entirely
@@ -81,6 +82,37 @@ mean-zero conditional on that winner. It leaves the random choice of opener
 uncorrected. The proposed default is the joint opening correction so the
 control can account for both parts of opening luck. If a future dice schedule
 changes the sampling law, its centering and inference must follow that design.
+
+**Matches.** The payoff is the match result, so a roll is worth its change in
+match-winning chance (MWC), and $L$ sums that over every roll of every game in
+the match. Let $w_t(r)$ be the roller's reference MWC after roll $r$. On the
+$-1$ to $+1$ scale of $Y$ the score is
+
+$$
+q_t(H_t,r) = s_t\,\bigl(2w_t(r)-1\bigr).
+$$
+
+The reference reports a match equity $e_t(r)$ normalized so that losing and
+winning the checker-time cube are $-1$ and $+1$. With $W_t$ and $X_t$ the
+roller's MWCs from the match equity table after winning or losing $c_t$ points
+at the current score, $w_t(r)=\tfrac12\bigl[(W_t+X_t)+e_t(r)(W_t-X_t)\bigr]$. The
+score and cube are fixed before the dice, so the constant part cancels and
+
+$$
+D_t = s_t\,(W_t-X_t)\bigl(e_t(R_t)-\bar e_t\bigr).
+$$
+
+This is the unlimited formula with the cube $c_t$ replaced by the stake
+$W_t-X_t$. The stake is 1 at double match point, 0.355 for a cube of 1 at
+2-away/2-away and 0.143 at 4-away/4-away. Adding up $c_t\,e_t$ across games
+would still average to zero, but would weigh rolls at different scores wrongly
+and remove far less variance ([measured below](#match-play-by-length)).
+
+Each game's opening contest is centered at that game's score, with both
+players' tables. Nothing is added between games, because no dice are rolled
+there. The match equity table and the reference affect only how much variance is
+removed. Errors in them can't shift the edge. The games in a match are
+dependent, so the match is the sampling unit for every standard error.
 
 For a fixed start with a designated first player, as in Paskogammon, the
 first roll uses the ordinary 36-outcome baseline, including doubles. Resolve
@@ -375,28 +407,49 @@ picklable, because worker processes receive it. An optional `info` dictionary
 on the factory is reported under `gnubg`. The factory cannot be combined with
 `--gnubg-cli`.
 
-## Run one-point matches
+## Run matches
 
-Use `--match-length 1` (Python API `match_length=1`) with Sage, GNUbg and XG.
-Each `--games` unit is an independent match starting at 0–0. It consists of a
-single Crawford game with no doubling. Each win is worth one point, including
-gammons and backgammons, which are still identified by `win_type` in the report.
+Use `--match-length N` (Python API `match_length=N`) with Sage, GNUbg and XG.
+Sage plays matches of up to 99 points, GNUbg up to 64 and XG through
+`--xg-direct` up to 25. PureTD plays unlimited games only. Each `--games` unit is an independent match, played from 0–0 to its end with one
+Crawford game, then post-Crawford play. Jacoby and beavers are off.
 
 ```sh
-python -m bgsage.h2h --match-length 1 --a 1P --b 2P --games 100 --seed 42
-python -m bgsage.h2h --match-length 1 --a 2P --bot-b gnubg --b 2P --games 100 --seed 42 --workers 4
+python -m bgsage.h2h --match-length 7 --a 1P --b 2P --games 1000 --seed 42
+python -m bgsage.h2h --match-length 5 --a 2P --bot-b gnubg --b 2P --games 100 --seed 42 --workers 4
 ```
 
-Sage checker play and luck scoring both use the 1-away/1-away Crawford
-context. GNUbg requests its checker recommendations in a native one-point
-match. XG receives each checker decision as the first game of a one-point
-match at 0–0 (Crawford rule on, Jacoby and beavers off), so it plays double
-match point; the runner sends it no cube decisions and calibrates checker
-depth only. The luck score for a roll is the reference's match-win probability
-expressed on the same −1 to +1 scale as game settlement. The report lists the
-match length, starting scores and Crawford status under `rules`.
-Under `summary.win_rates`, raw and luck-adjusted rates are fractions. Convert
-an edge $e$ in signed points per match to A's win rate with $(1+e)/2$.
+Edges and standard errors are per match, on the −1 to +1 scale above. The
+`*_ppg` fields hold them. `summary.win_rates` converts them to match-winning
+rates. Each record has the match's start and final scores and totals, and for
+matches longer than one point a `games` list with the score, Crawford status,
+result and luck of every game.
+
+Both players and the luck reference see the current away scores and Crawford
+status. The simulator asks about the cube only when doubling can matter at the
+score, so a one-point match, a Crawford game or a dead cube brings no cube
+decisions. GNUbg gets each decision in a native match at that score, and the
+adapter checks the score, cube and Crawford state GNUbg reports back. It has
+no cube cap in matches, so `--max-cube-value` must be at least the match
+length. For XG see [below](#run-sage-vs-xg).
+
+### Start in the middle of a match
+
+`--start-scores` gives the points already won, and combines with a board and
+first roll from the next section:
+
+```sh
+python -m bgsage.h2h --match-length 7 --start-scores 4 2 --a 1P --b 3P --games 1000
+python -m bgsage.h2h --match-length 7 --start-scores 6 3 --no-crawford --start-board "[0,-2,0,0,0,0,5,0,3,0,0,0,-5,5,0,0,0,-3,0,-5,0,0,0,0,2,0]" --first-roll 3 1 --a 1P --b 3P --games 1000
+```
+
+The first score belongs to the player whose perspective the board uses. With
+an uneven score or a board, A takes that side in one match and B in the next,
+so equal players still have an edge of zero. The standard error treats the
+two assignments as separate groups. When exactly one player starts a point
+from winning, pass `--crawford` or `--no-crawford` (`is_crawford=`), because
+the score alone doesn't say whether the Crawford game has been played. The
+board and roll apply to the first game. Later games use standard openings.
 
 ## Start from a position
 
@@ -407,7 +460,7 @@ the engines swap seats, and the sequence repeats independent of worker count.
 Use `--start-board-perspective off_roll` to reproduce runs with the supplied
 player in the off-roll seat. Reports preserve the supplied orientation and
 list the opener and first dice for each game. The custom board starts with the
-cube centered at 1.
+cube centered at 1. In a match, the board is the position in the first game.
 
 The first turn uses ordinary dice, including doubles. To prescribe the first
 roll, pass `--first-roll 6 2` or use `first_roll=(6, 2)` in the Python API.
@@ -416,13 +469,22 @@ standard errors and confidence intervals when both groups have at least two game
 
 ## Run Sage vs XG
 
-Python callers can provide a direct engine adapter to `run_head_to_head`
+There are two ways to reach an installed eXtreme Gammon 2 on Windows:
+
+- `--xg-direct` calls XG's engine directly. It needs a one-time plug-in build and
+  one specific XG version. [Setup and examples](XG_DIRECT.md)
+- The default drives XG's Batch Analyze dialogs, described below.
+
+Python callers can also provide their own adapter to `run_head_to_head`
 with `xg_session_factory=`. The callable accepts the keyword arguments
 `level`, `max_cube` and `match_length` and returns a context manager yielding
 `(batch, info)`. Its `batch.analyze(requests)` receives ordered dictionaries
 with `kind` (`move` or `cube`), `pre`, `cube_value`, `cube_owner`,
-`max_cube_value` and, for moves, `dice`. Return one dictionary per request
-containing the chosen `board` or `should_double` and `should_take`. Supply
+`max_cube_value`, the mover's match score as `away1`, `away2` and
+`is_crawford` (0, 0 and false in unlimited play) and, for moves, `dice`. An
+adapter that evaluates at that score sets `batch.reads_match_scores = True`.
+Matches longer than one point are refused without it. Return one dictionary
+per request containing the chosen `board` or `should_double` and `should_take`. Supply
 `batch.rounds`, `batch.seconds`, a `batch.deeper` count by level, and a
 JSON-compatible `info` dictionary for the report. This path avoids the
 file template, placeholder moves, UI session and 50 ms batch delay.
@@ -462,9 +524,12 @@ game containing checker and cube records with `--xg-template`. In a source
 checkout the existing `data/money_benchmark/xg/seed_2.xg` is used when available.
 The runner generates separate temporary batch files from that template.
 
-Unless `--match-length 1` is given, the XG path uses standard unlimited play
+Unless `--match-length` is given, the XG path uses standard unlimited play
 with Jacoby on, no beavers, a standard opening contest and the selected cube
-cap in both engines. XG makes
+cap in both engines. In a match, each request becomes a game that starts at the
+decision's score and Crawford status, with the Crawford rule on and Jacoby and
+beavers off. The adapter checks the score XG says it evaluated for every
+decision, and stops on a mismatch. XG makes
 its own checker and cube decisions. The shared simulator checks and settles
 each game, and Sage scores luck for both players. `--workers` controls game
 streams sharing one XG Batch Analyze instance. The JSON includes the same raw
@@ -485,6 +550,37 @@ The worker-time counters include waits for the shared XG instance.
   adjusted SEs and report wall-clock efficiency on held-out games. The size of
   the gain is a property of the pairing and reference, to be measured by the
   harness.
+
+### Match play by length
+
+On 2026-12-21, Stage 13 played complete matches from 0–0 with the fixed 2P
+reference and $\beta=1$. Win rates are A's, with one standard error. The
+variance ratio has a 95% bootstrap interval over matches.
+
+| Pairing | Length | Matches | Raw win rate | Adjusted win rate | Variance ratio | SE reduction |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1P vs 1P | 1 | 4,000 | 51.05% ± 0.79 | 50.16% ± 0.09 | 76 [71, 81] | 88.5% |
+| 1P vs 1P | 3 | 4,000 | 50.17% ± 0.79 | 50.09% ± 0.10 | 69 [62, 76] | 87.9% |
+| 1P vs 1P | 5 | 4,000 | 50.65% ± 0.79 | 49.99% ± 0.10 | 69 [64, 74] | 88.0% |
+| 1P vs 1P | 7 | 4,000 | 49.20% ± 0.79 | 49.95% ± 0.09 | 73 [68, 78] | 88.3% |
+| 1P vs 1P | 11 | 4,000 | 48.65% ± 0.79 | 49.91% ± 0.09 | 74 [69, 80] | 88.4% |
+| 1P vs 3P | 1 | 2,000 | 49.30% ± 1.12 | 49.07% ± 0.13 | 73 [67, 80] | 88.3% |
+| 1P vs 3P | 3 | 1,500 | 47.53% ± 1.29 | 48.81% ± 0.15 | 78 [70, 87] | 88.7% |
+| 1P vs 3P | 5 | 1,000 | 48.20% ± 1.58 | 48.43% ± 0.19 | 69 [61, 78] | 88.0% |
+| 1P vs 3P | 7 | 1,000 | 47.30% ± 1.58 | 48.28% ± 0.21 | 55 [40, 72] | 86.5% |
+| 1P vs 3P | 11 | 600 | 48.50% ± 2.04 | 48.20% ± 0.24 | 75 [60, 94] | 88.5% |
+
+The gain hardly depends on match length. Six 5-point self-play runs of 4,000
+matches from uneven, Crawford, post-Crawford and double-match-point scores,
+two of them from a set board, gave variance ratios of 54 to 86 and adjusted
+edges within 1.7 standard errors of zero. Luck scoring took 6% of the CPU time
+for 1P against 3P and 88% for 1P against itself.
+
+The same 1P self-play seeds were also scored by adding up cube times equity
+in place of match-winning chance. Even with the best coefficient fitted
+afterwards, that gave variance ratios of only 6.4, 5.3 and 4.9 at lengths 3, 7
+and 11. With $\beta=1$ it made the variance larger. The best coefficient for
+the match-winning-chance score was 1.01 at all three lengths.
 
 ### Repeated Sage 1P self-play batches
 

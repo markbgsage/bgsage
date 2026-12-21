@@ -7,11 +7,11 @@ the native engine. No app, network, account or persistence dependencies.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import random
 from typing import Callable
 
-from .board import STARTING_BOARD, check_game_over, flip_board, possible_moves
+from .board import STARTING_BOARD, can_double_match, check_game_over, flip_board, possible_moves
 
 
 class SimulationCancelled(Exception):
@@ -130,7 +130,8 @@ def simulate_game(*, seed: int = 42, config: GameConfig | None = None,
     ``GameConfig(fast_selector=False)`` requests the full ranking.
     The responder policy evaluates the doubler's board: ``should_take`` is the
     opponent's response, as in the public cube API. Returned moves are checked
-    against native legal moves. Same seed/policies/engine build reproduce dice
+    against native legal moves. In a match, policies are asked about the cube only
+    when doubling can matter at the score. Same seed/policies/engine build reproduce dice
     and decisions. Cancellation is checked before each engine call.
     """
     _integer('seed', seed, 0, 2147483647)
@@ -181,7 +182,9 @@ def simulate_game(*, seed: int = 42, config: GameConfig | None = None,
         turn = {'turn': number, 'player': active, 'board': list(board),
                 **context, 'cube_action': None, 'dice': None, 'post_board': None}
         turns.append(turn)
-        if not opening and not cfg.is_crawford and owner != 'opponent' and cube < cfg.max_cube_value:
+        if (not opening and not cfg.is_crawford and owner != 'opponent' and cube < cfg.max_cube_value and
+                (not cfg.match_length or
+                 can_double_match(context['away1'], context['away2'], cube, owner))):
             offer = players[active - 1].cube_action(list(board), **context)
             turn['cube_action'] = 'no_double'
             if offer.should_double:
@@ -226,20 +229,33 @@ def simulate_game(*, seed: int = 42, config: GameConfig | None = None,
 def simulate_match(*, match_length: int = 5, seed: int = 42, players=None,
                    max_turns: int = 1000, max_cube_value: int = 1024,
                    max_total_turns: int = 10000,
-                   cancel: Callable[[], bool] | None = None) -> dict:
-    """Play a complete match from 0-0, with one Crawford game then post-Crawford.
+                   cancel: Callable[[], bool] | None = None,
+                   config: GameConfig | None = None) -> dict:
+    """Play a complete match, with one Crawford game then post-Crawford.
+
+    The match starts at 0-0 unless ``config`` describes its first game. That
+    sets the match length, score and Crawford state, and optionally a board,
+    its first dice and the cube, and replaces ``match_length``, ``max_turns``
+    and ``max_cube_value``. A first game with a player at match point that
+    isn't the Crawford game is post-Crawford. Later games use standard openings.
 
     Game points are raw cube times win multiplier. Scores are capped at the
     target; ``points_awarded`` records the actual score increment separately.
     Games have derived seeds; each can be replayed independently.
     """
-    _integer('match_length', match_length, 1, 99)
     _integer('seed', seed, 0, 2147483647)
     _integer('max_total_turns', max_total_turns, 1, 100000)
     # Validate limits before allocating/loading analyzers.
-    GameConfig(match_length=match_length, max_turns=max_turns, max_cube_value=max_cube_value)
+    if config is None:
+        _integer('match_length', match_length, 1, 99)
+        config = GameConfig(match_length=match_length, is_crawford=match_length == 1,
+                            max_turns=max_turns, max_cube_value=max_cube_value)
+    elif not config.match_length:
+        raise ValueError('config must set a match_length')
+    match_length = config.match_length
     players = _players(players)
-    scores, games, crawford_done = [0, 0], [], False
+    scores, games = [config.score1, config.score2], []
+    crawford_done = not config.is_crawford and match_length - 1 in scores
     rng = random.Random(seed)
     turns_used = 0
     while max(scores) < match_length:
@@ -247,11 +263,12 @@ def simulate_match(*, match_length: int = 5, seed: int = 42, players=None,
         if turns_used >= max_total_turns:
             raise SimulationLimitExceeded('match exceeded total turn limit')
         crawford = not crawford_done and match_length - 1 in scores
+        if games:
+            config = replace(config, start_board=None, first_roll=None, cube_value=1, cube_owner='centered',
+                             score1=scores[0], score2=scores[1], is_crawford=crawford)
         game = simulate_game(seed=rng.randrange(2147483648), players=players,
-                             config=GameConfig(match_length=match_length,
-                                 score1=scores[0], score2=scores[1], is_crawford=crawford,
-                                 jacoby=False, max_turns=min(max_turns, max_total_turns - turns_used),
-                                 max_cube_value=max_cube_value),
+                             config=replace(config, jacoby=False,
+                                            max_turns=min(config.max_turns, max_total_turns - turns_used)),
                              cancel=cancel)
         side = game['winner'] - 1
         game['points_awarded'] = min(game['points'], match_length - scores[side])

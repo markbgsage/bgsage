@@ -15,13 +15,16 @@ Run Sage against Sage at independently chosen evaluation levels with
 `python -m bgsage.h2h --a 1P --b 2P --games 100`. The runner reports
 raw and dice-luck-adjusted points per game and standard errors on the same
 games. See [H2H_LUCK_ADJUST.md](H2H_LUCK_ADJUST.md#run-sage-vs-sage) for setup
-and report details.
+and report details. Add `--match-length 7` to play complete matches, from 0-0 or
+[from any score and position](H2H_LUCK_ADJUST.md#start-in-the-middle-of-a-match).
 
 An independently installed GNU Backgammon CLI can play either side. Add, for
 example, `--bot-b gnubg --b 2P` to select GNUbg's native 1-ply search.
 
 On Windows, an independently installed eXtreme Gammon 2 can also play either
 side through Batch Analyze. [XG setup and example](H2H_LUCK_ADJUST.md#run-sage-vs-xg)
+`bgsage.xg_direct` calls XG's engine directly, for much faster matches and for
+analyzing your own positions in Python. [Direct XG analysis](XG_DIRECT.md)
 
 It is a joint Python/C++ library that includes:
 

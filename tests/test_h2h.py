@@ -159,12 +159,168 @@ def test_forced_roll_only_skips_first_turn_luck():
     assert len(scorer.reference.calls) == 1
 
 
-@pytest.mark.parametrize("match_length,bot_b,error", [
-    (2, "sage", "match length"),
+@pytest.mark.parametrize("args,error", [
+    (dict(match_length=-1), "match length"),
+    (dict(match_length=100), "match length"),
+    (dict(match_length=5, bot_b="gnubg", max_cube_value=4), "cube cap"),
+    (dict(match_length=65, bot_b="gnubg"), "64 points"),
+    (dict(match_length=5, bot_b="puretd"), "unlimited"),
+    (dict(start_scores=(1, 0)), "start_scores"),
+    (dict(match_length=5, start_scores=(5, 0)), "start_scores"),
+    (dict(match_length=5, start_scores=(4, 2)), "Crawford"),
+    (dict(match_length=5, start_scores=(4, 4), is_crawford=True), "Crawford"),
+    (dict(match_length=5, start_scores=(3, 2), is_crawford=True), "Crawford"),
+    (dict(match_length=5, first_roll=(6, 2)), "first_roll"),
 ])
-def test_unsupported_match_mode_is_rejected(match_length, bot_b, error):
+def test_unsupported_match_mode_is_rejected(args, error):
     with pytest.raises(ValueError, match=error):
-        h2h.run_head_to_head(match_length=match_length, bot_b=bot_b)
+        h2h.run_head_to_head(**args)
+
+
+@pytest.mark.parametrize("player", [1, 2])
+@pytest.mark.parametrize("score1,score2,crawford,cube", [
+    (0, 0, False, 1), (3, 1, False, 2), (1, 5, False, 4), (6, 4, True, 1), (6, 5, False, 1),
+])
+def test_match_luck_is_the_centered_change_in_match_winning_chance(player, score1, score2, crawford, cube):
+    # Matches to 7. Luck must equal the direct MWC change, in result units of
+    # -1 to +1 for player 1, whoever rolls and whatever a cube is worth here.
+    reference = Reference()
+    scorer = h2h._LuckScorer(reference, GameConfig(match_length=7, jacoby=False))
+    aways = (7 - score1, 7 - score2) if player == 1 else (7 - score2, 7 - score1)
+    turn = {"player": player, "board": [0], "checker_cube_value": cube, "checker_cube_owner": "opponent"}
+    # Skip the opening turn, whose contest is checked separately.
+    opening = {"player": 1, "dice": [6, 1]}
+    game = {"start_scores": [score1, score2], "is_crawford": crawford}
+    base = scorer.score({**game, "turns": [opening]})
+    values = [scorer.score({**game, "turns": [opening, dict(turn, dice=[a, b])]}) - base
+              for a in range(1, 7) for b in range(1, 7)]
+    mwcs = [h2h.bgbot_cpp.eq2mwc((a + b) / 10, *aways, cube, crawford) for a in range(1, 7) for b in range(1, 7)]
+    sign = 1 if player == 1 else -1
+    assert values == pytest.approx([2 * sign * (mwc - fsum(mwcs) / 36) for mwc in mwcs], abs=1e-6)
+    assert fsum(values) == pytest.approx(0, abs=1e-6)
+    call = reference.calls[-1]
+    assert (call["away1"], call["away2"], call["is_crawford"]) == (*aways, crawford)
+    assert not call["jacoby"] and call["cube_value"] == cube
+
+
+def test_match_openings_are_centered_separately_at_each_score():
+    scorer = h2h._LuckScorer(BgBotAnalyzer(eval_level="2ply", parallel_threads=1),
+                             GameConfig(match_length=5, jacoby=False))
+    spreads = {}
+    for scores, crawford in (((0, 0), False), ((3, 1), False), ((1, 3), False), ((4, 3), True), ((4, 4), False)):
+        lucks = {(player, a, b): scorer.score({"start_scores": scores, "is_crawford": crawford,
+                                               "turns": [{"player": player, "dice": [a, b]}]})
+                 for player in (1, 2) for a in range(1, 7) for b in range(1, 7) if a != b}
+        assert fsum(lucks.values()) == pytest.approx(0, abs=1e-6)
+        spreads[scores] = max(lucks.values())
+        if scores[0] == scores[1]:
+            assert all(lucks[1, a, b] == pytest.approx(-lucks[2, a, b], abs=1e-6)
+                       for a in range(1, 7) for b in range(1, 7) if a != b)
+    assert len(scorer.openings) == 5
+    # The same dice move the result further at double match point than at 0-0.
+    assert spreads[4, 4] > 2 * spreads[0, 0]
+
+
+@pytest.mark.parametrize("player", [1, 2])
+@pytest.mark.parametrize("scores", [(0, 0), (0, 3), (4, 1)])
+def test_exact_luck_removes_all_dice_variance_from_a_match_game(player, scores):
+    # The roller bears off a checker from its six point with 27 of 36 rolls
+    # and otherwise loses to a certain roll. The roller owns the cube at 2, so
+    # the opponent can't double. Settling each game at its match-winning chance
+    # minus luck gives the same value whichever way the dice fall.
+    config = GameConfig(match_length=7, score1=scores[0], score2=scores[1], jacoby=False)
+    scorer = h2h._LuckScorer(BgBotAnalyzer(eval_level="2ply", parallel_threads=1),
+                             h2h.replace(config, start_board=tuple([0] * 6 + [1] + [0] * 17 + [-1, 0])))
+    board = list(scorer.config.start_board)
+    aways = (7 - scores[player - 1], 7 - scores[2 - player])
+    results = []
+    for dice in ([6, 1], [2, 1], [3, 3], [1, 1], [5, 4]):
+        won = dice not in ([2, 1], [1, 1])
+        turns = [{"player": player, "board": board, "dice": dice,
+                  "checker_cube_value": 2, "checker_cube_owner": "player"}]
+        luck = scorer.score({"start_scores": scores, "is_crawford": False, "turns": turns})
+        end = 2 * h2h.bgbot_cpp.get_met_after(*aways, 2, won, False) - 1
+        results.append((end if player == 1 else -end) - luck)
+    assert results == pytest.approx([results[0]] * len(results), abs=1e-5)
+
+
+def test_match_run_sums_game_luck_and_replays_the_simulated_match(monkeypatch):
+    from bgsage import simulate_match
+
+    monkeypatch.syspath_prepend(str(Path(h2h.bgbot_cpp.__file__).parent))
+    args = dict(player_a="1P", player_b="2P", games=4, seed=7, match_length=5, beta=0.75)
+    result = h2h.run_head_to_head(**args, workers=2)
+    serial = h2h.run_head_to_head(**args, workers=1)
+    assert result["rules"]["match_length"] == 5 and result["rules"]["start_scores"] == [0, 0]
+    assert not result["rules"]["is_crawford"] and not result["rules"]["jacoby"]
+    players = tuple(BgBotAnalyzer(eval_level=level, parallel_threads=1) for level in ("1ply", "2ply"))
+    fields = ("seed", "raw_points", "luck_points", "adjusted_points", "games")
+    for record, serial_record in zip(result["games"], serial["games"]):
+        assert [record[key] for key in fields] == [serial_record[key] for key in fields]
+        match = simulate_match(match_length=5, seed=record["seed"], players=players)
+        assert record["final_scores"] == match["final_scores"] and max(record["final_scores"]) == 5
+        assert record["raw_points"] == (1 if match["winner"] == 1 else -1)
+        assert [game["start_scores"] for game in record["games"]] == [game["start_scores"] for game in match["games"]]
+        assert record["luck_points"] == pytest.approx(fsum(game["luck_points"] for game in record["games"]))
+        assert record["adjusted_points"] == pytest.approx(record["raw_points"] - 0.75 * record["luck_points"])
+    rate = result["summary"]["win_rates"]["adjusted"]["player_a"]
+    assert rate == pytest.approx((1 + result["summary"]["adjusted"]["mean_ppg"]) / 2)
+
+
+# The supplied player has two checkers left on its 18 point. The opponent has
+# one on its ace point, so the opponent wins this game on its first turn.
+_LOST_BOARD = [0] * 18 + [2] + [0] * 5 + [-1, 0]
+
+
+@pytest.mark.parametrize("perspective,first_roll", [("on_roll", (6, 2)), ("off_roll", None)])
+@pytest.mark.parametrize("start_scores,crawford", [((3, 1), None), ((4, 3), False), ((2, 4), True)])
+def test_match_can_start_from_a_score_board_and_roll(monkeypatch, start_scores, crawford, perspective, first_roll):
+    monkeypatch.syspath_prepend(str(Path(h2h.bgbot_cpp.__file__).parent))
+    report = h2h.run_head_to_head(player_a="1P", player_b="1P", games=4, seed=5, workers=2, match_length=5,
+                                  start_scores=start_scores, is_crawford=crawford, start_board=_LOST_BOARD,
+                                  first_roll=first_roll, start_board_perspective=perspective)
+    rules = report["rules"]
+    assert rules["start_scores"] == list(start_scores) and rules["is_crawford"] is bool(crawford)
+    assert rules["start_board"] == _LOST_BOARD and rules["start_player_policy"] == "alternating"
+    for index, match in enumerate(report["games"]):
+        supplied = 1 + index % 2     # A takes the supplied side first, then B, and so on.
+        scores = list(start_scores if supplied == 1 else reversed(start_scores))
+        first, *later = match["games"]
+        assert match["start_scores"] == first["start_scores"] == scores
+        assert first["is_crawford"] is bool(crawford)
+        assert match["start_player"] == (supplied if perspective == "on_roll" else 3 - supplied)
+        assert first["winner"] == 3 - supplied
+        assert first["rolls"] == (2 if perspective == "on_roll" else 1)
+        if first_roll:
+            assert match["first_roll"] == list(first_roll)
+        assert first["luck_points"] == pytest.approx(0, abs=1e-6)   # Every roll loses this game.
+        scores[2 - supplied] += first["points_awarded"]
+        if later:
+            assert later[0]["start_scores"] == scores
+        else:
+            assert max(scores) == 5
+        # The Crawford game is played once, and not again when it was already over.
+        assert sum(game["is_crawford"] for game in match["games"]) <= (0 if crawford is False else 1)
+        assert max(match["final_scores"]) == 5
+        assert match["raw_points"] == (1 if match["final_scores"][0] == 5 else -1)
+    assert report["summary"]["opening_counts"] == {"player_a": 2, "player_b": 2}
+
+
+def test_uneven_start_score_alternates_between_the_players(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(h2h.bgbot_cpp.__file__).parent))
+    args = dict(player_a="1P", player_b="1P", games=8, seed=3, workers=2, match_length=3, is_crawford=False)
+    report = h2h.run_head_to_head(**args, start_scores=(2, 0))
+    records = report["games"]
+    assert [match["start_scores"] for match in records] == [[2, 0], [0, 2]] * 4
+    assert report["rules"]["start_scores"] == [2, 0] and report["rules"]["start_scores_policy"] == "alternating"
+    assert report["summary"]["first_score_counts"] == {"player_a": 4, "player_b": 4}
+    # Leading and trailing matches are separate strata for the standard error.
+    strata = [[match["adjusted_points"] for match in records[start::2]] for start in (0, 1)]
+    assert report["summary"]["adjusted"]["se_ppg"] == pytest.approx(sqrt(sum(variance(s) / 4 for s in strata)) / 2)
+    assert all(not game["is_crawford"] for match in records for game in match["games"])
+    # An even score needs no alternation.
+    even = h2h.run_head_to_head(**{**args, "is_crawford": None}, start_scores=(1, 1))
+    assert "start_scores_policy" not in even["rules"] and "first_score_counts" not in even["summary"]
 
 
 def test_forced_roll_requires_a_custom_board():

@@ -34,6 +34,10 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
 
+[project.optional-dependencies]
+# Direct analysis with an installed eXtreme Gammon 2 (bgsage.xg_direct).
+xg-direct = ["pywin32; sys_platform == 'win32'"]
+
 [project.urls]
 Homepage = "https://github.com/markbgsage/bgsage"
 Repository = "https://github.com/markbgsage/bgsage"

@@ -7,6 +7,7 @@ from __future__ import annotations
 import argparse
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 from dataclasses import replace
+from functools import partial
 from hashlib import sha256
 from itertools import islice
 import json
@@ -24,7 +25,7 @@ import bgbot_cpp
 from .analyzer import BgBotAnalyzer
 from .board import STARTING_BOARD, flip_board
 from .gnubg import GNUBG_PLIES_BY_LEVEL, GnuBgPolicy, gnubg_version, resolve_gnubg_cli
-from .simulation import GameConfig, SimulationLimitExceeded, simulate_game
+from .simulation import GameConfig, SimulationLimitExceeded, simulate_game, simulate_match
 from .weights import MODELS, PRODUCTION_MODEL, WeightConfig, is_direct_cubeful_model
 from .xg_h2h import XG_LEVELS, play_xg_games
 
@@ -46,17 +47,31 @@ def _level_name(level: str) -> str:
 
 
 def _game_config(*, match_length=0, jacoby=True, gammonless=False, beaver=False, max_cube_value=1024, max_turns=1000,
-                 start_board=None, first_roll=None, start_board_perspective="on_roll", fast_selector=True):
+                 start_board=None, first_roll=None, start_board_perspective="on_roll", fast_selector=True,
+                 start_scores=(0, 0), is_crawford=None):
     if start_board is not None and not isinstance(start_board, (list, tuple)):
         raise ValueError("start_board must contain 26 integers")
     if start_board_perspective not in ("on_roll", "off_roll"):
         raise ValueError("start_board_perspective must be on_roll or off_roll")
+    if (not isinstance(start_scores, (list, tuple)) or len(start_scores) != 2
+            or any(type(score) is not int or not 0 <= score < max(match_length, 1) for score in start_scores)):
+        raise ValueError("start_scores must contain two integers below the match length")
+    at_match_point = list(start_scores).count(match_length - 1) if match_length > 1 else 0
+    if is_crawford is None:
+        if at_match_point == 1:
+            raise ValueError("One player starts a point from winning. Set is_crawford "
+                             "(--crawford or --no-crawford) to say whether this is the Crawford game")
+        is_crawford = match_length == 1
+    elif is_crawford and at_match_point == 2:
+        raise ValueError("Double match point can't be the Crawford game")
     config = GameConfig(jacoby=False if match_length or gammonless else jacoby,
                         gammonless=gammonless, beaver=beaver, max_cube_value=max_cube_value,
-                        max_turns=max_turns, match_length=match_length, is_crawford=bool(match_length),
+                        max_turns=max_turns, match_length=match_length, is_crawford=is_crawford,
+                        score1=start_scores[0], score2=start_scores[1],
                         start_board=start_board, first_roll=first_roll, fast_selector=fast_selector)
     if config.start_board is not None and start_board_perspective == "off_roll":
-        config = replace(config, start_board=tuple(flip_board(list(config.start_board))))
+        config = replace(config, start_board=tuple(flip_board(list(config.start_board))),
+                         score1=config.score2, score2=config.score1)
     return config
 
 
@@ -66,11 +81,34 @@ class _LuckScorer:
     def __init__(self, reference, config: GameConfig):
         self.reference = reference
         self.config = config
-        self.opening = None
+        self.openings = {}
 
-    def _table(self, board, cube_value, cube_owner):
-        match_context = (dict(away1=1, away2=1, is_crawford=True)
-                         if self.config.match_length == 1 else {})
+    def _match_context(self, game, player):
+        """Return the player's away scores for this game, or {} in unlimited play."""
+        length = self.config.match_length
+        if length < 2:
+            return dict(away1=1, away2=1, is_crawford=self.config.is_crawford) if length else {}
+        scores = game["start_scores"]
+        return dict(away1=length - scores[player - 1], away2=length - scores[2 - player],
+                    is_crawford=game["is_crawford"])
+
+    @staticmethod
+    def _stake(cube_value, match):
+        """Edge units per unit of cube-normalized equity.
+
+        In a match, equity is linear in match-winning chance (MWC) between losing
+        (-1) and winning (+1) the cube at this score. With results at -1 and +1,
+        one unit of equity is worth the difference between those two MWCs.
+        """
+        if not match:
+            return cube_value
+        won, lost = (bgbot_cpp.get_met_after(match["away1"], match["away2"], cube_value,
+                                             player_wins, match["is_crawford"])
+                     for player_wins in (True, False))
+        return won - lost
+
+    def _table(self, board, cube_value, cube_owner, match=None):
+        match_context = dict(self._match_context({}, 1) if match is None else match)
         if self.config.gammonless:
             match_context["gammonless"] = True
         result = self.reference.cube_action(
@@ -89,39 +127,49 @@ class _LuckScorer:
             raise ValueError("Luck scoring requires a complete, finite 21-roll ND table")
         return scores
 
-    def _opening_table(self):
+    def _opening_table(self, a_match=None, b_match=None):
         a_board = list(STARTING_BOARD)
         b_board = flip_board(a_board)
-        a_scores = self._table(a_board, 1, "centered")
-        b_scores = a_scores if a_board == b_board else self._table(b_board, 1, "centered")
+        a_scores = self._table(a_board, 1, "centered", a_match)
+        b_scores = (a_scores if a_board == b_board and a_match == b_match
+                    else self._table(b_board, 1, "centered", b_match))
         # Each of the 15 non-doubles can be rolled by either opener, with
         # equal probability. Convert B's branch to A's perspective first.
         values = {(1, roll): a_scores[roll] for roll in _OPENING_ROLLS}
         values.update({(2, roll): -b_scores[roll] for roll in _OPENING_ROLLS})
         baseline = fsum(values.values()) / len(values)
-        return {event: value - baseline for event, value in values.items()}
+        stake = self._stake(1, a_match)
+        return {event: stake * (value - baseline) for event, value in values.items()}
 
-    def score(self, game: dict) -> float:
+    def score_match(self, match: dict) -> list[float]:
+        """Score each game. Only the first can have the configured custom start."""
+        first, *later = match["games"]
+        return [self.score(first), *(self.score(game, standard_opening=True) for game in later)]
+
+    def score(self, game: dict, standard_opening: bool = False) -> float:
+        matches = {player: self._match_context(game, player) for player in (1, 2)}
         turns = iter(game["turns"])
         deltas = []
-        if self.config.first_roll is not None:
-            next(turns)  # The first roll is fixed by design and contributes zero luck.
-        elif self.config.start_board is None:
-            if self.opening is None:
-                self.opening = self._opening_table()
+        if self.config.start_board is None or standard_opening:
+            key = tuple(matches[1].values())
+            if key not in self.openings:
+                self.openings[key] = self._opening_table(matches[1], matches[2])
             opening_turn = next(turns)
             opening_roll = tuple(sorted(opening_turn["dice"]))
-            deltas.append(self.opening[(opening_turn["player"], opening_roll)])
+            deltas.append(self.openings[key][(opening_turn["player"], opening_roll)])
+        elif self.config.first_roll is not None:
+            next(turns)  # The first roll is fixed by design and contributes zero luck.
         for turn in turns:
             if turn["dice"] is None:  # A cube pass occurs before the roll.
                 break
             cube = turn["checker_cube_value"]
-            scores = self._table(turn["board"], cube, turn["checker_cube_owner"])
+            match = matches[turn["player"]]
+            scores = self._table(turn["board"], cube, turn["checker_cube_owner"], match)
             baseline = fsum(value * (1 if lo == hi else 2)
                             for (lo, hi), value in scores.items()) / 36
             roll = tuple(sorted(turn["dice"]))
             sign = 1 if turn["player"] == 1 else -1
-            deltas.append(sign * cube * (scores[roll] - baseline))
+            deltas.append(sign * self._stake(cube, match) * (scores[roll] - baseline))
         return fsum(deltas)
 
 
@@ -154,6 +202,10 @@ class _GammonlessDecisions:
         return self.analyzer.cube_action(board, **self._context(kwargs))
 
 
+def _roll_count(game):
+    return sum(turn["dice"] is not None for turn in game["turns"])
+
+
 class _GameRunner:
     def __init__(self, player_a, player_b, config, beta, bot_a="sage", bot_b="sage", gnubg_cli=None,
                  model_a=None, model_b=None, reference_model=None, gnubg_policy_factory=None,
@@ -184,26 +236,58 @@ class _GameRunner:
         self.cpu_clock = thread_time if xg_policy is not None else process_time
 
     def play(self, seed: int, start_player: int | None = None) -> dict:
+        """Play one game or match. ``start_player`` is the seat (1 for A, 2 for B) that
+        takes player 1's side of the configured start: its first turn and its score."""
         started = self.cpu_clock()
         wall_start = perf_counter()
-        config = self.config if start_player is None else replace(self.config, player_on_roll=start_player)
+        config = self.config
+        if start_player is not None:
+            scores = (config.score1, config.score2)
+            config = replace(config, player_on_roll=start_player,
+                             score1=scores[start_player - 1], score2=scores[2 - start_player])
+        full_match = config.match_length > 1
         try:
-            game = simulate_game(seed=seed, config=config, players=self.players)
+            if full_match:
+                game = simulate_match(seed=seed, config=config, players=self.players)
+            else:
+                game = simulate_game(seed=seed, config=config, players=self.players)
         except SimulationLimitExceeded as exc:
             raise SimulationLimitExceeded(f"Seed {seed}: {exc}") from exc
         wall_played = perf_counter()
         played = self.cpu_clock()
-        luck = self.scorer.score(game)
+        if full_match:
+            game_lucks = self.scorer.score_match(game)
+            luck = fsum(game_lucks)
+        else:
+            luck = self.scorer.score(game)
         scored = self.cpu_clock()
         wall_scored = perf_counter()
-        points = 1 if config.match_length == 1 else game["points"]
+        first_game = game["games"][0] if full_match else game
+        if full_match:
+            details = {
+                "start_player": first_game["start_player"], "start_scores": first_game["start_scores"],
+                "winner": game["winner"], "final_scores": game["final_scores"],
+                "rolls": sum(_roll_count(leg) for leg in game["games"]),
+                "games": [
+                    {**{key: leg[key] for key in ("seed", "start_scores", "is_crawford", "start_player", "winner",
+                                                  "win_type", "termination", "cube_at_end", "points_awarded")},
+                     "rolls": _roll_count(leg), "luck_points": leg_luck}
+                    for leg, leg_luck in zip(game["games"], game_lucks)
+                ],
+            }
+        else:
+            details = {
+                "start_player": game["start_player"],
+                "winner": game["winner"], "win_type": game["win_type"],
+                "termination": game["termination"], "cube_at_end": game["cube_at_end"],
+                "rolls": _roll_count(game),
+            }
+        if config.start_board is not None:
+            details["first_roll"] = first_game["turns"][0]["dice"]
+        points = 1 if config.match_length else game["points"]
         raw = points if game["winner"] == 1 else -points
         return {
-            "seed": seed, "start_player": game["start_player"],
-            "winner": game["winner"], "win_type": game["win_type"],
-            "termination": game["termination"], "cube_at_end": game["cube_at_end"],
-            "rolls": sum(turn["dice"] is not None for turn in game["turns"]),
-            **({"first_roll": game["turns"][0]["dice"]} if config.start_board is not None else {}),
+            "seed": seed, **details,
             "raw_points": raw, "luck_points": luck, "adjusted_points": raw - self.beta * luck,
             "play_cpu_seconds": played - started, "luck_cpu_seconds": scored - played,
             "play_elapsed_seconds": wall_played - wall_start,
@@ -295,7 +379,9 @@ def _estimate(values, groups=None):
                          [average - _NORMAL_95 * se, average + _NORMAL_95 * se])}
 
 
-def _summarize(records, *, external_bot=False, alternate_openers=False, one_point=False):
+def _summarize(records, *, external_bot=False, alternate_openers=False, one_point=False, start_scores=None):
+    """``one_point`` marks match results, reported as win rates too. ``start_scores`` is the
+    uneven score that A and B take turns to start from without a custom board."""
     raw = [game["raw_points"] for game in records]
     luck = [game["luck_points"] for game in records]
     adjusted = [game["adjusted_points"] for game in records]
@@ -304,6 +390,10 @@ def _summarize(records, *, external_bot=False, alternate_openers=False, one_poin
         groups = [[], []]
         for index, game in enumerate(records):
             groups[game["start_player"] - 1].append(index)
+    elif start_scores is not None:
+        groups = [[], []]
+        for index, game in enumerate(records):
+            groups[game["start_scores"] != list(start_scores)].append(index)
     raw_stats, luck_stats, adjusted_stats = (_estimate(values, groups) for values in (raw, luck, adjusted))
     raw_se, adj_se = raw_stats["se_ppg"], adjusted_stats["se_ppg"]
     have_se = raw_se is not None and adj_se is not None
@@ -324,7 +414,7 @@ def _summarize(records, *, external_bot=False, alternate_openers=False, one_poin
         ),
     }
     if groups is not None:
-        summary["opening_counts"] = {"player_a": len(groups[0]), "player_b": len(groups[1])}
+        summary["opening_counts" if alternate_openers else "first_score_counts"] = {"player_a": len(groups[0]), "player_b": len(groups[1])}
     if one_point:
         rates = {}
         for label, stats in (("raw", raw_stats), ("adjusted", adjusted_stats)):
@@ -355,15 +445,27 @@ def run_head_to_head(
     bot_b: str = "sage", model_a: str | None = None, model_b: str | None = None,
     reference_model: str | None = None, gnubg_cli: str | None = None,
     xg_profile: str | None = None, xg_exe: str | None = None, xg_template: str | None = None,
-    xg_session_factory=None, gnubg_policy_factory=None,
+    xg_session_factory=None, xg_direct: bool = False, gnubg_policy_factory=None,
     match_length: int = 0, gammonless: bool = False, beaver: bool = False,
     gammonless_a: bool | None = None, gammonless_b: bool | None = None,
     start_board: tuple[int, ...] | list[int] | None = None,
     first_roll: tuple[int, int] | list[int] | None = None,
     start_board_perspective: str = "on_roll",
     fast_selector: bool = True,
+    start_scores: tuple[int, int] | list[int] = (0, 0), is_crawford: bool | None = None,
 ) -> dict:
-    """Run unlimited games (0) or one-point matches (1) in player A's points.
+    """Run unlimited games (0) or complete matches to ``match_length`` for player A.
+
+    Unlimited edges are in points per game. In match play ``games`` counts
+    matches, and an edge e is the average of +1 per match won and -1 per match
+    lost, so A's match-winning rate is (1 + e) / 2.
+
+    Matches can start in the middle. ``start_scores`` are the points already
+    won by the player whose perspective ``start_board`` uses, then by the
+    opponent. When exactly one of them needs a single point, ``is_crawford``
+    says whether the first game is the Crawford game. ``start_board`` and
+    ``first_roll`` apply to that first game. A takes the first score and the
+    supplied side of the board in every other match, and B in the rest.
 
     Unlimited Sage seats use choose_move by default. Set fast_selector=False
     to play the first move from the complete checker_play ranking instead.
@@ -374,8 +476,13 @@ def run_head_to_head(
     gammonless_b=False`` has B play as if gammons still counted while every
     game is scored gammonless.
     """
-    if type(match_length) is not int or match_length not in (0, 1):
-        raise ValueError("Head-to-head match length must be 0 (unlimited) or 1")
+    if type(match_length) is not int or not 0 <= match_length <= 99:
+        raise ValueError("Head-to-head match length must be 0 (unlimited) or from 1 to 99")
+    if "gnubg" in (bot_a, bot_b):
+        if match_length > 64:
+            raise ValueError("GNUbg plays matches of up to 64 points")
+        if max_cube_value < match_length:
+            raise ValueError("GNUbg match play has no cube cap. Set max_cube_value to at least the match length")
     player_a, player_b = _level_name(player_a), _level_name(player_b)
     overrides = {"a": gammonless_a, "b": gammonless_b}
     for seat, value in overrides.items():
@@ -431,6 +538,11 @@ def run_head_to_head(
     if reference_model is not None:
         WeightConfig.from_model(reference_model)
     uses_xg = "xg" in (bot_a, bot_b)
+    if xg_direct:
+        if not uses_xg or any(arg is not None for arg in (xg_session_factory, xg_profile, xg_template)):
+            raise ValueError("Direct XG analysis requires an XG player and takes no profile, template or session factory")
+        from .xg_direct import direct_session
+        xg_session_factory, xg_exe = partial(direct_session, executable=xg_exe), None
     if xg_session_factory is not None:
         if not uses_xg or not callable(xg_session_factory):
             raise ValueError("An XG session factory requires an XG player and a callable")
@@ -450,8 +562,10 @@ def run_head_to_head(
     config = _game_config(jacoby=jacoby, gammonless=gammonless, beaver=beaver,
                           max_cube_value=max_cube_value, max_turns=max_turns,
                           match_length=match_length, start_board=start_board, first_roll=first_roll,
-                          start_board_perspective=start_board_perspective, fast_selector=fast_selector)
+                          start_board_perspective=start_board_perspective, fast_selector=fast_selector,
+                          start_scores=start_scores, is_crawford=is_crawford)
     alternate_openers = config.start_board is not None
+    alternate_scores = not alternate_openers and config.score1 != config.score2
     external_bot = bot_a != "sage" or bot_b != "sage"
     gnubg = None
     if gnubg_policy_factory is not None:
@@ -466,7 +580,7 @@ def run_head_to_head(
                  "executable_sha256": sha256(Path(gnubg_cli).read_bytes()).hexdigest()}
 
     started = perf_counter()
-    jobs = _game_schedule(seed, games, alternate_openers=alternate_openers,
+    jobs = _game_schedule(seed, games, alternate_openers=alternate_openers or alternate_scores,
                           start_board_perspective=start_board_perspective)
     args = (player_a, player_b, config, beta, bot_a, bot_b, gnubg_cli,
             model_a, model_b, reference_model, gnubg_policy_factory, gammonless_a, gammonless_b)
@@ -497,14 +611,17 @@ def run_head_to_head(
                   "max_turns": max_turns},
         "game_count": games, "games": records,
         "summary": _summarize(records, external_bot=external_bot, alternate_openers=alternate_openers,
-                              one_point=match_length == 1),
+                              one_point=bool(match_length),
+                              start_scores=start_scores if alternate_scores else None),
         "wall_seconds": perf_counter() - started,
     }
     if gammonless:
         result["rules"]["gammonless"] = True
     if match_length:
-        result["rules"].update(match_length=match_length, start_scores=[config.score1, config.score2],
+        result["rules"].update(match_length=match_length, start_scores=list(start_scores),
                                is_crawford=config.is_crawford)
+    if alternate_scores:
+        result["rules"]["start_scores_policy"] = "alternating"
     if alternate_openers:
         result["rules"].update(start_board=list(start_board),
                                start_board_perspective=start_board_perspective,
@@ -539,12 +656,18 @@ def main():
     parser.add_argument("--reference-model", choices=tuple(MODELS),
                         help="Sage model name for 2-ply ND luck reference (default: PRODUCTION_MODEL)")
     parser.add_argument("--gnubg-cli", help="GNU Backgammon command-line executable")
+    parser.add_argument("--xg-direct", action="store_true",
+                        help="call XG's engine directly instead of driving Batch Analyze (see XG_DIRECT.md)")
     parser.add_argument("--xg-profile", help="exact existing XG custom profile name")
     parser.add_argument("--xg-exe", help="path to the installed eXtreme Gammon 2 executable")
     parser.add_argument("--xg-template", help="path to a complete .xg game for Batch Analyze record templates")
-    parser.add_argument("--games", type=int, default=100, help="number of games or one-point matches")
-    parser.add_argument("--match-length", type=int, choices=(0, 1), default=0,
-                        help="0 for unlimited games (default), 1 for one-point matches")
+    parser.add_argument("--games", type=int, default=100, help="number of unlimited games or complete matches")
+    parser.add_argument("--match-length", type=int, default=0,
+                        help="0 for unlimited games (default), or points to win a match")
+    parser.add_argument("--start-scores", type=int, nargs=2, default=(0, 0), metavar=("PLAYER", "OPPONENT"),
+                        help="points already won in the match, starting with the --start-board player")
+    parser.add_argument("--crawford", dest="is_crawford", action=argparse.BooleanOptionalAction, default=None,
+                        help="whether a start with one player at match point is the Crawford game")
     parser.add_argument("--start-board", type=json.loads, metavar="JSON",
                         help="26 integers in the supplied player's perspective, including both bars")
     parser.add_argument("--start-board-perspective", choices=("on_roll", "off_roll"), default="on_roll",

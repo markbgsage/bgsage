@@ -18,7 +18,7 @@ from time import perf_counter
 from types import SimpleNamespace
 
 from . import _xg_shard
-from .board import STARTING_BOARD, check_game_over, flip_board, possible_moves
+from .board import STARTING_BOARD, can_double_match, check_game_over, flip_board, possible_moves
 
 
 XG_LEVELS = {"1ply": 0, "2ply": 1, "3ply": 2, "4ply": 3,
@@ -86,9 +86,9 @@ def _check_level(answer, item, stages):
     raise ValueError(f"XG returned level {actual} for a request at level {wanted}")
 
 
-def _position(board, cube_value, cube_owner, max_cube):
+def _position(board, cube_value, cube_owner, max_cube, away1=0, away2=0, is_crawford=False):
     return {"pre": list(board), "cube_value": cube_value, "cube_owner": cube_owner,
-            "max_cube_value": max_cube}
+            "max_cube_value": max_cube, "away1": away1, "away2": away2, "is_crawford": is_crawford}
 
 
 def _move_item(position, dice, legal):
@@ -100,8 +100,8 @@ def _move_item(position, dice, legal):
 
 
 def _calibration_items(max_cube, match_length=0):
-    # A match shard holds checker decisions only (a one-point match has no cube
-    # play) and its opening is not an opening-book unlimited-game position.
+    # A match shard has no opening-book unlimited-game position. A one-point
+    # match has no cube play either.
     rng = Random(29192026)
     items = []
     for index in range(28):
@@ -113,8 +113,9 @@ def _calibration_items(max_cube, match_length=0):
             board = flip_board(post)
         cube_value = 2 if index % 4 == 0 else 1
         owner = "player" if cube_value == 2 else "centered"
-        position = _position(board, cube_value, owner, max_cube)
-        if cube_value < max_cube and not match_length:
+        position = _position(board, cube_value, owner, max_cube, match_length, match_length)
+        if cube_value < max_cube and (not match_length or
+                                      can_double_match(match_length, match_length, cube_value, owner)):
             items.append(dict(position, kind="cube"))
         dice = (rng.randrange(1, 7), rng.randrange(1, 7))
         legal = possible_moves(board, *dice)
@@ -136,6 +137,8 @@ def _xg_is_running(executable):
 
 
 class _XgBatch:
+    reads_match_scores = True
+
     def __init__(self, process, windows, registry, profile, template, path, max_cube, match_length=0):
         self.process = process
         self.windows = windows
@@ -184,8 +187,8 @@ class _XgBatch:
         answers = self.analyze(items)
         self.deeper.clear()        # count game decisions only
         for kind, levels in self.profile["stages"].items():
-            if self.match_length and kind == "cube":
-                continue      # a match shard carries no cube decisions
+            if self.match_length == 1 and kind == "cube":
+                continue      # a one-point match has no cube decisions
             wanted = max(levels)
             match = next((item for item, answer in zip(items, answers, strict=True)
                           if item["kind"] == kind and answer["level"] == wanted), None)
@@ -270,19 +273,21 @@ class _QueuedPolicy:
             self.queue.put((item, future))
         return future.result()
 
-    def checker_play(self, board, die1, die2, cube_value, cube_owner, *, max_cube_value, **rules):
+    def checker_play(self, board, die1, die2, cube_value, cube_owner, *, max_cube_value,
+                     away1=0, away2=0, is_crawford=False, **rules):
         dice = (die1, die2)
         legal = possible_moves(board, *dice)
         if len(legal) == 1:
             chosen = legal[0]
         else:
-            pos = _position(board, cube_value, cube_owner, max_cube_value)
+            pos = _position(board, cube_value, cube_owner, max_cube_value, away1, away2, is_crawford)
             item = dict(pos, kind="move", dice=dice) if self.direct else _move_item(pos, dice, legal)
             chosen = self._request(item)["board"]
         return SimpleNamespace(moves=[SimpleNamespace(board=chosen)])
 
-    def cube_action(self, board, cube_value, cube_owner, *, max_cube_value, **rules):
-        pos = _position(board, cube_value, cube_owner, max_cube_value)
+    def cube_action(self, board, cube_value, cube_owner, *, max_cube_value,
+                    away1=0, away2=0, is_crawford=False, **rules):
+        pos = _position(board, cube_value, cube_owner, max_cube_value, away1, away2, is_crawford)
         answer = self._request(dict(pos, kind="cube"))
         return SimpleNamespace(should_double=answer["should_double"], should_take=answer["should_take"])
 
@@ -316,12 +321,16 @@ class _QueuedPolicy:
 
 def play_xg_games(jobs, workers, runner_factory, parallel_games, *,
                   level, profile, executable, template, max_cube, match_length=0, session_factory=None):
-    """Play games with XG pending requests coalesced into batches; ``match_length``
-    1 plays one-point matches (XG sees every position as double match point)."""
+    """Play games with XG pending requests coalesced into batches. Each request
+    carries the mover's match score as ``away1``, ``away2`` and ``is_crawford``. A
+    ``session_factory`` evaluator declares ``reads_match_scores = True`` once it uses
+    them, which matches longer than one point require."""
     session = (_session(level, profile, executable, template, max_cube, match_length=match_length)
                if session_factory is None else
                session_factory(level=level, max_cube=max_cube, match_length=match_length))
     with session as (batch, info):
+        if match_length > 1 and not getattr(batch, "reads_match_scores", False):
+            raise ValueError("This XG session doesn't declare that it reads match scores from its requests")
         xg = _QueuedPolicy(batch, direct=session_factory is not None)
         service = Thread(target=xg.serve, name="xg-batch", daemon=True)
         service.start()

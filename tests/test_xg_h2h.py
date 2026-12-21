@@ -179,11 +179,128 @@ def test_one_point_matches_reach_xg_as_match_shards(monkeypatch):
     assert all(game["raw_points"] in (-1, 1) for game in report["games"])
 
 
-def test_match_shard_header_and_no_cube_items(tmp_path):
+# The sample XG game isn't part of the repo.
+needs_template = pytest.mark.skipif(not xg_h2h._DEFAULT_TEMPLATE.is_file(), reason="needs a sample .xg game")
+
+
+def _match_session(seen, **attributes):
+    class Batch:
+        rounds = 0
+        seconds = 0.0
+        deeper = {}
+
+        def analyze(self, requests):
+            self.rounds += 1
+            seen.extend(requests)
+            return [({"board": item["post"]} if item["kind"] == "move"
+                     else {"should_double": False, "should_take": True}) for item in requests]
+
+    for name, value in attributes.items():
+        setattr(Batch, name, value)
+
+    @contextmanager
+    def session(level, name, executable, template, max_cube, match_length=0):
+        yield Batch(), {"profile": {"name": name}}
+
+    return session
+
+
+def test_longer_matches_send_xg_each_movers_score(monkeypatch):
+    seen = []
+    monkeypatch.setattr(xg_h2h, "_session", _match_session(seen, reads_match_scores=True))
+    report = run_head_to_head(bot_b="xg", player_b="2P", games=2, seed=3, workers=2, match_length=4,
+                              start_scores=(2, 1), xg_profile="P")
+    scores = {(match["start_scores"][1], match["start_scores"][0]) for match in report["games"]}
+    assert scores == {(1, 2), (2, 1)}
+    contexts = {(4 - item["away1"], 4 - item["away2"], item["is_crawford"]) for item in seen}
+    # XG is player B, so its own score comes first in every request.
+    expected = {(*reversed(game["start_scores"]), game["is_crawford"])
+                for match in report["games"] for game in match["games"]}
+    assert contexts <= expected and {(a, b) for a, b, _ in contexts} >= scores
+    assert any(item["kind"] == "cube" for item in seen)
+    assert not any(item["kind"] == "cube" and item["is_crawford"] for item in seen)
+
+
+def test_longer_matches_refuse_an_xg_session_that_ignores_scores(monkeypatch):
+    monkeypatch.setattr(xg_h2h, "_session", _match_session([]))
+    with pytest.raises(ValueError, match="match scores"):
+        run_head_to_head(bot_b="xg", games=2, workers=2, match_length=3, xg_profile="P")
+
+
+def _analyzed(tx, contexts):
+    """Fill a written shard's records as XG does, with the given evaluation contexts."""
+    from struct import pack_into
+
+    from bgsage import xg_file as xf
+
+    tx, contexts = bytearray(tx), iter(contexts)
+    even = (0.1, 0.0, 0.5, 0.5, 0.0, 0.0, 0.0)
+    for off, record in list(xf.iter_records(tx)):
+        if record == xf.TS_MOVE:
+            data = off + xf._MOVE_DATAMOVES
+            away1, away2, cube, owner, crawford = next(contexts)
+            pack_into("<6i", tx, data + 40, away1, away2, cube, owner, crawford, 0)
+            pack_into("<i", tx, data + xf._BM_NMOVES, 1)
+            post = list(xf.parse_move_record(tx, off)["mover_board"])
+            post[24], post[14] = post[24] - 1, post[14] + 1
+            pack_into("<26b", tx, data + xf._BM_POS_PLAYED, *xf.sign_bars(post))
+            pack_into("<7f", tx, data + xf._BM_EVAL, *even)
+            pack_into("<i", tx, off + xf._MOVE_ANALYZE_M, 1)
+        elif record == xf.TS_CUBE and xf.parse_cube_record(tx, off)["double"] == 0:
+            data = off + xf._CUBE_DOUBLE_ACTION
+            away1, away2, cube, owner, crawford = next(contexts)
+            pack_into("<26b", tx, data, *xf.read_position(tx, off + xf._CUBE_POSITION))
+            pack_into("<5i", tx, data + 32, away1, away2, cube, owner, 0)
+            pack_into("<h", tx, data + 52, crawford)
+            pack_into("<i", tx, data + xf._DA_LEVEL, 1)
+            pack_into("<h", tx, data + xf._DA_FLAG_DOUBLE, 1)
+            pack_into("<3f", tx, data + xf._DA_EQU_ND, 0.1, 0.2, 1.0)
+            for offset in (xf._DA_EVAL, xf._DA_EVAL_DT):
+                pack_into("<7f", tx, data + offset, *even)
+            pack_into("<i", tx, off + xf._CUBE_ANALYZE_C, 1)
+    return bytes(tx)
+
+
+@needs_template
+def test_match_shard_writes_and_checks_each_positions_score(tmp_path):
     from bgsage import _xg_shard, xg_file as xf
     from bgsage.board import STARTING_BOARD, possible_moves
 
-    pos = xg_h2h._position(STARTING_BOARD, 1, "centered", 64)
+    legal = possible_moves(STARTING_BOARD, 6, 4)
+    items = [
+        xg_h2h._move_item(xg_h2h._position(STARTING_BOARD, 2, "opponent", 64, 5, 2), (6, 4), legal),
+        dict(xg_h2h._position(STARTING_BOARD, 1, "centered", 64, 3, 1), kind="cube"),
+        xg_h2h._move_item(xg_h2h._position(STARTING_BOARD, 1, "centered", 64, 1, 4, True), (6, 4), legal),
+        xg_h2h._move_item(xg_h2h._position(STARTING_BOARD, 1, "centered", 64, 1, 1), (6, 4), legal),
+    ]
+    out = tmp_path / "m.xg"
+    _xg_shard.write_shard(items, out, xg_h2h._DEFAULT_TEMPLATE, match_length=5)
+    tx = xf.XgArchive.load(out).get("temp.xg")
+    headers = [xf.parse_game_header(tx, off) for off, kind in xf.iter_records(tx) if kind == xf.TS_HEADER_GAME]
+    assert [(h["score1"], h["score2"], h["crawford"]) for h in headers] == [
+        (0, 3, False), (2, 4, False), (4, 1, True), (4, 4, False)]
+
+    contexts = [(5, 2, 2, -1, 0), (3, 1, 1, 0, 0), (1, 4, 1, 0, 1), (1, 1, 1, 0, 0)]
+    _xg_shard.validate_shard(_analyzed(tx, contexts), items, match_length=5)
+    for index, wrong in ((0, (2, 5, 2, -1, 0)), (1, (3, 3, 1, 0, 0)), (2, (1, 4, 1, 0, 0))):
+        changed = contexts[:index] + [wrong] + contexts[index + 1:]
+        with pytest.raises(_xg_shard.IncompleteAnalysis, match="game state"):
+            _xg_shard.validate_shard(_analyzed(tx, changed), items, match_length=5)
+
+    dead = dict(xg_h2h._position(STARTING_BOARD, 1, "centered", 64, 1, 3), kind="cube")
+    with pytest.raises(ValueError, match="can't be turned"):
+        _xg_shard.write_shard([dead], out, xg_h2h._DEFAULT_TEMPLATE, match_length=5)
+    with pytest.raises(ValueError, match="match score"):
+        _xg_shard.write_shard([items[0]], out, xg_h2h._DEFAULT_TEMPLATE, match_length=3)
+    assert {item["kind"] for item in xg_h2h._calibration_items(64, 5)} == {"move", "cube"}
+
+
+@needs_template
+def test_one_point_match_shard_header_and_no_cube_items(tmp_path):
+    from bgsage import _xg_shard, xg_file as xf
+    from bgsage.board import STARTING_BOARD, possible_moves
+
+    pos = xg_h2h._position(STARTING_BOARD, 1, "centered", 64, 1, 1, True)
     item = xg_h2h._move_item(pos, (6, 4), possible_moves(STARTING_BOARD, 6, 4))
     out = tmp_path / "m.xg"
     _xg_shard.write_shard([item], out, xg_h2h._DEFAULT_TEMPLATE, match_length=1)
@@ -192,5 +309,5 @@ def test_match_shard_header_and_no_cube_items(tmp_path):
     assert header["match_length"] == 1 and not header["jacoby"] and not header["beaver"]
     assert tuple(tx[100:104]) == (1, 0, 0, 0)
     assert all(item["kind"] == "move" for item in xg_h2h._calibration_items(64, 1))
-    with pytest.raises(ValueError, match="checker decisions only"):
+    with pytest.raises(ValueError, match="can't be turned"):
         _xg_shard.write_shard([dict(pos, kind="cube")], out, xg_h2h._DEFAULT_TEMPLATE, match_length=1)

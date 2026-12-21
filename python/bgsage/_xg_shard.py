@@ -9,7 +9,7 @@ import math
 import struct
 
 from . import xg_file as xf
-from .board import possible_moves, possible_single_die_moves
+from .board import can_double_match, possible_moves, possible_single_die_moves
 
 
 TOP_N = 5
@@ -64,6 +64,20 @@ def templates(path):
     return tpl
 
 
+def _score_context(item, match_length):
+    """The mover's and opponent's away scores and XG's Crawford flag for an item.
+
+    XG records -1 for both scores in an unlimited session. Double match point,
+    including a one-point match, is never a Crawford game to XG.
+    """
+    if not match_length:
+        return -1, -1, False
+    aways = item["away1"], item["away2"]
+    if not all(1 <= away <= match_length for away in aways):
+        raise ValueError("shard item has an invalid match score")
+    return *aways, bool(item["is_crawford"]) and aways != (1, 1)
+
+
 def write_shard(items, out_path, template, *, tpl=None, max_cube=64, match_length=0):
     """items: list of dicts.
 
@@ -73,9 +87,9 @@ def write_shard(items, out_path, template, *, tpl=None, max_cube=64, match_lengt
     how results are matched back (never by content key -- duplicate positions
     are common and would collide).
 
-    ``match_length`` 0 writes an unlimited session; a positive value writes
-    every position as the first game of a match of that length at 0-0, so XG
-    plays it at the match score (a one-point match is double match point).
+    ``match_length`` 0 writes an unlimited session. With a positive value every
+    item needs ``away1``, ``away2`` and ``is_crawford`` from the mover's side,
+    and its game starts at that score of a match of that length.
     """
     tpl = tpl or templates(template)
     stream = bytearray(tpl[xf.TS_HEADER_MATCH])
@@ -87,8 +101,6 @@ def write_shard(items, out_path, template, *, tpl=None, max_cube=64, match_lengt
     if max_cube < 2 or max_cube > 1024 or max_cube & (max_cube - 1):
         raise ValueError("XG max_cube must be a power of two in [2, 1024]")
     if match_length:
-        if any(it["kind"] == "cube" for it in items):
-            raise ValueError("XG match shards carry checker decisions only")
         # As XG writes its own match files: the Crawford rule on, Jacoby,
         # Beaver and automatic doubles off.
         struct.pack_into('<i', stream, xf._HDR_MATCH_LENGTH, match_length)
@@ -106,7 +118,14 @@ def write_shard(items, out_path, template, *, tpl=None, max_cube=64, match_lengt
         # on it (Jacoby on the no-double line, who holds cube access), so every
         # record carries it. Items without it are analyzed at a centred 1-cube.
         cb = cube_code(it.get("cube_value", 1), it.get("cube_owner", "centered"))
-        stream += xf.build_game_header(tpl[xf.TS_HEADER_GAME], pre, i + 1, 0, 0)
+        away1, away2, crawford = _score_context(it, match_length)
+        if it["kind"] == "cube" and match_length and not can_double_match(
+                away1, away2, it.get("cube_value", 1), it.get("cube_owner", "centered"), crawford):
+            raise ValueError("shard item asks about a cube that can't be turned")
+        scores = (match_length - away1, match_length - away2) if match_length else (0, 0)
+        header = bytearray(xf.build_game_header(tpl[xf.TS_HEADER_GAME], pre, i + 1, *scores))
+        header[xf._GAME_CRAWFORD] = crawford
+        stream += header
         if it["kind"] == "cube":
             # double=0 => "had cube access, did not double" => XG analyzes it.
             stream += xf.build_cube_record(tpl[xf.TS_CUBE], pre, actif=1, double=0,
@@ -178,10 +197,9 @@ def validate_shard(tx, items, max_cube=64, match_length=0):
                 and tx[100] == 0 and tx[103] == 0
                 and struct.unpack_from('<i', tx, 612)[0] == max_cube.bit_length() - 1,
                 "XG changed the game rules")
-    # What XG records as each decision's evaluation context: the two sides'
-    # away scores (-1 in an unlimited game), then the cube, the owner, the
-    # Crawford flag and (checker records) the Jacoby flag.
-    aways = (match_length, match_length) if match_length else (-1, -1)
+    # XG records each decision's evaluation context: the two sides' away
+    # scores (-1 in an unlimited game), the cube, its owner, and the Crawford
+    # and Jacoby flags.
     jacoby = 0 if match_length else 1
     cursor = 1
 
@@ -214,8 +232,10 @@ def validate_shard(tx, items, max_cube=64, match_length=0):
     for i, it in enumerate(items):
         off = take(xf.TS_HEADER_GAME)
         h = xf.parse_game_header(tx, off)
-        require(h["game_number"] == i + 1 and h["score1"] == h["score2"] == 0
-                and not h["crawford"]
+        away1, away2, crawford = _score_context(it, match_length)
+        scores = (match_length - away1, match_length - away2) if match_length else (0, 0)
+        require(h["game_number"] == i + 1 and (h["score1"], h["score2"]) == scores
+                and h["crawford"] == crawford
                 and tuple(xf.norm_bars(xf.read_position(tx, off + xf._HG_POSINIT))) == tuple(it["pre"]),
                 "game identity/initial position mismatch")
         cube_off = take(xf.TS_CUBE)
@@ -232,9 +252,10 @@ def validate_shard(tx, items, max_cube=64, match_length=0):
             da = cube_off + xf._CUBE_DOUBLE_ACTION
             wanted_owner = {"centered": 0, "player": 1, "opponent": -1}[it.get("cube_owner", "centered")]
             require(tuple(xf.norm_bars(xf.read_position(tx, da))) == tuple(it["pre"])
-                    and struct.unpack_from('<5i', tx, da + 32) == (-1, -1, it.get("cube_value", 1), wanted_owner, 1)
+                    and struct.unpack_from('<5i', tx, da + 32) == (away1, away2, it.get("cube_value", 1),
+                                                                   wanted_owner, jacoby)
                     and struct.unpack_from('<h', tx, da + 52)[0] == 0,
-                    "cube evaluation inputs do not match unlimited game state")
+                    "cube evaluation inputs do not match the game state")
             require(all(math.isfinite(cube[k]) for k in ("equity_nd", "equity_dt", "equity_dp"))
                     and abs(cube["equity_dp"] - 1.0) < 1e-4 and cube["is_beaver"] == 0,
                     "invalid cube equities/beaver recommendation")
@@ -253,7 +274,8 @@ def validate_shard(tx, items, max_cube=64, match_length=0):
             wanted_owner = {"centered": 0, "player": 1, "opponent": -1}[it.get("cube_owner", "centered")]
             require(tuple(xf.norm_bars(xf.read_position(tx, dm))) == tuple(it["pre"])
                     and tuple(struct.unpack_from('<2i', tx, dm + 28)) == tuple(it["dice"])
-                    and struct.unpack_from('<6i', tx, dm + 40) == (*aways, it.get("cube_value", 1), wanted_owner, 0, jacoby),
+                    and struct.unpack_from('<6i', tx, dm + 40) == (away1, away2, it.get("cube_value", 1),
+                                                                     wanted_owner, crawford, jacoby),
                     "checker evaluation inputs do not match the game state")
             require(move["analyze_m"] >= 0 and bool(move["moves"]), "checker analysis is incomplete")
             legal = {tuple(b) for b in possible_moves(it["pre"], *it["dice"])} or {tuple(it["pre"])}

@@ -80,6 +80,37 @@ def test_gnubg_one_point_matches(gnubg_cli):
         assert game["raw_points"] == (1 if game["winner"] == 1 else -1)
 
 
+@pytest.mark.parametrize("away1,away2,crawford,state", [
+    (5, 3, False, ["0", "1"]), (3, 1, True, ["0", "0"]), (1, 3, True, ["0", "0"]),
+    (3, 1, False, ["1", "1"]), (1, 1, False, ["1", "1"]),
+])
+def test_gnubg_receives_the_match_score_and_crawford_state(gnubg_cli, away1, away2, crawford, state):
+    policy = GnuBgPolicy("1ply", gnubg_cli)
+    output = policy._hint(STARTING_BOARD, 1, "centered", (6, 4), away1=away1, away2=away2, is_crawford=crawford)
+    fields = next(line for line in reversed(output.splitlines()) if line.startswith("board:")).split(":")
+    length = max(away1, away2)
+    assert fields[3:6] == [str(length), str(length - away1), str(length - away2)]
+    assert fields[51:53] == state
+
+
+def test_gnubg_match_cube_decisions_use_the_score(gnubg_cli):
+    policy = GnuBgPolicy("1ply", gnubg_cli)
+    # Trailing 1-away post-Crawford, the opening position is already a double.
+    assert policy.cube_action(STARTING_BOARD, away1=3, away2=1, is_crawford=False).should_double
+    assert not policy.cube_action(STARTING_BOARD, away1=3, away2=3, is_crawford=False).should_double
+    owned = policy._hint(STARTING_BOARD, 2, "opponent", (3, 1), away1=4, away2=7, max_cube_value=1024)
+    assert "Cubeful 0-ply" in owned
+
+
+def test_gnubg_plays_matches_from_the_middle(gnubg_cli):
+    result = run_head_to_head(bot_b="gnubg", player_b="1P", games=2, workers=1, seed=8, gnubg_cli=gnubg_cli,
+                              match_length=4, start_scores=(3, 2), is_crawford=False)
+    assert [match["start_scores"] for match in result["games"]] == [[3, 2], [2, 3]]
+    for match in result["games"]:
+        assert max(match["final_scores"]) == 4
+        assert match["raw_points"] == (1 if match["winner"] == 1 else -1)
+
+
 class _FirstLegalPolicy:
     """Stand-in for an injected GNUbg engine: first legal play, never doubles."""
 

@@ -41,11 +41,24 @@ the top move in a full ranking. To replay the earlier selection policy,
 use `GameConfig(fast_selector=False)`. Matches always use score-aware
 `checker_play`. Neither setting changes cube decisions.
 
-Matches start at 0-0, use score-aware evaluations, disable Jacoby, apply Crawford
+Matches use score-aware evaluations, disable Jacoby, apply Crawford
 once (including the one-point match), and resume doubling after Crawford.
 Scores cap at the match target, while each game retains raw `points` separately
-from `points_awarded`. Low-level `GameConfig` can supply a game's match context;
-the complete-match driver currently starts at 0-0.
+from `points_awarded`. Policies are asked about the cube only when doubling can
+matter at the score. A dead cube leaves the turn's `cube_action` as `None`.
+
+Matches start at 0-0 by default. To start in the middle, describe the first
+game with `config`: the match length and score, and optionally a board, its
+first dice and the cube.
+
+```python
+match = simulate_match(seed=42, players=players, config=GameConfig(
+    match_length=7, score1=4, score2=2, start_board=tuple(board), first_roll=(3, 1)))
+```
+
+`score1` and `score2` belong to players 1 and 2, whoever is on roll. Set
+`is_crawford=True` if the first game is the Crawford game. Otherwise a start
+with a player at match point is post-Crawford.
 
 For Stage 13 or Stage 14 unlimited games, `GameConfig(gammonless=True)` ignores Jacoby
 and records every win as a single at the final cube. Use `beaver=True` to
