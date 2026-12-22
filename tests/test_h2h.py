@@ -290,7 +290,11 @@ def test_match_can_start_from_a_score_board_and_roll(monkeypatch, start_scores, 
         assert first["is_crawford"] is bool(crawford)
         assert match["start_player"] == (supplied if perspective == "on_roll" else 3 - supplied)
         assert first["winner"] == 3 - supplied
-        assert first["rolls"] == (2 if perspective == "on_roll" else 1)
+        # After the Crawford game the trailer risks nothing by doubling, so it doubles before
+        # its winning roll. The leader passes, and the game ends one roll sooner for the same point.
+        doubled_out = crawford is False
+        assert first["termination"] == ("pass" if doubled_out else "bearoff")
+        assert first["rolls"] == (2 if perspective == "on_roll" else 1) - doubled_out
         if first_roll:
             assert match["first_roll"] == list(first_roll)
         assert first["luck_points"] == pytest.approx(0, abs=1e-6)   # Every roll loses this game.
