@@ -245,8 +245,10 @@ def validate_shard(tx, items, max_cube=64, match_length=0):
                 and cube["cube_b"] == code, "cube position/owner mismatch")
         if it["kind"] == "cube":
             # XG also writes 2 for a positive double recommendation and -1
-            # for too-good/no-double. -100 is the unanalysed sentinel.
-            require(cube["double"] == 0 and cube["flag_double"] in (-1, 0, 1, 2)
+            # for too-good/no-double. In a match it writes 3 for a double that
+            # risks nothing because losing already costs the match, as after
+            # the Crawford game. -100 is the unanalysed sentinel.
+            require(cube["double"] == 0 and cube["flag_double"] in (-1, 0, 1, 2, 3)
                     and cube["level"] >= 0 and cube["analyze_c"] >= 0,
                     "cube analysis is incomplete")
             da = cube_off + xf._CUBE_DOUBLE_ACTION

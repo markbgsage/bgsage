@@ -253,7 +253,7 @@ def _analyzed(tx, contexts):
             pack_into("<5i", tx, data + 32, away1, away2, cube, owner, 0)
             pack_into("<h", tx, data + 52, crawford)
             pack_into("<i", tx, data + xf._DA_LEVEL, 1)
-            pack_into("<h", tx, data + xf._DA_FLAG_DOUBLE, 1)
+            pack_into("<h", tx, data + xf._DA_FLAG_DOUBLE, 3 if away2 <= cube else 1)
             pack_into("<3f", tx, data + xf._DA_EQU_ND, 0.1, 0.2, 1.0)
             for offset in (xf._DA_EVAL, xf._DA_EVAL_DT):
                 pack_into("<7f", tx, data + offset, *even)
@@ -281,7 +281,11 @@ def test_match_shard_writes_and_checks_each_positions_score(tmp_path):
         (0, 3, False), (2, 4, False), (4, 1, True), (4, 4, False)]
 
     contexts = [(5, 2, 2, -1, 0), (3, 1, 1, 0, 0), (1, 4, 1, 0, 1), (1, 1, 1, 0, 0)]
-    _xg_shard.validate_shard(_analyzed(tx, contexts), items, match_length=5)
+    analyzed = xf.XgArchive.load(out)
+    analyzed.set("temp.xg", _analyzed(tx, contexts))
+    analyzed.save(out)
+    double = _xg_shard.harvest(out, items, match_length=5)[1]
+    assert double["should_double"] and double["should_take"]
     for index, wrong in ((0, (2, 5, 2, -1, 0)), (1, (3, 3, 1, 0, 0)), (2, (1, 4, 1, 0, 0))):
         changed = contexts[:index] + [wrong] + contexts[index + 1:]
         with pytest.raises(_xg_shard.IncompleteAnalysis, match="game state"):
