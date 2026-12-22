@@ -273,6 +273,8 @@ def build_rp78_plan(n_shards: int = 720, per_shard: int = 32, seed: int = 202612
     rare_regs = (14, 15, 16, 17, 18, 19, 20, 5, 6, 11, 12, 13)
     rare_mask = np.isin(base_reg20, rare_regs)
     rare_idx = np.nonzero(rare_mask)[0]
+    # Wrong: 0 is a contact regime. Races are tagged -1, and only sib_* has any.
+    # Fix before generating again: experiments/s13_race_chances.
     race_idx = np.nonzero(base_reg20 == 0)[0]
     other_idx = np.nonzero((base_reg20 > 0) & (~rare_mask))[0]
 

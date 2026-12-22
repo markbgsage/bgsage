@@ -427,15 +427,43 @@ def test_stage13_doubles_when_a_loss_already_costs_the_match(level, board, cube)
     assert cd.optimal_equity == cd.equity_dt
 
 
-@pytest.mark.parametrize("level", ["1ply", "3ply"])
+@pytest.mark.parametrize("level", ["1ply", "2ply", "3ply", "4ply", "truncated1", "rollout"])
 def test_stage13_can_still_be_too_good_to_double_after_crawford(level):
     # Four checkers closed out: at 2-away an undoubled gammon wins the match,
     # and a pass gives up most of it.
     board = [4, 2, 2, 2, 3, 3, 3, 0, 0, 0, 0, 0, -5, -5, 0, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0, 0]
-    cd = BgBotAnalyzer(eval_level=level, parallel_threads=4).cube_action(board, away1=2, away2=1)
-    assert cd.equity_dt >= cd.equity_nd > 1.5
+    kwargs = {"n_trials": 36} if level == "rollout" else {}
+    cd = BgBotAnalyzer(eval_level=level, parallel_threads=4, **kwargs).cube_action(board, away1=2, away2=1)
+    assert cd.equity_dt >= cd.equity_nd > 2.5
     assert not cd.should_double
     assert cd.optimal_equity == cd.equity_nd
+
+
+@pytest.mark.parametrize("model", ["stage13", "stage14"])
+@pytest.mark.parametrize("level", ["1ply", "2ply", "3ply"])
+@pytest.mark.parametrize("board,chances", [
+    # Win, gammon, backgammon, gammon loss, backgammon loss from S11R3 at 4-ply.
+    ([0, 2, 0, 2, 2, 0, 3, 0, 2, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, -3, -9, 0], (0, 0, 0, .751, 0)),
+    ([0, 3, 2, 3, 0, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, -1, -3, 0, -3, -3, -3, 0, 0], (1, .474, 0, 0, 0)),
+    ([0, 1, 3, 0, -2, 0, 0, -1, -2, 0, 0, 0, -1, 0, -1, 0, 0, 0, -1, -2, -2, -2, 0, 0, -1, 0], (1, 1, .553, 0, 0)),
+    ([0, 2, 0, 2, 2, 3, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, -1, -3, 0], (0, 0, 0, 1, .700)),
+])
+def test_stage13_race_chances(model, level, board, chances):
+    from bgsage import WeightConfig
+    p = BgBotAnalyzer(weights=WeightConfig.from_model(model), eval_level=level, parallel_threads=4).cube_action(
+        board, cube_value=2, cube_owner="opponent", jacoby=False).probs
+    got = (p.win, p.gammon_win, p.backgammon_win, p.gammon_loss, p.backgammon_loss)
+    assert got == pytest.approx(chances, abs=.1)
+
+
+def test_stage13_shows_no_backgammon_when_the_stragglers_always_escape():
+    def chance(board):
+        return BgBotAnalyzer(eval_level="1ply").cube_action(board, jacoby=False).probs.backgammon_win
+    # The winner needs two more rolls, so the straggler has one: 2-1 is enough
+    # from three steps away, but not from four.
+    rest = [0] * 12 + [-2, -2, -2, -2, -2, -4, 0]
+    assert chance([0, 5, 0, 0, -1, 0, 0] + rest) == 0
+    assert chance([0, 5, 0, -1, 0, 0, 0] + rest) > 0
 
 
 @pytest.mark.parametrize("trials", [36, 100])

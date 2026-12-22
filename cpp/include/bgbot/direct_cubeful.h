@@ -9614,8 +9614,32 @@ public:
                                  dcfn_v6::CompiledCtxV6& ctx, const CubeInfo& ci,
                                  CubefulOutcomes* outcomes) const {
         if (ci.singles_only()) return gammonless_value(sum, ctx, ci, outcomes);
-        return v6_.eval_summary_for_ctx(sum, ctx, ci, dcfn_detail::outcome_structural_mask78,
-                                        dcfn_detail::owner_to_code, outcomes);
+        const float value = v6_.eval_summary_for_ctx(sum, ctx, ci, dcfn_detail::outcome_structural_mask78,
+                                                     dcfn_detail::owner_to_code, outcomes);
+        return at_least_play_on(value, sum, ci);
+    }
+
+    // When a loss already ends the match, the opponent can't use the cube, so a
+    // player who can double can also play the game out without it. The position
+    // is worth at least that. The network misses this when the player is too
+    // good to double: with the other side to roll it values the position near a
+    // pass, whatever the gammons are worth.
+    float at_least_play_on(float value, const dcfn_v6::BoardSummaryV6& sum, const CubeInfo& ci) const {
+        // Far from a pass, playing on is not the better choice. Skip the readout.
+        if (ci.is_money() || std::abs(value) < 0.8f) return value;
+        const bool roller = value > 0.0f;
+        const CubeInfo doubler = roller ? ci : flip_cube_perspective(ci);
+        if (!can_double(doubler) || !loss_ends_match(doubler)) return value;
+        // The same stake with the cube out of play. With the cube at 1 that is
+        // the Crawford game, which leads to the same scores.
+        CubeInfo held = ci;
+        if (ci.cube_value == 1) held.match.is_crawford = true;
+        else held.owner = roller ? CubeOwner::OPPONENT : CubeOwner::PLAYER;
+        CubefulOutcomes* const no_outcomes = nullptr;
+        const float play_on = v6_.eval_summary_for_ctx(
+            sum, get_compiled_ctx_v6<true>(held, false), held,
+            dcfn_detail::outcome_structural_mask78, dcfn_detail::owner_to_code, no_outcomes);
+        return roller ? std::max(value, play_on) : std::min(value, play_on);
     }
 
     void run_v6_grouped_trunks(const float* __restrict h0_stride_maxS,

@@ -718,6 +718,18 @@ inline int classify_contact_regime20_from_meta(const Board& post_b,
     return k_pair_to_head13[p16];
 }
 
+// With no contact left, true when a side to be backgammoned always gets its
+// checkers out of the winner's home board first. Every roll does at least as
+// much as 2-1, so `turns` turns supply that many ones and twos. `steps` holds
+// each checker's distance out. The winner bears off at most four per roll.
+inline bool always_escapes_backgammon(const int* steps, int n, int winner_checkers, bool winner_rolls) {
+    const int turns = (winner_checkers + 3) / 4 - (winner_rolls ? 1 : 0);
+    int twos = 0, ones = 0;
+    for (int i = 0; i < n; ++i) { twos += steps[i] / 2; ones += steps[i] % 2; }
+    if (ones > turns) return twos + ones - turns <= turns;  // a two covers a one
+    return 2 * (twos - turns) <= turns - ones;              // two ones cover a two
+}
+
 // Complete DCFN v6 encoder with full BG80 + Race14 + 20-way fine-regime one-hot & optional parent->child BG80 delta!
 inline int classify_and_encode_v6(const Board& roller_b,
                                   const Board& post_b,
@@ -769,6 +781,17 @@ inline int classify_and_encode_v6(const Board& roller_b,
     out112[6] = 0.005f * static_cast<float>(op + rp - 200);
 
     if (contact_free) {
+        // Equities keep the plain limits. Capping them here would only make
+        // different plays tie.
+        if (out_lim && (lim.max_win > 2.f || lim.max_loss > 2.f)) {
+            int theirs[15], ours[15], n_theirs = 0, n_ours = 0;
+            for (int s = 1; s <= 6; ++s) {
+                for (int k = roller_b[7 - s]; k < 0; ++k) theirs[n_theirs++] = s;
+                for (int k = roller_b[18 + s]; k > 0; --k) ours[n_ours++] = s;
+            }
+            out_lim->no_backgammon_win = always_escapes_backgammon(theirs, n_theirs, p_on, true);
+            out_lim->no_backgammon_loss = always_escapes_backgammon(ours, n_ours, o_on, false);
+        }
         if (out_front) *out_front = 0;
         if (out_raw_regime20) *out_raw_regime20 = -1;
         int pon_r = 0, oon_r = 0;
@@ -1350,6 +1373,7 @@ struct UnifiedDcfnV6 {
     bool has_ctx_res2 = false;
     bool has_deep_bg_v63 = false;
     bool has_deep_cube_v63 = false;
+    bool has_race_chances = false;    // race specialists keep their cubeless logits in columns 6..11 of the 16
     bool use_vnni = false;
     int deep_S = 160;
     int deep_B = 96;
@@ -1412,6 +1436,7 @@ struct UnifiedDcfnV6 {
         has_ctx_res2      = (h.flags & 16u) != 0;
         has_deep_bg_v63   = (h.flags & 32u) != 0;
         has_deep_cube_v63 = has_deep_bg_v63 && ((h.flags & 64u) != 0);
+        has_race_chances  = (h.flags & 128u) != 0;
         const bool is_int8_file = (h.flags & 8u) != 0;
         const bool is_fp16_file = (h.flags & 4u) != 0;
         if (!is_int8_file && !is_fp16_file) {
@@ -2022,10 +2047,12 @@ struct UnifiedDcfnV6 {
             out_cl_eq = 0.0f;
             return;
         }
-        const float* logits = sum.head_buf + G2 + E;
+        // The settlement head still reads the first six columns, for races too.
+        const bool race = sum.spec_id >= n_cont_specs && sum.spec_id < n_specs;
+        const float* logits = sum.head_buf + G2 + E + (race && has_race_chances ? CL_CLASSES : 0);
         const bool m6[CL_CLASSES] = {
-            true, sum.limits.max_win >= 1.5f, sum.limits.max_win >= 2.5f,
-            true, sum.limits.max_loss >= 1.5f, sum.limits.max_loss >= 2.5f,
+            true, sum.limits.max_win >= 1.5f, sum.limits.max_win >= 2.5f && !sum.limits.no_backgammon_win,
+            true, sum.limits.max_loss >= 1.5f, sum.limits.max_loss >= 2.5f && !sum.limits.no_backgammon_loss,
         };
         float max_l = -1e30f;
         for (int c = 0; c < CL_CLASSES; ++c) {
@@ -2345,8 +2372,8 @@ struct UnifiedDcfnV6 {
                 }
                 cctx.has_mask_cache = true;
             }
-            const int lw_i = std::clamp(static_cast<int>(sum.limits.max_win), 1, 3);
-            const int ll_i = std::clamp(static_cast<int>(sum.limits.max_loss), 1, 3);
+            const int lw_i = std::clamp(static_cast<int>(sum.limits.max_win), 1, sum.limits.no_backgammon_win ? 2 : 3);
+            const int ll_i = std::clamp(static_cast<int>(sum.limits.max_loss), 1, sum.limits.no_backgammon_loss ? 2 : 3);
             const uint8_t* mask = cctx.mask78_cache[(lw_i - 1) * 3 + (ll_i - 1)];
             float max_l = -1e30f;
             for (int c = 0; c < OUT_CLASSES; ++c) {

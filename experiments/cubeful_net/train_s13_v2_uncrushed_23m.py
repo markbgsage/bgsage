@@ -224,13 +224,15 @@ def load_rollout_dead_slice(rng: np.random.Generator, forb_v: np.ndarray, n_targ
     raw_sp = raw_sp[cl_s]
     raw_sr = raw_sr[cl_s]
 
-    idx_cb = np.nonzero((raw_br > 0) & (raw_br < 13))[0]
+    # Races are tagged -1; 0 is a contact regime. This once took 0 for race, which
+    # left the shipped race chances untrained: experiments/s13_race_chances.
+    idx_cb = np.nonzero((raw_br >= 0) & (raw_br < 13))[0]
     idx_sb = np.nonzero(raw_br >= 13)[0]
-    idx_rb = np.nonzero(raw_br == 0)[0]
+    idx_rb = np.nonzero(raw_br < 0)[0]
 
-    idx_cs = np.nonzero((raw_sr > 0) & (raw_sr < 13))[0]
+    idx_cs = np.nonzero((raw_sr >= 0) & (raw_sr < 13))[0]
     idx_ss = np.nonzero(raw_sr >= 13)[0]
-    idx_rs = np.nonzero(raw_sr == 0)[0]
+    idx_rs = np.nonzero(raw_sr < 0)[0]
 
     n_cb = min(int(n_target * 0.42), len(idx_cb))
     n_cs = min(int(n_target * 0.26), len(idx_cs))

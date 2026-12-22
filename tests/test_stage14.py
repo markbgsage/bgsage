@@ -68,12 +68,13 @@ def test_doubles_when_a_loss_already_costs_the_match(level, board, cube):
     assert cd.should_double and cd.should_take
 
 
-@pytest.mark.parametrize("level", ["1ply", "3ply"])
+@pytest.mark.parametrize("level", ["1ply", "2ply", "3ply", "4ply", "truncated1", "rollout"])
 def test_can_still_be_too_good_to_double_after_crawford(level):
     board = [4, 2, 2, 2, 3, 3, 3, 0, 0, 0, 0, 0, -5, -5, 0, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0, 0]
+    kwargs = {"n_trials": 36} if level == "rollout" else {}
     cd = BgBotAnalyzer(weights=WeightConfig.from_model("stage14"), eval_level=level,
-                       parallel_threads=4).cube_action(board, away1=2, away2=1)
-    assert cd.equity_nd > 1.5 and not cd.should_double
+                       parallel_threads=4, **kwargs).cube_action(board, away1=2, away2=1)
+    assert cd.equity_nd > 2.5 and not cd.should_double
 
 
 @pytest.mark.parametrize("gammonless", [False, True])

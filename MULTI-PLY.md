@@ -208,6 +208,13 @@ separately, so they cap ND at DT at the root and at every decision inside a
 search, and double on a tie. The roller then waits only when too good, with ND
 above DP because an undoubled gammon is worth more than a pass. Searches with
 earlier models instead always double after the Crawford game.
+
+With such a cube the player can also just play on, and the opponent can't use
+it. So the position is worth at least the same game without the cube: the
+Crawford game for a 1-cube, otherwise the cube held by the opponent. The
+network misses this when the opponent is on roll, where it expects a pass next
+turn. Stage 13 and Stage 14 therefore raise the static value to that game's
+value, for whichever player holds the free double (`at_least_play_on`).
 [Direct cube decision](cpp/include/bgbot/direct_cubeful.h)
 
 The ordinary match decision compares raw MWC first and presents all three

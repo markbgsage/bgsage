@@ -132,6 +132,8 @@ def build_dead_cube_augmentation(
     base_sf = np.load(CORPUS_DIR / "base_sf.npy", mmap_mode="r")
 
     # Prefer high-quality rollout rows (sf > 0 or race/rare specialist)
+    # Wrong: 0 is a contact regime. Races are tagged -1, and only sib_* has any.
+    # Fix before generating again: experiments/s13_race_chances.
     race_idx = np.nonzero(base_reg20 == 0)[0]
     cont_idx = np.nonzero(base_reg20 > 0)[0]
 

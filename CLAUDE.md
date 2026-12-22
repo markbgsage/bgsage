@@ -1576,7 +1576,7 @@ maximization. Final results converted to equity via `mwc2eq()`.
 **Crawford rule:** No doubling allowed. **Post-Crawford:** Leader at 1-away can't
 double; trailer should double immediately unless too good (an undoubled gammon
 is worth more than a pass). Stage 13 gets this from the equities, not a forced
-rule: see `choose_double` in `direct_cubeful.h`.
+rule: see `choose_double` and `at_least_play_on` in `direct_cubeful.h`.
 
 **Equities are always normalized:** DP = +1.0 in equity space for both money and match
 (by definition of the `mwc2eq` linear normalization). ND and DT vary by score.
@@ -2844,6 +2844,9 @@ Where to read more:
 - Backgame filtering and search-horizon cube valuation:
   `experiments/s13_horizon/README.md`; known biases:
   `experiments/s13_backgame_gap/README.md`, `experiments/s13_race_consistency/README.md`.
+- Win, gammon and backgammon chances after contact ends:
+  `experiments/s13_race_chances/README.md`. They come from readouts that `fit.py`
+  there adds to the exported file, so rerun it after exporting the network again.
 - Training and design history: `experiments/cubeful_net/`.
 - Tests: `tests/test_stage13.py`.
 - The money, 5-point match and Paskogammon benchmarks and the thirteen

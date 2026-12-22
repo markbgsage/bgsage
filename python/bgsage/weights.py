@@ -24,14 +24,15 @@ MODELS: dict[str, dict[str, Any]] = {
     "stage13": {
         # Stage 13 (THE production model since 2026-12-12) — Single-file Hard-Routed Multi-Stem AVX-VNNI
         # INT8 Direct Cubeful Engine (22.88 MB total, zero BearoffDB at runtime):
-        #   - sl_s13_cubeful.dcfn (.dcfn v6.3, flags |= 32|64: 14 standard Contact
+        #   - sl_s13_cubeful.dcfn (.dcfn v6.3, flags |= 32|64|128: 14 standard Contact
         #     FP16 NNUE stems S=160 + 2 Pure-Race FP16 NNUE stems S=128 + 6 role-
         #     asymmetric Deep-BG checker stems/trunks (specs 29..34, glob144) +
         #     6 decoupled Deep-BG 1P cube stems/trunks (specs 37..42, glob144):
         #     29 frozen standard contact + 6 deep-BG checker + 2 race + 6 deep-BG
         #     cube trunks -> Context-Factored ReGLU direct cubeful readout
         #     G=32, E=16, Rh=32 + 78-way settled cube 1..32+ x owner x pass/bearoff
-        #     x outcome simplex + read-only 6-class masked cubeless head).
+        #     x outcome simplex + read-only 6-class masked cubeless head, with
+        #     its own race readouts from experiments/s13_race_chances).
         "hidden": (160,),
         "files": ("sl_s13_cubeful.dcfn",),
         "plans": "direct_cubeful",

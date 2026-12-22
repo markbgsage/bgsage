@@ -248,6 +248,8 @@ inline float branch_correction(BranchHidden hidden, const std::array<double,9>& 
 struct OutcomeLimits {
     float max_win, max_loss;
     int player_off, opponent_off;
+    // Proved for this board, beyond the limits above. For reported chances only.
+    bool no_backgammon_win = false, no_backgammon_loss = false;
 };
 
 inline OutcomeLimits outcome_limits(const Board& board, bool race) {
