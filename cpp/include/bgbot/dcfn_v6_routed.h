@@ -28,6 +28,7 @@
 //      Prices each additional cube branch on an already-encoded board in ~55 nanoseconds!
 #pragma once
 
+#include "checker_halves.h"
 #include "dcfn_v5_funnel.h"
 
 #include <cstdint>
@@ -186,6 +187,7 @@ struct AlignedPodBuf {
 using AlignedBufU16 = AlignedPodBuf<uint16_t>;
 using AlignedBufI8  = AlignedPodBuf<int8_t>;
 using AlignedBufI32 = AlignedPodBuf<int32_t>;
+using AlignedBufI16 = AlignedPodBuf<int16_t>;
 
 inline float fp16_to_fp32_scalar(uint16_t h) {
     const uint32_t sign = static_cast<uint32_t>(h & 0x8000u) << 16;
@@ -222,40 +224,55 @@ static inline __m256 load_fp16x8(const uint16_t* p) {
 #endif
 }
 
-static inline __m256 load_fp16x8_aligned(const uint16_t* p) {
-#if defined(_MSC_VER) || defined(__F16C__)
-    return _mm256_cvtph_ps(_mm_load_si128(reinterpret_cast<const __m128i*>(p)));
-#else
-    alignas(32) float tmp[8];
-    for (int i = 0; i < 8; ++i) tmp[i] = fp16_to_fp32_scalar(p[i]);
-    return _mm256_load_ps(tmp);
+#ifdef BGBOT_DCFN_VNNI_PRAGMA
+#pragma GCC push_options
+#pragma GCC target("avx2,avxvnni")
 #endif
-}
+// Four input bytes `q + 128` for the INT8 kernels. AVX-VNNI multiplies them as they are and
+// the sums start at `neg_col_sum128`, which takes the 128s back out. Plain AVX2 multiplies |q|
+// by the weight with q's sign, which cannot saturate as both are within -127..127, and its sums
+// start at zero. The results are the same.
+template <bool UseVnni>
+struct InputQuad {
+    __m256i x, magnitude;
+
+    explicit inline InputQuad(int32_t u4) : x(_mm256_set1_epi32(u4)) {
+        if constexpr (!UseVnni) {
+            x = _mm256_xor_si256(x, _mm256_set1_epi8(-128));
+            magnitude = _mm256_abs_epi8(x);
+        }
+    }
+
+    inline __m256i add(__m256i sum, __m256i w) const {
+        if constexpr (UseVnni) {
+#if defined(_MSC_VER) || defined(__AVXVNNI__) || defined(BGBOT_DCFN_VNNI_PRAGMA)
+            return _mm256_dpbusd_avx_epi32(sum, x, w);
+#endif
+        }
+        const __m256i pairs = _mm256_maddubs_epi16(magnitude, _mm256_sign_epi8(w, x));
+        return _mm256_add_epi32(sum, _mm256_madd_epi16(pairs, _mm256_set1_epi16(1)));
+    }
+
+    static inline __m256i start(const int32_t* neg_col_sum128) {
+        if constexpr (UseVnni) return _mm256_load_si256(reinterpret_cast<const __m256i*>(neg_col_sum128));
+        return _mm256_setzero_si256();
+    }
+};
+#ifdef BGBOT_DCFN_VNNI_PRAGMA
+#pragma GCC pop_options
+#endif
 
 #ifdef BGBOT_DCFN_VNNI_PRAGMA
 #pragma GCC push_options
 #pragma GCC target("avx2,avxvnni")
 #endif
-// Bit-exact non-saturating standard-AVX2 equivalent of `_mm256_dpbusd_epi32(acc, a_u8, b_i8)`
-static inline __m256i dpbusd_avx2_exact(__m256i acc, __m256i a_u8, __m256i b_i8) {
-    const __m128i alo = _mm256_castsi256_si128(a_u8);
-    const __m128i ahi = _mm256_extracti128_si256(a_u8, 1);
-    const __m128i blo = _mm256_castsi256_si128(b_i8);
-    const __m128i bhi = _mm256_extracti128_si256(b_i8, 1);
-    const __m256i plo = _mm256_madd_epi16(_mm256_cvtepu8_epi16(alo), _mm256_cvtepi8_epi16(blo));
-    const __m256i phi = _mm256_madd_epi16(_mm256_cvtepu8_epi16(ahi), _mm256_cvtepi8_epi16(bhi));
-    const __m256i h   = _mm256_hadd_epi32(plo, phi);
-    return _mm256_add_epi32(acc, _mm256_permute4x64_epi64(h, _MM_SHUFFLE(3, 1, 2, 0)));
-}
-
+// acc += a[2i]*b[2i] + a[2i+1]*b[2i+1] in 32-bit lanes (wrapping).
 template <bool UseVnni>
-static inline __m256i dpbusd_dispatch(__m256i acc, __m256i a_u8, __m256i b_i8) {
+static inline __m256i dpwssd_dispatch(__m256i acc, __m256i a, __m256i b) {
 #if defined(_MSC_VER) || defined(__AVXVNNI__) || defined(BGBOT_DCFN_VNNI_PRAGMA)
-    if constexpr (UseVnni) {
-        return _mm256_dpbusd_avx_epi32(acc, a_u8, b_i8);
-    }
+    if constexpr (UseVnni) return _mm256_dpwssd_avx_epi32(acc, a, b);
 #endif
-    return dpbusd_avx2_exact(acc, a_u8, b_i8);
+    return _mm256_add_epi32(acc, _mm256_madd_epi16(a, b));
 }
 #ifdef BGBOT_DCFN_VNNI_PRAGMA
 #pragma GCC pop_options
@@ -289,34 +306,22 @@ static inline float quantize_row_u8_avx2(const float* __restrict x, int K, uint8
     const float scale_x = max_abs * (1.0f / 127.0f);
     const float inv_x   = 127.0f / max_abs;
     const __m256 vinv   = _mm256_set1_ps(inv_x);
-    const __m256 vlo    = _mm256_set1_ps(-127.0f);
-    const __m256 vhi    = _mm256_set1_ps(127.0f);
-    const __m256i v128  = _mm256_set1_epi32(128);
     const __m256i perm  = _mm256_setr_epi32(0, 4, 1, 5, 2, 6, 3, 7);
+    // |x| <= max_abs, so rounding lands in -127..127; flipping the sign bit adds 128.
+    const __m256i flip_sign = _mm256_set1_epi8(-128);
+    const auto quant = [&](int at) { return _mm256_cvtps_epi32(_mm256_mul_ps(_mm256_loadu_ps(x + at), vinv)); };
 
     k = 0;
     for (; k + 32 <= K; k += 32) {
-        const __m256 f0 = _mm256_min_ps(_mm256_max_ps(_mm256_mul_ps(_mm256_loadu_ps(x + k +  0), vinv), vlo), vhi);
-        const __m256 f1 = _mm256_min_ps(_mm256_max_ps(_mm256_mul_ps(_mm256_loadu_ps(x + k +  8), vinv), vlo), vhi);
-        const __m256 f2 = _mm256_min_ps(_mm256_max_ps(_mm256_mul_ps(_mm256_loadu_ps(x + k + 16), vinv), vlo), vhi);
-        const __m256 f3 = _mm256_min_ps(_mm256_max_ps(_mm256_mul_ps(_mm256_loadu_ps(x + k + 24), vinv), vlo), vhi);
-        const __m256i i0 = _mm256_add_epi32(_mm256_cvtps_epi32(f0), v128);
-        const __m256i i1 = _mm256_add_epi32(_mm256_cvtps_epi32(f1), v128);
-        const __m256i i2 = _mm256_add_epi32(_mm256_cvtps_epi32(f2), v128);
-        const __m256i i3 = _mm256_add_epi32(_mm256_cvtps_epi32(f3), v128);
-        const __m256i p16_a = _mm256_packs_epi32(i0, i1);
-        const __m256i p16_b = _mm256_packs_epi32(i2, i3);
-        const __m256i p8    = _mm256_permutevar8x32_epi32(_mm256_packus_epi16(p16_a, p16_b), perm);
-        _mm256_storeu_si256(reinterpret_cast<__m256i*>(u_out + k), p8);
+        const __m256i lo = _mm256_packs_epi32(quant(k), quant(k + 8));
+        const __m256i hi = _mm256_packs_epi32(quant(k + 16), quant(k + 24));
+        const __m256i q  = _mm256_permutevar8x32_epi32(_mm256_packs_epi16(lo, hi), perm);
+        _mm256_storeu_si256(reinterpret_cast<__m256i*>(u_out + k), _mm256_xor_si256(q, flip_sign));
     }
     for (; k < K; k += 16) {
-        const __m256 f0 = _mm256_min_ps(_mm256_max_ps(_mm256_mul_ps(_mm256_loadu_ps(x + k + 0), vinv), vlo), vhi);
-        const __m256 f1 = _mm256_min_ps(_mm256_max_ps(_mm256_mul_ps(_mm256_loadu_ps(x + k + 8), vinv), vlo), vhi);
-        const __m256i i0 = _mm256_add_epi32(_mm256_cvtps_epi32(f0), v128);
-        const __m256i i1 = _mm256_add_epi32(_mm256_cvtps_epi32(f1), v128);
-        const __m256i p16 = _mm256_packs_epi32(i0, i1);
-        const __m256i p8  = _mm256_permutevar8x32_epi32(_mm256_packus_epi16(p16, p16), perm);
-        _mm_storeu_si128(reinterpret_cast<__m128i*>(u_out + k), _mm256_castsi256_si128(p8));
+        const __m256i lo = _mm256_packs_epi32(quant(k), quant(k + 8));
+        const __m256i q  = _mm256_permutevar8x32_epi32(_mm256_packs_epi16(lo, lo), perm);
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(u_out + k), _mm256_castsi256_si128(_mm256_xor_si256(q, flip_sign)));
     }
     return scale_x;
 }
@@ -374,7 +379,9 @@ struct PackedLinearInt8 {
         for (int m = 0; m < M; ++m) {
             int32_t csum = 0;
             for (int k = 0; k < K; ++k) {
-                csum += static_cast<int32_t>(w_km_i8[static_cast<size_t>(k) * M + m]);
+                const int32_t w = w_km_i8[static_cast<size_t>(k) * M + m];
+                if (w == -128) throw std::runtime_error("PackedLinearInt8 requires weights within -127..127");
+                csum += w;
             }
             neg_col_sum128.ptr[m] = -128 * csum;
         }
@@ -430,181 +437,64 @@ static constexpr int k_spec35_to_h20[35] = {
     19, 19  // 33=massive_frontrunner, 34=massive_backgamer
 };
 
-// Exact O(1) asymmetric role classifier for deep backgames (`h20 in {17, 18, 19}`) in roller's frame (`roller_b`):
-//   role = 0: escaper (containment) / trapped runner (snake) / front-runner (massive)
-//   role = 1: container (containment) / prime-holder (snake) / backgamer (massive)
-// Matches `neural_net.cpp` (`p2_is_escaper`, `p1_holds_snake`, `p1_has_massive_structure`) bit-for-bit!
-inline int classify_deep_bg_role_fast(const Board& roller_b,
-                                      const Board& post_b,
-                                      int h20,
-                                      int rp,
-                                      int op)
-{
-    auto p2_escaper = [](const Board& b) -> bool {
-        int on_board = b[0];
-        for (int i = 1; i <= 24; ++i) if (b[i] < 0) on_board -= b[i];
-        if (15 - on_board < CONTAINMENT_E_OFF_MIN) return false;
-        int p1_max = -1;
-        for (int i = 1; i <= 25; ++i) if (b[i] > 0) p1_max = i;
-        int stragglers = (p1_max > 0) ? b[0] : 0;
-        for (int i = 1; i <= 18; ++i)
-            if (b[i] < 0 && p1_max > i) stragglers -= b[i];
-        return stragglers >= 1 && stragglers <= CONTAINMENT_STRAGGLERS_MAX;
-    };
-    auto p1_snake = [](const Board& b) -> bool {
-        int run = 0, best = 0, best_lo = 25;
-        for (int i = 13; i <= 24; ++i) {
-            run = (b[i] >= 2) ? run + 1 : 0;
-            if (run > best) { best = run; best_lo = i - run + 1; }
-        }
-        if (best < SNAKE_PRIME_MIN_POINTS) return false;
-        int straggler = b[0];
-        for (int i = 1; i < best_lo; ++i) if (b[i] < 0) straggler -= b[i];
-        if (straggler < 1) return false;
-        int home = 0;
-        for (int i = 19; i <= 24; ++i) if (b[i] < 0) home -= b[i];
-        return home >= SNAKE_MIN_HOME;
-    };
-    auto p1_massive = [](const Board& b) -> bool {
-        int anchors = 0, back = b[25];
-        for (int i = 19; i <= 24; ++i) {
-            if (b[i] >= 2) ++anchors;
-            if (b[i] > 0) back += b[i];
-        }
-        return anchors >= MASSIVE_MIN_ANCHORS && (anchors >= MASSIVE_ALT_ANCHORS || back >= MASSIVE_BACK_MIN);
-    };
-
+// Which side of a deep backgame (`h20 in {17, 18, 19}`) is on roll:
+//   0: escaper (containment) / trapped runner (snake) / front-runner (massive)
+//   1: container (containment) / prime-holder (snake) / backgamer (massive)
+inline int deep_bg_role(const CheckerHalf& roller, const CheckerHalf& other, int h20) {
+    bool ours, theirs;
     if (h20 == 17) {
-        const bool roller_esc = p2_escaper(post_b);
-        const bool opp_esc = p2_escaper(roller_b);
-        if (opp_esc && !roller_esc) return 1; // container
-        if (roller_esc && !opp_esc) return 0; // escaper
-        return (rp > op) ? 1 : 0;
+        ours = is_containment_escaper(other, roller);
+        theirs = is_containment_escaper(roller, other);
+    } else if (h20 == 18) {
+        ours = holds_snake(roller, other);
+        theirs = holds_snake(other, roller);
+    } else {
+        ours = roller.pips > other.pips && has_massive_structure(roller);
+        theirs = other.pips > roller.pips && has_massive_structure(other);
     }
-    if (h20 == 18) {
-        const bool roller_snk = p1_snake(roller_b);
-        const bool opp_snk = p1_snake(post_b);
-        if (roller_snk && !opp_snk) return 1; // snake_holder
-        if (opp_snk && !roller_snk) return 0; // snake_trapped
-        return (rp > op) ? 1 : 0;
-    }
-    if (h20 == 19) {
-        const bool roller_bg = (rp > op) && p1_massive(roller_b);
-        const bool opp_bg = (op > rp) && p1_massive(post_b);
-        if (roller_bg && !opp_bg) return 1;   // massive_backgamer
-        if (opp_bg && !roller_bg) return 0;   // massive_frontrunner
-        return (rp > op) ? 1 : 0;
-    }
-    return 0;
+    return ours != theirs ? ours : roller.pips > other.pips;
 }
 
-// 32 O(1) deep-backgame tactical features computed ONLY for specs 29..34 (0 ns on normal play!)
-inline void compute_deep_bg_extra32(const Board& rb, int true_h20, float* __restrict out32) {
-    int p_outer_pips = 0, o_outer_pips = 0;
-    int p_home_spares = 0, o_home_spares = 0;
-    int p_outer_spares = 0, o_outer_spares = 0;
-    int p_buried = 0, o_buried = 0;
-    int p_opp_anc = 0, o_opp_anc = 0;
-    int p_deep_back = rb[25], o_deep_back = rb[0];
-    int p_on = rb[25], o_on = rb[0];
-    int p_home_pts = 0, o_home_pts = 0;
-
-    for (int pt = 1; pt <= 24; ++pt) {
-        const int v = rb[pt];
-        if (v > 0) {
-            p_on += v;
-            if (pt <= 2) p_buried += v;
-            if (pt >= 3 && pt <= 6 && v > 2) p_home_spares += (v - 2);
-            if (pt <= 6 && v >= 2) ++p_home_pts;
-            if (pt >= 7 && pt <= 18) {
-                p_outer_pips += v * pt;
-                p_outer_spares += (v >= 2) ? (v - 2) : v;
-            }
-            if (pt >= 19) {
-                p_deep_back += v;
-                if (v >= 2) ++p_opp_anc;
-            }
-        } else if (v < 0) {
-            const int av = -v;
-            const int opt = 25 - pt;
-            o_on += av;
-            if (opt <= 2) o_buried += av;
-            if (opt >= 3 && opt <= 6 && av > 2) o_home_spares += (av - 2);
-            if (opt <= 6 && av >= 2) ++o_home_pts;
-            if (opt >= 7 && opt <= 18) {
-                o_outer_pips += av * opt;
-                o_outer_spares += (av >= 2) ? (av - 2) : av;
-            }
-            if (opt >= 19) {
-                o_deep_back += av;
-                if (av >= 2) ++o_opp_anc;
-            }
-        }
+// 32 tactical features of the deep-backgame stems (specs 29..34). The two sides
+// alternate, the roller first.
+inline void compute_deep_bg_extra32(const CheckerHalf& roller, const CheckerHalf& other, int true_h20,
+                                    float* __restrict out32) {
+    using halves_detail::popcount;
+    float runway[2];
+    int outer_spares[2], home_spares[2];
+    for (int side = 0; side < 2; ++side) {
+        const CheckerHalf& h = side ? other : roller;
+        const CheckerHalf& enemy = side ? roller : other;
+        int outer_pips = 0, outer = 0;
+        for (int i = 6; i < 18; ++i) { outer += h.n[i]; outer_pips += h.n[i] * (i + 1); }
+        outer_spares[side] = outer - 2 * popcount(h.made & 0x3ffc0u);
+        home_spares[side] = 0;
+        for (int i = 2; i < 6; ++i) home_spares[side] += std::max(h.n[i] - 2, 0);
+        const int buried = h.n[0] + h.n[1];
+        int longest = 0;
+        for (uint32_t m = h.made; m; m &= m >> 1) ++longest;
+        // The other side's prime is scanned from the roller's end of the board.
+        const auto prime = far_prime(h);
+        const int low = side ? prime.last_low : prime.low;
+        const bool long_prime = prime.length >= 4;
+        runway[side] = std::clamp(static_cast<float>(outer_pips + 6 * home_spares[side] - 4 * buried) / 120.0f, -1.0f, 2.5f);
+        out32[0 + side] = std::min(2.0f, static_cast<float>(outer_pips) / 150.0f);
+        out32[2 + side] = static_cast<float>(home_spares[side]) / 10.0f;
+        out32[4 + side] = static_cast<float>(outer_spares[side]) / 10.0f;
+        out32[6 + side] = static_cast<float>(buried) / 10.0f;
+        out32[8 + side] = runway[side];
+        out32[13 + side] = static_cast<float>(prime.length) / 6.0f;
+        out32[15 + side] = static_cast<float>(longest) / 6.0f;
+        out32[17 + side] = long_prime ? static_cast<float>(low) / 24.0f : 0.0f;
+        out32[20 - side] = long_prime ? static_cast<float>(checkers_from(enemy, 25 - low)) / 6.0f : 0.0f;
+        out32[21 + side] = static_cast<float>(popcount(h.made >> 18)) / 4.0f;
+        out32[23 + side] = static_cast<float>(h.back) / 10.0f;
+        out32[25 + side] = static_cast<float>(15 - h.on) / 15.0f;
+        out32[27 + side] = static_cast<float>(popcount(h.made & 0x3fu)) / 6.0f;
     }
-
-    int p_far_len = 0, p_far_lo = 25, o_far_len = 0, o_far_hi = 0;
-    int p_any_len = 0, o_any_len = 0;
-    int r_pf = 0, r_of = 0, r_pa = 0, r_oa = 0;
-    for (int pt = 1; pt <= 24; ++pt) {
-        const bool pm = (rb[pt] >= 2);
-        const bool om = (rb[pt] <= -2);
-        r_pa = pm ? (r_pa + 1) : 0;
-        if (r_pa > p_any_len) p_any_len = r_pa;
-        r_oa = om ? (r_oa + 1) : 0;
-        if (r_oa > o_any_len) o_any_len = r_oa;
-        if (pt >= 13) {
-            r_pf = pm ? (r_pf + 1) : 0;
-            if (r_pf > p_far_len) { p_far_len = r_pf; p_far_lo = pt - r_pf + 1; }
-        }
-        if (pt <= 12) {
-            r_of = om ? (r_of + 1) : 0;
-            if (r_of > o_far_len) { o_far_len = r_of; o_far_hi = pt; }
-        }
-    }
-    int o_trapped_behind_p = (p_far_len >= 4) ? rb[0] : 0;
-    if (p_far_len >= 4) {
-        for (int pt = 1; pt < p_far_lo; ++pt) if (rb[pt] < 0) o_trapped_behind_p -= rb[pt];
-    }
-    int p_trapped_behind_o = (o_far_len >= 4) ? rb[25] : 0;
-    if (o_far_len >= 4) {
-        for (int pt = o_far_hi + 1; pt <= 24; ++pt) if (rb[pt] > 0) p_trapped_behind_o += rb[pt];
-    }
-
-    const float p_runway = std::clamp(static_cast<float>(p_outer_pips + 6 * p_home_spares - 4 * p_buried) / 120.0f, -1.0f, 2.5f);
-    const float o_runway = std::clamp(static_cast<float>(o_outer_pips + 6 * o_home_spares - 4 * o_buried) / 120.0f, -1.0f, 2.5f);
-
-    out32[0]  = std::min(2.0f, static_cast<float>(p_outer_pips) / 150.0f);
-    out32[1]  = std::min(2.0f, static_cast<float>(o_outer_pips) / 150.0f);
-    out32[2]  = static_cast<float>(p_home_spares) / 10.0f;
-    out32[3]  = static_cast<float>(o_home_spares) / 10.0f;
-    out32[4]  = static_cast<float>(p_outer_spares) / 10.0f;
-    out32[5]  = static_cast<float>(o_outer_spares) / 10.0f;
-    out32[6]  = static_cast<float>(p_buried) / 10.0f;
-    out32[7]  = static_cast<float>(o_buried) / 10.0f;
-    out32[8]  = p_runway;
-    out32[9]  = o_runway;
-    out32[10] = p_runway - o_runway;
-    out32[11] = (p_outer_spares == 0 && p_home_spares <= 2) ? 1.0f : 0.0f;
-    out32[12] = (o_outer_spares == 0 && o_home_spares <= 2) ? 1.0f : 0.0f;
-    out32[13] = static_cast<float>(p_far_len) / 6.0f;
-    out32[14] = static_cast<float>(o_far_len) / 6.0f;
-    out32[15] = static_cast<float>(p_any_len) / 6.0f;
-    out32[16] = static_cast<float>(o_any_len) / 6.0f;
-    out32[17] = (p_far_len >= 4) ? (static_cast<float>(p_far_lo) / 24.0f) : 0.0f;
-    out32[18] = (o_far_len >= 4) ? (static_cast<float>(25 - o_far_hi) / 24.0f) : 0.0f;
-    out32[19] = static_cast<float>(p_trapped_behind_o) / 6.0f;
-    out32[20] = static_cast<float>(o_trapped_behind_p) / 6.0f;
-    out32[21] = static_cast<float>(p_opp_anc) / 4.0f;
-    out32[22] = static_cast<float>(o_opp_anc) / 4.0f;
-    out32[23] = static_cast<float>(p_deep_back) / 10.0f;
-    out32[24] = static_cast<float>(o_deep_back) / 10.0f;
-    out32[25] = static_cast<float>(std::clamp(15 - p_on, 0, 15)) / 15.0f;
-    out32[26] = static_cast<float>(std::clamp(15 - o_on, 0, 15)) / 15.0f;
-    out32[27] = static_cast<float>(p_home_pts) / 6.0f;
-    out32[28] = static_cast<float>(o_home_pts) / 6.0f;
-    out32[29] = (true_h20 == 17) ? 1.0f : 0.0f;
-    out32[30] = (true_h20 == 18) ? 1.0f : 0.0f;
-    out32[31] = (true_h20 == 19) ? 1.0f : 0.0f;
+    out32[10] = runway[0] - runway[1];
+    for (int side = 0; side < 2; ++side) out32[11 + side] = outer_spares[side] == 0 && home_spares[side] <= 2 ? 1.0f : 0.0f;
+    for (int k = 0; k < 3; ++k) out32[29 + k] = true_h20 == 17 + k ? 1.0f : 0.0f;
 }
 
 inline int map_contact20_to_spec(int h20, int n_cont_specs, bool race_lead = false, bool early_stage = false, int deep_role = 0) {
@@ -679,192 +569,139 @@ inline int map_contact20_to_spec(int h20, int n_cont_specs, bool race_lead = fal
     return std::clamp((c20 * n_cont_specs) / 20, 0, n_cont_specs - 1);
 }
 
-// Fast O(1) contact regime classifier reusing precomputed ContactAux56Meta masks & pips (zero redundant board scan!)
-inline int classify_contact_regime20_from_meta(const Board& post_b,
-                                               const Board& roller_b,
-                                               const ContactAux56Meta& st)
-{
-    const uint32_t p_made = st.p_made;
-    const uint32_t o_made = st.o_made_in_p_view;
-    const uint32_t pm12 = p_made >> 12;
-    const uint32_t om12 = o_made & 0xFFFu;
-    const uint32_t pm2 = pm12 & (pm12 >> 1);
-    const uint32_t om2 = om12 & (om12 >> 1);
-    if (((pm2 & (pm2 >> 2)) != 0 || (om2 & (om2 >> 2)) != 0) && snake_category(post_b))
-        return 18;
-    if (((15 - st.o_on) >= CONTAINMENT_E_OFF_MIN || (15 - st.p_on) >= CONTAINMENT_E_OFF_MIN) &&
-        containment_category(post_b))
-        return 17;
-
-    const int p_opp_anc = hnfl_detail::popcnt32(p_made >> 18);
-    const int o_opp_anc = hnfl_detail::popcnt32(o_made & 0x3Fu);
-    if ((p_opp_anc >= 2 && st.p_pips > st.o_pips) || (o_opp_anc >= 2 && st.o_pips > st.p_pips)) {
-        if (massive_category(post_b)) return 19;
-        const auto cat = backgame_category(post_b);
-        if (cat != BackgameCategory::NONE) return 13 + static_cast<int>(cat);
-        if (backgame_phase(post_b) == BackgamePhase::EARLY_CONTAINMENT) return 16;
-    }
-
-    const auto pgp = hnfl_detail::classify_contact_game_plan_fast(post_b, st.p_on, st.o_on, st.p_pips, st.o_pips, p_made, o_made);
-    const auto ogp = hnfl_detail::classify_contact_game_plan_fast(
-        roller_b, st.o_on, st.p_on, st.o_pips, st.p_pips, hnfl_detail::reverse24(o_made), hnfl_detail::reverse24(p_made));
-    const int p16 = std::clamp(game_plan_pair_index(pgp, ogp), 0, 15);
-    static constexpr int k_pair_to_head13[16] = {
-        0, 1, 2, 3,
-        4, 5, 6, 7,
-        8, 9, 10, 10,
-        11, 12, 10, 10
+// Fourteen pure-race globals: compute_race6_globals() and compute_race_extra8_v4().
+inline void encode_race14(const CheckerHalf& p, const CheckerHalf& o, float* __restrict out14) {
+    using halves_detail::Weights;
+    // Squared points, split into two bytes.
+    static constexpr auto split_squares = [](int divisor, bool high) {
+        Weights w{};
+        for (int i = 0; i < 25; ++i) {
+            const int square = (i + 1) * (i + 1);
+            w[i] = static_cast<int8_t>(high ? square / divisor : square % divisor);
+        }
+        return w;
     };
-    return k_pair_to_head13[p16];
+    static constexpr Weights squares_low = split_squares(64, false), squares_high = split_squares(64, true);
+    const auto moment = [](const CheckerHalf& h) {
+        if (h.on <= 0) return 0.0f;
+        const int squares = halves_detail::dot(h, squares_low) + 64 * halves_detail::dot(h, squares_high);
+        return static_cast<float>(squares) - static_cast<float>(h.pips * h.pips) / static_cast<float>(h.on);
+    };
+    out14[0] = static_cast<float>(p.pips) * (1.0f / 200.0f);
+    out14[1] = static_cast<float>(o.pips) * (1.0f / 200.0f);
+    out14[2] = static_cast<float>(o.pips - p.pips) * (1.0f / 100.0f);
+    out14[3] = static_cast<float>(o.pips - p.pips) / static_cast<float>(p.pips + o.pips + 10);
+    out14[4] = moment(p) * (1.0f / 400.0f);
+    out14[5] = moment(o) * (1.0f / 400.0f);
+    out14[6] = static_cast<float>(15 - p.on) * (1.0f / 15.0f);
+    out14[7] = static_cast<float>(15 - o.on) * (1.0f / 15.0f);
+    out14[8] = static_cast<float>((o.on + 1) / 2 - (p.on + 1) / 2) * 0.25f;
+    out14[9] = (p.on & 1) ? 0.5f : -0.5f;
+    out14[10] = (o.on & 1) ? 0.5f : -0.5f;
+    out14[11] = static_cast<float>(halves_detail::top_point(p.occupied)) * (1.0f / 12.0f);
+    out14[12] = static_cast<float>(halves_detail::top_point(o.occupied)) * (1.0f / 12.0f);
+    out14[13] = static_cast<float>((o.on - o.home) - (p.on - p.home)) * (1.0f / 15.0f);
+}
+
+// No checker of either side has one of the other's still to pass.
+inline bool contact_free(const CheckerHalves& halves) {
+    const auto rear = [](const CheckerHalf& h) { return h.bar() ? 25 : halves_detail::top_point(h.occupied); };
+    return rear(halves.player) + rear(halves.opponent) < 25;
+}
+
+inline int race_spec(const CheckerHalves& halves, int n_cont_specs, int n_race_specs) {
+    if (n_race_specs <= 1) return n_cont_specs;
+    return std::max(halves.player.pips, halves.opponent.pips) <= 70 ? n_cont_specs : n_cont_specs + 1;
+}
+
+inline int contact_spec(const CheckerHalves& halves, int h20, int n_cont_specs) {
+    const CheckerHalf& mover = halves.player;
+    const CheckerHalf& roller = halves.opponent;
+    const int role = (n_cont_specs == 35 && h20 >= 17) ? deep_bg_role(roller, mover, h20) : 0;
+    return map_contact20_to_spec(h20, n_cont_specs, mover.pips >= roller.pips, mover.pips + roller.pips >= 215, role);
 }
 
 // With no contact left, true when a side to be backgammoned always gets its
 // checkers out of the winner's home board first. Every roll does at least as
-// much as 2-1, so `turns` turns supply that many ones and twos. `steps` holds
-// each checker's distance out. The winner bears off at most four per roll.
-inline bool always_escapes_backgammon(const int* steps, int n, int winner_checkers, bool winner_rolls) {
+// much as 2-1, so `turns` turns supply that many ones and twos. A checker on the
+// loser's point 18 + s is s steps from out. The winner bears off at most four per roll.
+inline bool always_escapes_backgammon(const CheckerHalf& loser, int winner_checkers, bool winner_rolls) {
     const int turns = (winner_checkers + 3) / 4 - (winner_rolls ? 1 : 0);
     int twos = 0, ones = 0;
-    for (int i = 0; i < n; ++i) { twos += steps[i] / 2; ones += steps[i] % 2; }
+    for (int s = 1; s <= 6; ++s) { twos += loser.n[17 + s] * (s / 2); ones += loser.n[17 + s] * (s % 2); }
     if (ones > turns) return twos + ones - turns <= turns;  // a two covers a one
     return 2 * (twos - turns) <= turns - ones;              // two ones cover a two
 }
 
-// Complete DCFN v6 encoder with full BG80 + Race14 + 20-way fine-regime one-hot & optional parent->child BG80 delta!
-inline int classify_and_encode_v6(const Board& roller_b,
-                                  const Board& post_b,
+// Routes the board left by the mover (`halves.player`; the opponent is on roll) to its
+// specialist and writes the stem's globals: CONT_GLOB_DIM floats for a contact
+// position, DEEP_GLOB_DIM for specs 29..34 and RACE_GLOB_DIM for a pure race.
+// `pinned` fixes the regime (0..19) or, from 100, the specialist.
+inline int classify_and_encode_v6(const CheckerHalves& halves,
                                   bool& out_contact_free,
-                                  float* __restrict out112,
+                                  float* __restrict glob,
                                   ridge_detail::OutcomeLimits* out_lim = nullptr,
                                   int n_cont_specs = 8,
                                   int n_race_specs = 2,
-                                  const Board* mover_base = nullptr,
-                                  const float* saved_aux80 = nullptr,
-                                  int base_front = 0,
-                                  int* out_front = nullptr,
-                                  int pinned_cont_regime20 = -1,
-                                  int* out_raw_regime20 = nullptr)
+                                  int pinned = -1,
+                                  int* out_regime20 = nullptr)
 {
-    std::memset(out112, 0, CONT_GLOB_DIM * sizeof(float));
-    int p_on = roller_b[25];
-    int o_on = roller_b[0];
-    int rp = p_on * 25;
-    int op = o_on * 25;
-    int max_p_pt = (p_on > 0) ? 25 : 0;
-    int min_o_pt = (o_on > 0) ? 0 : 25;
-
-    for (int pt = 1; pt <= 24; ++pt) {
-        const int v = roller_b[pt];
-        if (v > 0) {
-            p_on += v;
-            rp += v * pt;
-            if (pt > max_p_pt) max_p_pt = pt;
-        } else if (v < 0) {
-            const int av = -v;
-            o_on += av;
-            op += av * (25 - pt);
-            if (pt < min_o_pt) min_o_pt = pt;
-        }
-    }
-
-    const bool contact_free = (max_p_pt < min_o_pt);
-    out_contact_free = contact_free;
-    const auto lim = ridge_detail::outcome_limits(roller_b, contact_free);
-    if (out_lim) *out_lim = lim;
-
-    out112[0] = contact_free ? 1.0f : 0.0f;
-    out112[1] = (p_on & 1) ? 1.0f : 0.0f;
-    out112[2] = (o_on & 1) ? 1.0f : 0.0f;
-    out112[3] = 0.5f * (lim.max_win - 1.0f);
-    out112[4] = 0.5f * (lim.max_loss - 1.0f);
-    out112[5] = 0.01f * static_cast<float>(op - rp);
-    out112[6] = 0.005f * static_cast<float>(op + rp - 200);
-
-    if (contact_free) {
+    const CheckerHalf& mover = halves.player;
+    const CheckerHalf& roller = halves.opponent;
+    const bool race = out_contact_free = contact_free(halves);
+    ridge_detail::OutcomeLimits lim{};
+    lim.player_off = 15 - roller.on;
+    lim.opponent_off = 15 - mover.on;
+    lim.max_win = lim.opponent_off ? 1.f : (race && !mover.back ? 2.f : 3.f);
+    lim.max_loss = lim.player_off ? 1.f : (race && !roller.back ? 2.f : 3.f);
+    if (out_lim) {
+        *out_lim = lim;
         // Equities keep the plain limits. Capping them here would only make
         // different plays tie.
-        if (out_lim && (lim.max_win > 2.f || lim.max_loss > 2.f)) {
-            int theirs[15], ours[15], n_theirs = 0, n_ours = 0;
-            for (int s = 1; s <= 6; ++s) {
-                for (int k = roller_b[7 - s]; k < 0; ++k) theirs[n_theirs++] = s;
-                for (int k = roller_b[18 + s]; k > 0; --k) ours[n_ours++] = s;
-            }
-            out_lim->no_backgammon_win = always_escapes_backgammon(theirs, n_theirs, p_on, true);
-            out_lim->no_backgammon_loss = always_escapes_backgammon(ours, n_ours, o_on, false);
+        if (race && (lim.max_win > 2.f || lim.max_loss > 2.f)) {
+            out_lim->no_backgammon_win = always_escapes_backgammon(mover, roller.on, true);
+            out_lim->no_backgammon_loss = always_escapes_backgammon(roller, mover.on, false);
         }
-        if (out_front) *out_front = 0;
-        if (out_raw_regime20) *out_raw_regime20 = -1;
-        int pon_r = 0, oon_r = 0;
-        hnfl_detail::compute_race6_globals(post_b, pon_r, oon_r, out112 + 7);
-        dcfn_v4::compute_race_extra8_v4(post_b, out112 + 13);
-        if (n_race_specs <= 1) return n_cont_specs;
-        return (std::max(rp, op) <= 70) ? n_cont_specs : (n_cont_specs + 1);
     }
 
-    ContactAux56Meta st{};
-    if (mover_base && saved_aux80) {
-        const uint32_t dmask = dcfn_v4::board_diff_mask24(post_b, *mover_base);
-        st = compute_contact_aux_bg80_delta(post_b, *mover_base, dmask, saved_aux80, base_front, out112 + 7, false);
+    glob[0] = race ? 1.0f : 0.0f;
+    glob[1] = (roller.on & 1) ? 1.0f : 0.0f;
+    glob[2] = (mover.on & 1) ? 1.0f : 0.0f;
+    glob[3] = 0.5f * (lim.max_win - 1.0f);
+    glob[4] = 0.5f * (lim.max_loss - 1.0f);
+    glob[5] = 0.01f * static_cast<float>(mover.pips - roller.pips);
+    glob[6] = 0.005f * static_cast<float>(mover.pips + roller.pips - 200);
+
+    if (race) {
+        if (out_regime20) *out_regime20 = -1;
+        encode_race14(mover, roller, glob + 7);
+        std::memset(glob + 21, 0, (RACE_GLOB_DIM - 21) * sizeof(float));
+        return race_spec(halves, n_cont_specs, n_race_specs);
+    }
+
+    encode_contact_bg80(halves, glob + 7);
+    std::memset(glob + 87, 0, (CONT_GLOB_DIM - 87) * sizeof(float));
+    // A pinned deep specialist still sees the position's own regime.
+    const int pinned_spec = pinned >= 100 ? std::clamp(pinned - 100, 0, n_cont_specs - 1) : -1;
+    int h20;
+    if (pinned_spec >= 0 && !(n_cont_specs == 35 && pinned_spec >= 29)) {
+        h20 = n_cont_specs == 35 ? k_spec35_to_h20[pinned_spec]
+            : n_cont_specs == 32 ? k_spec32_to_h20[pinned_spec] : std::clamp(pinned_spec, 0, 19);
     } else {
-        st = compute_contact_aux_bg80(post_b, out112 + 7, false);
+        h20 = pinned >= 0 && pinned < 20 ? pinned : contact_regime20(halves);
     }
-    if (out_front) *out_front = st.front_in_opp_view;
-
-    if (pinned_cont_regime20 >= 100) {
-        const int p_spec = std::clamp(pinned_cont_regime20 - 100, 0, n_cont_specs - 1);
-        if (n_cont_specs == 35 && p_spec >= 29) {
-            // Deep backgame root-pin: preserve true child regime one-hot & exit1 flags in extra32!
-            const int true_h20 = std::clamp(classify_contact_regime20_from_meta(post_b, roller_b, st), 0, 19);
-            if (out_raw_regime20) *out_raw_regime20 = true_h20;
-            out112[87 + true_h20] = 1.0f;
-            compute_deep_bg_extra32(roller_b, true_h20, out112 + CONT_GLOB_DIM);
-            return p_spec;
-        }
-        const int h20 = (n_cont_specs == 35) ? k_spec35_to_h20[p_spec]
-                      : ((n_cont_specs == 32) ? k_spec32_to_h20[p_spec] : std::clamp(p_spec, 0, 19));
-        if (out_raw_regime20) *out_raw_regime20 = h20;
-        out112[87 + h20] = 1.0f;
-        return p_spec;
-    }
-    const int h20 = (pinned_cont_regime20 >= 0 && pinned_cont_regime20 < 20)
-        ? pinned_cont_regime20
-        : std::clamp(classify_contact_regime20_from_meta(post_b, roller_b, st), 0, 19);
-    if (out_raw_regime20) *out_raw_regime20 = h20;
-    out112[87 + h20] = 1.0f;
-    const int deep_role = (n_cont_specs == 35 && h20 >= 17)
-        ? classify_deep_bg_role_fast(roller_b, post_b, h20, rp, op)
-        : 0;
-    const int spec_id = map_contact20_to_spec(h20, n_cont_specs, op >= rp, (rp + op) >= 215, deep_role);
-    if (n_cont_specs == 35 && spec_id >= 29) {
-        compute_deep_bg_extra32(roller_b, h20, out112 + CONT_GLOB_DIM);
-    }
-    return spec_id;
+    if (out_regime20) *out_regime20 = h20;
+    glob[87 + h20] = 1.0f;
+    const int spec = pinned_spec >= 0 ? pinned_spec : contact_spec(halves, h20, n_cont_specs);
+    if (n_cont_specs == 35 && spec >= 29) compute_deep_bg_extra32(roller, mover, h20, glob + CONT_GLOB_DIM);
+    return spec;
 }
 
-inline int classify_v6_regime(const Board& roller_b, const Board& post_b, int n_cont_specs = 8, int n_race_specs = 2) {
-    int p_on = roller_b[25], o_on = roller_b[0];
-    int rp = p_on * 25, op = o_on * 25;
-    int max_p_pt = (p_on > 0) ? 25 : 0;
-    int min_o_pt = (o_on > 0) ? 0 : 25;
-    for (int pt = 1; pt <= 24; ++pt) {
-        const int v = roller_b[pt];
-        if (v > 0) {
-            p_on += v; rp += v * pt;
-            if (pt > max_p_pt) max_p_pt = pt;
-        } else if (v < 0) {
-            const int av = -v; o_on += av; op += av * (25 - pt);
-            if (pt < min_o_pt) min_o_pt = pt;
-        }
-    }
-    if (max_p_pt < min_o_pt) {
-        if (n_race_specs <= 1) return n_cont_specs;
-        return (std::max(rp, op) <= 70) ? n_cont_specs : (n_cont_specs + 1);
-    }
-    const int h20 = std::clamp(hnfl_detail::classify_contact_regime20(post_b), 0, 19);
-    const int deep_role = (n_cont_specs == 35 && h20 >= 17)
-        ? classify_deep_bg_role_fast(roller_b, post_b, h20, rp, op)
-        : 0;
-    return map_contact20_to_spec(h20, n_cont_specs, op >= rp, (rp + op) >= 215, deep_role);
+inline int classify_v6_regime(const Board& post_b, int n_cont_specs = 8, int n_race_specs = 2) {
+    CheckerHalves halves;
+    split_checkers(post_b, halves);
+    return contact_free(halves) ? race_spec(halves, n_cont_specs, n_race_specs)
+                                : contact_spec(halves, contact_regime20(halves), n_cont_specs);
 }
 
 struct SpecialistV6 {
@@ -887,7 +724,7 @@ struct SpecialistV6 {
     AlignedBuf W_r2;                   // [Rh][E] FP32
     AlignedBuf b_r2;                   // [E] FP32
 
-    AlignedBufU16 W_out78_gec;         // [G + E + 6][OUT_PADDED] FP16 (reads [g(G), e(E), z_cl6(6)])
+    AlignedBuf    W_out78_gec;         // [G + E + 6][OUT_PADDED] (reads [g(G), e(E), z_cl6(6)])
     AlignedBuf W_out78_ctx;            // [23][OUT_PADDED] FP32
     AlignedBuf b_out78;                // [OUT_PADDED] FP32
 };
@@ -920,451 +757,356 @@ struct CompiledCtxV6 {
     CompiledSpecCtxV6 specs[MAX_SPECS]{};
 };
 
-struct SharedStemFp16 {
-    int S = 0;
-    int S2 = 0;
-    int glob_dim = 0;
-    AlignedBufU16 E_808;       // [808][2*S] FP16
-    AlignedBufU16 W_glob;      // [glob_dim][2*S] FP16
-    AlignedBuf b_stem;         // [2*S] FP32
+struct SharedStem;
 
-    static inline void add_fp16_row(float* __restrict dst, const uint16_t* __restrict src, int M) {
+// What a stem reads from a board. Every checker count is a token, an index into one of
+// 28 groups of embedding rows (24 points, both bars, both borne-off counts); the globals
+// are in fixed point.
+struct StemInputs {
+    static constexpr int ONE = 4096;   // fixed-point 1.0, saturating at eight
+    static constexpr int GROUPS = 28;
+    alignas(32) uint8_t token[32];
+    alignas(32) int16_t glob[MAX_GLOB_DIM];
+
+    static constexpr int row_base(int g) { return g < 24 ? 31 * g : 744 + 16 * (g - 24); }
+    static constexpr int empty_token(int g) { return g < 24 ? 15 : 0; }
+
+    void set_board(const Board& b) {
 #if defined(BGBOT_DCFN_AVX2)
-        int m = 0;
-        for (; m + 32 <= M; m += 32) {
-            _mm256_storeu_ps(dst + m +  0, _mm256_add_ps(_mm256_loadu_ps(dst + m +  0), load_fp16x8_aligned(src + m +  0)));
-            _mm256_storeu_ps(dst + m +  8, _mm256_add_ps(_mm256_loadu_ps(dst + m +  8), load_fp16x8_aligned(src + m +  8)));
-            _mm256_storeu_ps(dst + m + 16, _mm256_add_ps(_mm256_loadu_ps(dst + m + 16), load_fp16x8_aligned(src + m + 16)));
-            _mm256_storeu_ps(dst + m + 24, _mm256_add_ps(_mm256_loadu_ps(dst + m + 24), load_fp16x8_aligned(src + m + 24)));
-        }
-        for (; m + 8 <= M; m += 8) {
-            _mm256_storeu_ps(dst + m, _mm256_add_ps(_mm256_loadu_ps(dst + m), load_fp16x8_aligned(src + m)));
-        }
-        for (; m < M; ++m) dst[m] += fp16_to_fp32_scalar(src[m]);
+        const auto points = [&](int i) { return _mm256_loadu_si256(reinterpret_cast<const __m256i*>(b.data() + i)); };
+        const __m256i zero = _mm256_setzero_si256();
+        const __m256i s = _mm256_permutevar8x32_epi32(_mm256_packs_epi16(
+            _mm256_packs_epi32(points(1), points(9)), _mm256_packs_epi32(points(17), zero)),
+            _mm256_setr_epi32(0, 4, 1, 5, 2, 6, 3, 7));
+        const int mine = b[25] + halves_detail::byte_sum(_mm256_max_epi8(s, zero));
+        const int theirs = b[0] + halves_detail::byte_sum(_mm256_max_epi8(_mm256_sub_epi8(zero, s), zero));
+        const __m256i fifteen = _mm256_setr_epi64x(0x0f0f0f0f0f0f0f0f, 0x0f0f0f0f0f0f0f0f, 0x0f0f0f0f0f0f0f0f, 0);
+        const uint32_t rest = static_cast<uint32_t>(b[25]) | static_cast<uint32_t>(b[0]) << 8 |
+                              static_cast<uint32_t>(15 - mine) << 16 | static_cast<uint32_t>(15 - theirs) << 24;
+        _mm256_store_si256(reinterpret_cast<__m256i*>(token),
+                           _mm256_or_si256(_mm256_add_epi8(s, fifteen), _mm256_setr_epi64x(0, 0, 0, rest)));
 #else
-        for (int m = 0; m < M; ++m) dst[m] += fp16_to_fp32_scalar(src[m]);
+        int mine = b[25], theirs = b[0];
+        std::memset(token, 0, sizeof(token));
+        for (int i = 0; i < 24; ++i) {
+            mine += std::max(b[i + 1], 0);
+            theirs -= std::min(b[i + 1], 0);
+            token[i] = static_cast<uint8_t>(b[i + 1] + 15);
+        }
+        token[24] = static_cast<uint8_t>(b[25]);
+        token[25] = static_cast<uint8_t>(b[0]);
+        token[26] = static_cast<uint8_t>(15 - mine);
+        token[27] = static_cast<uint8_t>(15 - theirs);
 #endif
     }
 
-    static inline void sub_fp16_row(float* __restrict dst, const uint16_t* __restrict src, int M) {
+    // Groups whose tokens differ, one bit each.
+    static uint32_t changed(const uint8_t* a, const uint8_t* b) {
 #if defined(BGBOT_DCFN_AVX2)
-        int m = 0;
-        for (; m + 32 <= M; m += 32) {
-            _mm256_storeu_ps(dst + m +  0, _mm256_sub_ps(_mm256_loadu_ps(dst + m +  0), load_fp16x8_aligned(src + m +  0)));
-            _mm256_storeu_ps(dst + m +  8, _mm256_sub_ps(_mm256_loadu_ps(dst + m +  8), load_fp16x8_aligned(src + m +  8)));
-            _mm256_storeu_ps(dst + m + 16, _mm256_sub_ps(_mm256_loadu_ps(dst + m + 16), load_fp16x8_aligned(src + m + 16)));
-            _mm256_storeu_ps(dst + m + 24, _mm256_sub_ps(_mm256_loadu_ps(dst + m + 24), load_fp16x8_aligned(src + m + 24)));
-        }
-        for (; m + 8 <= M; m += 8) {
-            _mm256_storeu_ps(dst + m, _mm256_sub_ps(_mm256_loadu_ps(dst + m), load_fp16x8_aligned(src + m)));
-        }
-        for (; m < M; ++m) dst[m] -= fp16_to_fp32_scalar(src[m]);
+        return ~static_cast<uint32_t>(_mm256_movemask_epi8(_mm256_cmpeq_epi8(
+            _mm256_loadu_si256(reinterpret_cast<const __m256i*>(a)), _mm256_loadu_si256(reinterpret_cast<const __m256i*>(b)))));
 #else
-        for (int m = 0; m < M; ++m) dst[m] -= fp16_to_fp32_scalar(src[m]);
+        uint32_t m = 0;
+        for (int g = 0; g < GROUPS; ++g) m |= static_cast<uint32_t>(a[g] != b[g]) << g;
+        return m;
 #endif
     }
 
-    inline int collect_active_emb_ids(const Board& post_b, int emb_ids[28], int out_bo4[4] = nullptr) const {
-        int ne = 0;
-        int p_on = post_b[25], o_on = post_b[0];
-        for (int pt = 0; pt < 24; ++pt) {
-            const int v = post_b[pt + 1];
-            if (v != 0) {
-                emb_ids[ne++] = pt * 31 + (std::clamp(v, -15, 15) + 15);
-                if (v > 0) p_on += v;
-                else o_on -= v;
-            }
-        }
-        const int p_bar = std::clamp(post_b[25], 0, 15);
-        const int o_bar = std::clamp(post_b[0], 0, 15);
-        const int p_off = std::clamp(15 - p_on, 0, 15);
-        const int o_off = std::clamp(15 - o_on, 0, 15);
-        if (out_bo4) {
-            out_bo4[0] = p_bar;
-            out_bo4[1] = o_bar;
-            out_bo4[2] = p_off;
-            out_bo4[3] = o_off;
-        }
-        if (p_bar != 0) emb_ids[ne++] = 744 + p_bar;
-        if (o_bar != 0) emb_ids[ne++] = 760 + o_bar;
-        if (p_off != 0) emb_ids[ne++] = 776 + p_off;
-        if (o_off != 0) emb_ids[ne++] = 792 + o_off;
-        return ne;
-    }
-
-    inline void compute_preact(const Board& post_b,
-                               const float* __restrict glob,
-                               float* __restrict p0_out,
-                               int out_bo4[4] = nullptr) const
-    {
-        int emb_ids[28];
-        const int ne = collect_active_emb_ids(post_b, emb_ids, out_bo4);
-        int kl[MAX_GLOB_DIM];
-        int nk = 0;
-        for (int k = 0; k < glob_dim; ++k) {
-            if (glob[k] != 0.0f) kl[nk++] = k;
-        }
+    // Rounds `n` globals, a multiple of eight, and clears the rest of the last 16.
+    void set_glob(const float* g, int n) {
 #if defined(BGBOT_DCFN_AVX2)
-        int m = 0;
-        for (; m + 64 <= S2; m += 64) {
-            __m256 a0 = _mm256_load_ps(b_stem.ptr + m +  0);
-            __m256 a1 = _mm256_load_ps(b_stem.ptr + m +  8);
-            __m256 a2 = _mm256_load_ps(b_stem.ptr + m + 16);
-            __m256 a3 = _mm256_load_ps(b_stem.ptr + m + 24);
-            __m256 a4 = _mm256_load_ps(b_stem.ptr + m + 32);
-            __m256 a5 = _mm256_load_ps(b_stem.ptr + m + 40);
-            __m256 a6 = _mm256_load_ps(b_stem.ptr + m + 48);
-            __m256 a7 = _mm256_load_ps(b_stem.ptr + m + 56);
-            for (int e = 0; e < ne; ++e) {
-                const uint16_t* er = E_808.ptr + static_cast<size_t>(emb_ids[e]) * S2 + m;
-                a0 = _mm256_add_ps(a0, load_fp16x8_aligned(er +  0));
-                a1 = _mm256_add_ps(a1, load_fp16x8_aligned(er +  8));
-                a2 = _mm256_add_ps(a2, load_fp16x8_aligned(er + 16));
-                a3 = _mm256_add_ps(a3, load_fp16x8_aligned(er + 24));
-                a4 = _mm256_add_ps(a4, load_fp16x8_aligned(er + 32));
-                a5 = _mm256_add_ps(a5, load_fp16x8_aligned(er + 40));
-                a6 = _mm256_add_ps(a6, load_fp16x8_aligned(er + 48));
-                a7 = _mm256_add_ps(a7, load_fp16x8_aligned(er + 56));
-            }
-            for (int i = 0; i < nk; ++i) {
-                const int k = kl[i];
-                const __m256 xv = _mm256_broadcast_ss(glob + k);
-                const uint16_t* w = W_glob.ptr + static_cast<size_t>(k) * S2 + m;
-                a0 = _mm256_fmadd_ps(xv, load_fp16x8_aligned(w +  0), a0);
-                a1 = _mm256_fmadd_ps(xv, load_fp16x8_aligned(w +  8), a1);
-                a2 = _mm256_fmadd_ps(xv, load_fp16x8_aligned(w + 16), a2);
-                a3 = _mm256_fmadd_ps(xv, load_fp16x8_aligned(w + 24), a3);
-                a4 = _mm256_fmadd_ps(xv, load_fp16x8_aligned(w + 32), a4);
-                a5 = _mm256_fmadd_ps(xv, load_fp16x8_aligned(w + 40), a5);
-                a6 = _mm256_fmadd_ps(xv, load_fp16x8_aligned(w + 48), a6);
-                a7 = _mm256_fmadd_ps(xv, load_fp16x8_aligned(w + 56), a7);
-            }
-            _mm256_storeu_ps(p0_out + m +  0, a0);
-            _mm256_storeu_ps(p0_out + m +  8, a1);
-            _mm256_storeu_ps(p0_out + m + 16, a2);
-            _mm256_storeu_ps(p0_out + m + 24, a3);
-            _mm256_storeu_ps(p0_out + m + 32, a4);
-            _mm256_storeu_ps(p0_out + m + 40, a5);
-            _mm256_storeu_ps(p0_out + m + 48, a6);
-            _mm256_storeu_ps(p0_out + m + 56, a7);
-        }
-        for (; m < S2; m += 16) {
-            __m256 a0 = _mm256_load_ps(b_stem.ptr + m);
-            __m256 a1 = _mm256_load_ps(b_stem.ptr + m + 8);
-            for (int e = 0; e < ne; ++e) {
-                const uint16_t* er = E_808.ptr + static_cast<size_t>(emb_ids[e]) * S2 + m;
-                a0 = _mm256_add_ps(a0, load_fp16x8_aligned(er));
-                a1 = _mm256_add_ps(a1, load_fp16x8_aligned(er + 8));
-            }
-            for (int i = 0; i < nk; ++i) {
-                const int k = kl[i];
-                const __m256 xv = _mm256_broadcast_ss(glob + k);
-                const uint16_t* w = W_glob.ptr + static_cast<size_t>(k) * S2 + m;
-                a0 = _mm256_fmadd_ps(xv, load_fp16x8_aligned(w),     a0);
-                a1 = _mm256_fmadd_ps(xv, load_fp16x8_aligned(w + 8), a1);
-            }
-            _mm256_storeu_ps(p0_out + m,     a0);
-            _mm256_storeu_ps(p0_out + m + 8, a1);
+        const __m256 one = _mm256_set1_ps(static_cast<float>(ONE));
+        for (int k = 0; k < n; k += 16) {
+            const __m256i lo = _mm256_cvtps_epi32(_mm256_mul_ps(_mm256_loadu_ps(g + k), one));
+            const __m256i hi = k + 8 < n ? _mm256_cvtps_epi32(_mm256_mul_ps(_mm256_loadu_ps(g + k + 8), one)) : _mm256_setzero_si256();
+            _mm256_store_si256(reinterpret_cast<__m256i*>(glob + k), _mm256_permute4x64_epi64(_mm256_packs_epi32(lo, hi), 0xd8));
         }
 #else
-        std::memcpy(p0_out, b_stem.ptr, static_cast<size_t>(S2) * sizeof(float));
-        for (int e = 0; e < ne; ++e) add_fp16_row(p0_out, E_808.ptr + static_cast<size_t>(emb_ids[e]) * S2, S2);
-        for (int i = 0; i < nk; ++i) {
-            const int k = kl[i];
-            const float xv = glob[k];
-            const uint16_t* w = W_glob.ptr + static_cast<size_t>(k) * S2;
-            for (int m = 0; m < S2; ++m) p0_out[m] += xv * fp16_to_fp32_scalar(w[m]);
-        }
-#endif
-    }
-
-    // Fused 0-buffer register-blocked Stem + ReGLU pair directly into `h0_out[S]` (32x less L1 traffic!)
-    inline void compute_h0_direct(const Board& post_b,
-                                  const float* __restrict glob,
-                                  float* __restrict h0_out) const
-    {
-#if defined(BGBOT_DCFN_AVX2)
-        int emb_ids[28];
-        const int ne = collect_active_emb_ids(post_b, emb_ids, nullptr);
-        int kl[MAX_GLOB_DIM];
-        int nk = 0;
-        for (int k = 0; k < glob_dim; ++k) {
-            if (glob[k] != 0.0f) kl[nk++] = k;
-        }
-        const __m256 zero = _mm256_setzero_ps();
-        int m = 0;
-        for (; m + 32 <= S; m += 32) {
-            __m256 u0 = _mm256_load_ps(b_stem.ptr + m +  0);
-            __m256 u1 = _mm256_load_ps(b_stem.ptr + m +  8);
-            __m256 u2 = _mm256_load_ps(b_stem.ptr + m + 16);
-            __m256 u3 = _mm256_load_ps(b_stem.ptr + m + 24);
-            __m256 v0 = _mm256_load_ps(b_stem.ptr + S + m +  0);
-            __m256 v1 = _mm256_load_ps(b_stem.ptr + S + m +  8);
-            __m256 v2 = _mm256_load_ps(b_stem.ptr + S + m + 16);
-            __m256 v3 = _mm256_load_ps(b_stem.ptr + S + m + 24);
-            for (int e = 0; e < ne; ++e) {
-                const uint16_t* eu = E_808.ptr + static_cast<size_t>(emb_ids[e]) * S2 + m;
-                const uint16_t* ev = eu + S;
-                u0 = _mm256_add_ps(u0, load_fp16x8_aligned(eu +  0));
-                u1 = _mm256_add_ps(u1, load_fp16x8_aligned(eu +  8));
-                u2 = _mm256_add_ps(u2, load_fp16x8_aligned(eu + 16));
-                u3 = _mm256_add_ps(u3, load_fp16x8_aligned(eu + 24));
-                v0 = _mm256_add_ps(v0, load_fp16x8_aligned(ev +  0));
-                v1 = _mm256_add_ps(v1, load_fp16x8_aligned(ev +  8));
-                v2 = _mm256_add_ps(v2, load_fp16x8_aligned(ev + 16));
-                v3 = _mm256_add_ps(v3, load_fp16x8_aligned(ev + 24));
-            }
-            for (int i = 0; i < nk; ++i) {
-                const int k = kl[i];
-                const __m256 xv = _mm256_broadcast_ss(glob + k);
-                const uint16_t* wu = W_glob.ptr + static_cast<size_t>(k) * S2 + m;
-                const uint16_t* wv = wu + S;
-                u0 = _mm256_fmadd_ps(xv, load_fp16x8_aligned(wu +  0), u0);
-                u1 = _mm256_fmadd_ps(xv, load_fp16x8_aligned(wu +  8), u1);
-                u2 = _mm256_fmadd_ps(xv, load_fp16x8_aligned(wu + 16), u2);
-                u3 = _mm256_fmadd_ps(xv, load_fp16x8_aligned(wu + 24), u3);
-                v0 = _mm256_fmadd_ps(xv, load_fp16x8_aligned(wv +  0), v0);
-                v1 = _mm256_fmadd_ps(xv, load_fp16x8_aligned(wv +  8), v1);
-                v2 = _mm256_fmadd_ps(xv, load_fp16x8_aligned(wv + 16), v2);
-                v3 = _mm256_fmadd_ps(xv, load_fp16x8_aligned(wv + 24), v3);
-            }
-            _mm256_storeu_ps(h0_out + m +  0, _mm256_mul_ps(_mm256_max_ps(u0, zero), v0));
-            _mm256_storeu_ps(h0_out + m +  8, _mm256_mul_ps(_mm256_max_ps(u1, zero), v1));
-            _mm256_storeu_ps(h0_out + m + 16, _mm256_mul_ps(_mm256_max_ps(u2, zero), v2));
-            _mm256_storeu_ps(h0_out + m + 24, _mm256_mul_ps(_mm256_max_ps(u3, zero), v3));
-        }
-        for (; m < S; m += 16) {
-            __m256 u0 = _mm256_load_ps(b_stem.ptr + m);
-            __m256 u1 = _mm256_load_ps(b_stem.ptr + m + 8);
-            __m256 v0 = _mm256_load_ps(b_stem.ptr + S + m);
-            __m256 v1 = _mm256_load_ps(b_stem.ptr + S + m + 8);
-            for (int e = 0; e < ne; ++e) {
-                const uint16_t* eu = E_808.ptr + static_cast<size_t>(emb_ids[e]) * S2 + m;
-                const uint16_t* ev = eu + S;
-                u0 = _mm256_add_ps(u0, load_fp16x8_aligned(eu));
-                u1 = _mm256_add_ps(u1, load_fp16x8_aligned(eu + 8));
-                v0 = _mm256_add_ps(v0, load_fp16x8_aligned(ev));
-                v1 = _mm256_add_ps(v1, load_fp16x8_aligned(ev + 8));
-            }
-            for (int i = 0; i < nk; ++i) {
-                const int k = kl[i];
-                const __m256 xv = _mm256_broadcast_ss(glob + k);
-                const uint16_t* wu = W_glob.ptr + static_cast<size_t>(k) * S2 + m;
-                const uint16_t* wv = wu + S;
-                u0 = _mm256_fmadd_ps(xv, load_fp16x8_aligned(wu),     u0);
-                u1 = _mm256_fmadd_ps(xv, load_fp16x8_aligned(wu + 8), u1);
-                v0 = _mm256_fmadd_ps(xv, load_fp16x8_aligned(wv),     v0);
-                v1 = _mm256_fmadd_ps(xv, load_fp16x8_aligned(wv + 8), v1);
-            }
-            _mm256_storeu_ps(h0_out + m,     _mm256_mul_ps(_mm256_max_ps(u0, zero), v0));
-            _mm256_storeu_ps(h0_out + m + 8, _mm256_mul_ps(_mm256_max_ps(u1, zero), v1));
-        }
-#else
-        alignas(64) float p0_tmp[MAX_S2];
-        compute_preact(post_b, glob, p0_tmp, nullptr);
-        dcfn_v5::UnifiedDcfnV5::apply_reglu_pair(p0_tmp, S, h0_out);
-#endif
-    }
-
-    inline void apply_emb_delta_only(const Board& par_post_b,
-                                     const int par_bo4[4],
-                                     const Board& child_post_b,
-                                     float* __restrict z_work) const
-    {
-        uint32_t pmask = dcfn_v4::board_diff_mask24(child_post_b, par_post_b);
-        while (pmask) {
-            const int pt = dcfn_v4::ctz32(pmask);
-            pmask &= (pmask - 1u);
-            const int old_v = par_post_b[pt + 1];
-            const int new_v = child_post_b[pt + 1];
-            if (old_v != 0) {
-                const int id_old = pt * 31 + (std::clamp(old_v, -15, 15) + 15);
-                sub_fp16_row(z_work, E_808.ptr + static_cast<size_t>(id_old) * S2, S2);
-            }
-            if (new_v != 0) {
-                const int id_new = pt * 31 + (std::clamp(new_v, -15, 15) + 15);
-                add_fp16_row(z_work, E_808.ptr + static_cast<size_t>(id_new) * S2, S2);
-            }
-        }
-
-        int p_on = child_post_b[25], o_on = child_post_b[0];
-        for (int pt = 1; pt <= 24; ++pt) {
-            const int v = child_post_b[pt];
-            if (v > 0) p_on += v;
-            else if (v < 0) o_on -= v;
-        }
-        const int c_bo[4] = {
-            std::clamp(child_post_b[25], 0, 15),
-            std::clamp(child_post_b[0], 0, 15),
-            std::clamp(15 - p_on, 0, 15),
-            std::clamp(15 - o_on, 0, 15),
-        };
-        static constexpr int BO_BASE[4] = {744, 760, 776, 792};
-        for (int q = 0; q < 4; ++q) {
-            if (c_bo[q] != par_bo4[q]) {
-                if (par_bo4[q] != 0) {
-                    sub_fp16_row(z_work, E_808.ptr + static_cast<size_t>(BO_BASE[q] + par_bo4[q]) * S2, S2);
-                }
-                if (c_bo[q] != 0) {
-                    add_fp16_row(z_work, E_808.ptr + static_cast<size_t>(BO_BASE[q] + c_bo[q]) * S2, S2);
-                }
-            }
-        }
-    }
-
-    inline void apply_full_delta_to_h0(const Board& par_post_b,
-                                       const int par_bo4[4],
-                                       const float* __restrict par_glob,
-                                       const Board& child_post_b,
-                                       const float* __restrict child_glob,
-                                       const float* __restrict p0_base,
-                                       float* __restrict out_h0) const
-    {
-#if defined(BGBOT_DCFN_AVX2)
-        int sub_ids[28], add_ids[28];
-        int ns = 0, na = 0;
-        uint32_t pmask = dcfn_v4::board_diff_mask24(child_post_b, par_post_b);
-        while (pmask) {
-            const int pt = dcfn_v4::ctz32(pmask);
-            pmask &= (pmask - 1u);
-            const int old_v = par_post_b[pt + 1];
-            const int new_v = child_post_b[pt + 1];
-            if (old_v != 0) sub_ids[ns++] = pt * 31 + (std::clamp(old_v, -15, 15) + 15);
-            if (new_v != 0) add_ids[na++] = pt * 31 + (std::clamp(new_v, -15, 15) + 15);
-        }
-        int p_on = child_post_b[25], o_on = child_post_b[0];
-        for (int pt = 1; pt <= 24; ++pt) {
-            const int v = child_post_b[pt];
-            if (v > 0) p_on += v;
-            else if (v < 0) o_on -= v;
-        }
-        const int c_bo[4] = {
-            std::clamp(child_post_b[25], 0, 15),
-            std::clamp(child_post_b[0], 0, 15),
-            std::clamp(15 - p_on, 0, 15),
-            std::clamp(15 - o_on, 0, 15),
-        };
-        static constexpr int BO_BASE[4] = {744, 760, 776, 792};
-        for (int q = 0; q < 4; ++q) {
-            if (c_bo[q] != par_bo4[q]) {
-                if (par_bo4[q] != 0) sub_ids[ns++] = BO_BASE[q] + par_bo4[q];
-                if (c_bo[q] != 0) add_ids[na++] = BO_BASE[q] + c_bo[q];
-            }
-        }
-
-        int kl[MAX_GLOB_DIM];
-        float dv[MAX_GLOB_DIM];
-        int nd = 0;
-        for (int k = 0; k < glob_dim; ++k) {
-            const float d = child_glob[k] - par_glob[k];
-            if (d != 0.0f) {
-                kl[nd] = k;
-                dv[nd] = d;
-                ++nd;
-            }
-        }
-
-        const __m256 zero = _mm256_setzero_ps();
-        int m = 0;
-        for (; m + 32 <= S; m += 32) {
-            __m256 u0 = _mm256_loadu_ps(p0_base + m +  0);
-            __m256 u1 = _mm256_loadu_ps(p0_base + m +  8);
-            __m256 u2 = _mm256_loadu_ps(p0_base + m + 16);
-            __m256 u3 = _mm256_loadu_ps(p0_base + m + 24);
-            __m256 v0 = _mm256_loadu_ps(p0_base + S + m +  0);
-            __m256 v1 = _mm256_loadu_ps(p0_base + S + m +  8);
-            __m256 v2 = _mm256_loadu_ps(p0_base + S + m + 16);
-            __m256 v3 = _mm256_loadu_ps(p0_base + S + m + 24);
-            for (int e = 0; e < ns; ++e) {
-                const uint16_t* eu = E_808.ptr + static_cast<size_t>(sub_ids[e]) * S2 + m;
-                const uint16_t* ev = eu + S;
-                u0 = _mm256_sub_ps(u0, load_fp16x8_aligned(eu +  0));
-                u1 = _mm256_sub_ps(u1, load_fp16x8_aligned(eu +  8));
-                u2 = _mm256_sub_ps(u2, load_fp16x8_aligned(eu + 16));
-                u3 = _mm256_sub_ps(u3, load_fp16x8_aligned(eu + 24));
-                v0 = _mm256_sub_ps(v0, load_fp16x8_aligned(ev +  0));
-                v1 = _mm256_sub_ps(v1, load_fp16x8_aligned(ev +  8));
-                v2 = _mm256_sub_ps(v2, load_fp16x8_aligned(ev + 16));
-                v3 = _mm256_sub_ps(v3, load_fp16x8_aligned(ev + 24));
-            }
-            for (int e = 0; e < na; ++e) {
-                const uint16_t* eu = E_808.ptr + static_cast<size_t>(add_ids[e]) * S2 + m;
-                const uint16_t* ev = eu + S;
-                u0 = _mm256_add_ps(u0, load_fp16x8_aligned(eu +  0));
-                u1 = _mm256_add_ps(u1, load_fp16x8_aligned(eu +  8));
-                u2 = _mm256_add_ps(u2, load_fp16x8_aligned(eu + 16));
-                u3 = _mm256_add_ps(u3, load_fp16x8_aligned(eu + 24));
-                v0 = _mm256_add_ps(v0, load_fp16x8_aligned(ev +  0));
-                v1 = _mm256_add_ps(v1, load_fp16x8_aligned(ev +  8));
-                v2 = _mm256_add_ps(v2, load_fp16x8_aligned(ev + 16));
-                v3 = _mm256_add_ps(v3, load_fp16x8_aligned(ev + 24));
-            }
-            for (int i = 0; i < nd; ++i) {
-                const __m256 dvec = _mm256_broadcast_ss(dv + i);
-                const uint16_t* wu = W_glob.ptr + static_cast<size_t>(kl[i]) * S2 + m;
-                const uint16_t* wv = wu + S;
-                u0 = _mm256_fmadd_ps(dvec, load_fp16x8_aligned(wu +  0), u0);
-                u1 = _mm256_fmadd_ps(dvec, load_fp16x8_aligned(wu +  8), u1);
-                u2 = _mm256_fmadd_ps(dvec, load_fp16x8_aligned(wu + 16), u2);
-                u3 = _mm256_fmadd_ps(dvec, load_fp16x8_aligned(wu + 24), u3);
-                v0 = _mm256_fmadd_ps(dvec, load_fp16x8_aligned(wv +  0), v0);
-                v1 = _mm256_fmadd_ps(dvec, load_fp16x8_aligned(wv +  8), v1);
-                v2 = _mm256_fmadd_ps(dvec, load_fp16x8_aligned(wv + 16), v2);
-                v3 = _mm256_fmadd_ps(dvec, load_fp16x8_aligned(wv + 24), v3);
-            }
-            _mm256_storeu_ps(out_h0 + m +  0, _mm256_mul_ps(_mm256_max_ps(u0, zero), v0));
-            _mm256_storeu_ps(out_h0 + m +  8, _mm256_mul_ps(_mm256_max_ps(u1, zero), v1));
-            _mm256_storeu_ps(out_h0 + m + 16, _mm256_mul_ps(_mm256_max_ps(u2, zero), v2));
-            _mm256_storeu_ps(out_h0 + m + 24, _mm256_mul_ps(_mm256_max_ps(u3, zero), v3));
-        }
-        for (; m < S; m += 16) {
-            __m256 u0 = _mm256_loadu_ps(p0_base + m);
-            __m256 u1 = _mm256_loadu_ps(p0_base + m + 8);
-            __m256 v0 = _mm256_loadu_ps(p0_base + S + m);
-            __m256 v1 = _mm256_loadu_ps(p0_base + S + m + 8);
-            for (int e = 0; e < ns; ++e) {
-                const uint16_t* eu = E_808.ptr + static_cast<size_t>(sub_ids[e]) * S2 + m;
-                const uint16_t* ev = eu + S;
-                u0 = _mm256_sub_ps(u0, load_fp16x8_aligned(eu));
-                u1 = _mm256_sub_ps(u1, load_fp16x8_aligned(eu + 8));
-                v0 = _mm256_sub_ps(v0, load_fp16x8_aligned(ev));
-                v1 = _mm256_sub_ps(v1, load_fp16x8_aligned(ev + 8));
-            }
-            for (int e = 0; e < na; ++e) {
-                const uint16_t* eu = E_808.ptr + static_cast<size_t>(add_ids[e]) * S2 + m;
-                const uint16_t* ev = eu + S;
-                u0 = _mm256_add_ps(u0, load_fp16x8_aligned(eu));
-                u1 = _mm256_add_ps(u1, load_fp16x8_aligned(eu + 8));
-                v0 = _mm256_add_ps(v0, load_fp16x8_aligned(ev));
-                v1 = _mm256_add_ps(v1, load_fp16x8_aligned(ev + 8));
-            }
-            for (int i = 0; i < nd; ++i) {
-                const __m256 dvec = _mm256_broadcast_ss(dv + i);
-                const uint16_t* wu = W_glob.ptr + static_cast<size_t>(kl[i]) * S2 + m;
-                const uint16_t* wv = wu + S;
-                u0 = _mm256_fmadd_ps(dvec, load_fp16x8_aligned(wu),     u0);
-                u1 = _mm256_fmadd_ps(dvec, load_fp16x8_aligned(wu + 8), u1);
-                v0 = _mm256_fmadd_ps(dvec, load_fp16x8_aligned(wv),     v0);
-                v1 = _mm256_fmadd_ps(dvec, load_fp16x8_aligned(wv + 8), v1);
-            }
-            _mm256_storeu_ps(out_h0 + m,     _mm256_mul_ps(_mm256_max_ps(u0, zero), v0));
-            _mm256_storeu_ps(out_h0 + m + 8, _mm256_mul_ps(_mm256_max_ps(u1, zero), v1));
-        }
-#else
-        alignas(64) float z_work[MAX_S2];
-        std::memcpy(z_work, p0_base, static_cast<size_t>(S2) * sizeof(float));
-        apply_emb_delta_only(par_post_b, par_bo4, child_post_b, z_work);
-        for (int k = 0; k < glob_dim; ++k) {
-            const float d = child_glob[k] - par_glob[k];
-            if (d != 0.0f) {
-                const uint16_t* w = W_glob.ptr + static_cast<size_t>(k) * S2;
-                for (int m = 0; m < S2; ++m) z_work[m] += d * fp16_to_fp32_scalar(w[m]);
-            }
-        }
-        dcfn_v5::UnifiedDcfnV5::apply_reglu_pair(z_work, S, out_h0);
+        for (int k = 0; k < n; ++k)
+            glob[k] = static_cast<int16_t>(std::nearbyint(std::clamp(g[k] * ONE, -32768.0f, 32767.0f)));
+        for (int k = n; k % 16; ++k) glob[k] = 0;
 #endif
     }
 };
+
+// Sparse board stem. The file stores FP16 rows; compile() turns them into 16-bit
+// fixed point, so 32-bit accumulators are exact: a board reached from another one by
+// adding only the rows that differ gets the same result as a full sum.
+struct SharedStem {
+    int S = 0;
+    int S2 = 0;
+    int glob_dim = 0;
+    AlignedBufU16 E_808;       // [808][2*S] FP16, as loaded (released by compile)
+    AlignedBufU16 W_glob;      // [glob_dim][2*S] FP16, as loaded (released by compile)
+    AlignedBuf b_stem;         // [2*S] FP32
+    AlignedBufI16 rows;        // [808 + glob_dim][2*S], see lane_order
+    AlignedBufI32 bias;        // [2*S] in accumulator units
+    AlignedBuf scale;          // [2*S] value of one accumulator unit
+    AlignedBuf gain;           // [S] scale[j] * scale[S + j]
+    bool vnni = has_avx_vnni_runtime();
+
+    static constexpr int ONE = StemInputs::ONE;
+
+    // Rows of one accumulation and their fixed-point factors.
+    struct RowList {
+        static constexpr int CAPACITY = 2 * StemInputs::GROUPS + MAX_GLOB_DIM + 2;
+        int n = 0;
+        int32_t at[CAPACITY];      // offset into `rows`
+        alignas(4) int16_t x[CAPACITY];
+        inline void add(int offset, int value) { at[n] = offset; x[n++] = static_cast<int16_t>(value); }
+    };
+
+    // Rows are combined in pairs by an in-lane unpack. Storing the middle two quarters
+    // of every 16 channels swapped leaves the 32-bit results in natural order.
+    static inline int lane_order(int m) {
+#if defined(BGBOT_DCFN_AVX2)
+        const int q = (m >> 2) & 3;
+        return (q == 1) ? m + 4 : ((q == 2) ? m - 4 : m);
+#else
+        return m;
+#endif
+    }
+
+    void compile() {
+        if (S % 32 != 0) throw std::runtime_error("Shared stem width must be a multiple of 32");
+        const int n_rows = EMB_VOCAB + glob_dim;
+        rows.allocate(static_cast<size_t>(n_rows) * S2);
+        bias.allocate(static_cast<size_t>(S2));
+        scale.allocate(static_cast<size_t>(S2));
+        gain.allocate(static_cast<size_t>(S));
+        for (int m = 0; m < S2; ++m) {
+            auto weight = [&](int r) {
+                return fp16_to_fp32_scalar(r < EMB_VOCAB ? E_808.ptr[static_cast<size_t>(r) * S2 + m]
+                                                         : W_glob.ptr[static_cast<size_t>(r - EMB_VOCAB) * S2 + m]);
+            };
+            // Each weight must fit 16 bits and the finished sum 31 bits. Partial sums
+            // may wrap. One row per embedding group, plus globals up to two.
+            float peak = 1e-12f, range = std::abs(b_stem.ptr[m]);
+            for (int r = 0; r < EMB_VOCAB;) {
+                float group = 0.0f;
+                for (const int end = r + (r < 744 ? 31 : 16); r < end; ++r) group = std::max(group, std::abs(weight(r)));
+                peak = std::max(peak, group);
+                range += group;
+            }
+            for (int r = EMB_VOCAB; r < n_rows; ++r) {
+                peak = std::max(peak, std::abs(weight(r)));
+                range += 2.0f * std::abs(weight(r));
+            }
+            const float unit = std::max(peak / 32767.0f, range / static_cast<float>((1LL << 31) / ONE));
+            const int col = lane_order(m);
+            for (int r = 0; r < n_rows; ++r) {
+                rows.ptr[static_cast<size_t>(r) * S2 + col] = static_cast<int16_t>(std::lround(weight(r) / unit));
+            }
+            scale.ptr[m] = unit * (1.0f / ONE);
+            bias.ptr[m] = static_cast<int32_t>(std::lround(b_stem.ptr[m] / scale.ptr[m]));
+        }
+        for (int j = 0; j < S; ++j) gain.ptr[j] = scale.ptr[j] * scale.ptr[S + j];
+        E_808.reset();
+        W_glob.reset();
+    }
+
+    // The rows of `in`, or only their differences from `base`.
+    inline void list_rows(const StemInputs& in, const StemInputs* base, RowList& list) const {
+        static constexpr auto k_empty = [] {
+            std::array<uint8_t, 32> t{};
+            for (int g = 0; g < StemInputs::GROUPS; ++g) t[g] = static_cast<uint8_t>(StemInputs::empty_token(g));
+            return t;
+        }();
+        static constexpr auto k_base = [] {
+            std::array<int32_t, 32> t{};
+            for (int g = 0; g < StemInputs::GROUPS; ++g) t[g] = StemInputs::row_base(g);
+            return t;
+        }();
+        list.n = 0;
+        const uint8_t* from = base ? base->token : k_empty.data();
+        // An empty group has no row.
+        for (uint32_t m = StemInputs::changed(in.token, from); m; m &= m - 1u) {
+            const int g = dcfn_v4::ctz32(m);
+            if (from[g] != k_empty[g]) list.add((k_base[g] + from[g]) * S2, -ONE);
+            if (in.token[g] != k_empty[g]) list.add((k_base[g] + in.token[g]) * S2, ONE);
+        }
+        int k = 0;
+#if defined(BGBOT_DCFN_AVX2)
+        for (; k < glob_dim; k += 16) {
+            __m256i v = _mm256_load_si256(reinterpret_cast<const __m256i*>(in.glob + k));
+            if (base) v = _mm256_subs_epi16(v, _mm256_load_si256(reinterpret_cast<const __m256i*>(base->glob + k)));
+            uint32_t nz = ~static_cast<uint32_t>(_mm256_movemask_epi8(_mm256_cmpeq_epi16(v, _mm256_setzero_si256()))) & 0x55555555u;
+            if (nz == 0) continue;
+            alignas(32) int16_t x[16];
+            _mm256_store_si256(reinterpret_cast<__m256i*>(x), v);
+            for (; nz; nz &= nz - 1) {
+                const int i = dcfn_v4::ctz32(nz) >> 1;
+                list.add((EMB_VOCAB + k + i) * S2, x[i]);
+            }
+        }
+#else
+        for (; k < glob_dim; ++k) {
+            const int v = std::clamp(in.glob[k] - (base ? base->glob[k] : 0), -32768, 32767);
+            if (v != 0) list.add((EMB_VOCAB + k) * S2, v);
+        }
+#endif
+    }
+
+#ifdef BGBOT_DCFN_VNNI_PRAGMA
+#pragma GCC push_options
+#pragma GCC target("avx2,avxvnni")
+#endif
+    // For each board: base + sum x * row, written as 2*S accumulators or, gated, as the S
+    // products relu(u) * v in FP32. A tile of channels is finished for every board
+    // before the next, so the boards of a node share the rows it brings into L1.
+    template <bool Gated, bool UseVnni>
+    inline void accumulate(int n_boards, const int32_t* const* bases, RowList* lists, void* const* outs) const {
+#if defined(BGBOT_DCFN_AVX2)
+        for (int b = 0; b < n_boards; ++b) if (lists[b].n & 1) lists[b].add(0, 0);
+        for (int m = 0; m < S; m += 32) {
+            for (int b = 0; b < n_boards; ++b) {
+                const int32_t* base = bases[b] + m;
+                const RowList& list = lists[b];
+                const auto start = [&](int j) { return _mm256_loadu_si256(reinterpret_cast<const __m256i*>(base + j)); };
+                __m256i u0 = start(0), u1 = start(8), u2 = start(16), u3 = start(24);
+                __m256i v0 = start(S), v1 = start(S + 8), v2 = start(S + 16), v3 = start(S + 24);
+                const int16_t* tile = rows.ptr + m;
+                for (int i = 0; i < list.n; i += 2) {
+                    int32_t pair;
+                    std::memcpy(&pair, list.x + i, sizeof(pair));
+                    const __m256i x = _mm256_set1_epi32(pair);
+                    const int16_t* p = tile + list.at[i];
+                    const int16_t* q = tile + list.at[i + 1];
+                    const auto load = [](const int16_t* a) { return _mm256_load_si256(reinterpret_cast<const __m256i*>(a)); };
+                    __m256i ra = load(p), rb = load(q);
+                    u0 = dpwssd_dispatch<UseVnni>(u0, _mm256_unpacklo_epi16(ra, rb), x);
+                    u1 = dpwssd_dispatch<UseVnni>(u1, _mm256_unpackhi_epi16(ra, rb), x);
+                    ra = load(p + 16); rb = load(q + 16);
+                    u2 = dpwssd_dispatch<UseVnni>(u2, _mm256_unpacklo_epi16(ra, rb), x);
+                    u3 = dpwssd_dispatch<UseVnni>(u3, _mm256_unpackhi_epi16(ra, rb), x);
+                    ra = load(p + S); rb = load(q + S);
+                    v0 = dpwssd_dispatch<UseVnni>(v0, _mm256_unpacklo_epi16(ra, rb), x);
+                    v1 = dpwssd_dispatch<UseVnni>(v1, _mm256_unpackhi_epi16(ra, rb), x);
+                    ra = load(p + S + 16); rb = load(q + S + 16);
+                    v2 = dpwssd_dispatch<UseVnni>(v2, _mm256_unpacklo_epi16(ra, rb), x);
+                    v3 = dpwssd_dispatch<UseVnni>(v3, _mm256_unpackhi_epi16(ra, rb), x);
+                }
+                if constexpr (Gated) {
+                    float* out = static_cast<float*>(outs[b]) + m;
+                    const __m256i zero = _mm256_setzero_si256();
+                    const auto gate = [&](int j, __m256i u, __m256i v) {
+                        const __m256 p = _mm256_mul_ps(_mm256_cvtepi32_ps(_mm256_max_epi32(u, zero)), _mm256_cvtepi32_ps(v));
+                        _mm256_storeu_ps(out + j, _mm256_mul_ps(p, _mm256_load_ps(gain.ptr + m + j)));
+                    };
+                    gate(0, u0, v0); gate(8, u1, v1); gate(16, u2, v2); gate(24, u3, v3);
+                } else {
+                    int32_t* out = static_cast<int32_t*>(outs[b]) + m;
+                    const auto store = [&](int j, __m256i v) { _mm256_storeu_si256(reinterpret_cast<__m256i*>(out + j), v); };
+                    store(0, u0); store(8, u1); store(16, u2); store(24, u3);
+                    store(S, v0); store(S + 8, v1); store(S + 16, v2); store(S + 24, v3);
+                }
+            }
+        }
+#else
+        for (int b = 0; b < n_boards; ++b) {
+            // Unsigned arithmetic, because partial sums may wrap.
+            uint32_t acc[MAX_S2];
+            for (int m = 0; m < S2; ++m) acc[m] = static_cast<uint32_t>(bases[b][m]);
+            for (int i = 0; i < lists[b].n; ++i) {
+                const int16_t* w = rows.ptr + lists[b].at[i];
+                const int32_t x = lists[b].x[i];
+                for (int m = 0; m < S2; ++m) acc[m] += static_cast<uint32_t>(x * w[m]);
+            }
+            for (int m = 0; m < (Gated ? S : S2); ++m) {
+                const int32_t a = static_cast<int32_t>(acc[m]);
+                if constexpr (Gated) {
+                    static_cast<float*>(outs[b])[m] = static_cast<float>(std::max(0, a)) *
+                        static_cast<float>(static_cast<int32_t>(acc[S + m])) * gain.ptr[m];
+                } else {
+                    static_cast<int32_t*>(outs[b])[m] = a;
+                }
+            }
+        }
+#endif
+    }
+#ifdef BGBOT_DCFN_VNNI_PRAGMA
+#pragma GCC pop_options
+#endif
+
+    template <bool Gated>
+    inline void run(int n_boards, const int32_t* const* bases, RowList* lists, void* const* outs) const {
+        if (vnni) accumulate<Gated, true>(n_boards, bases, lists, outs);
+        else accumulate<Gated, false>(n_boards, bases, lists, outs);
+    }
+
+    // Accumulators of one board, from those of `base` when given.
+    inline void accumulators(const StemInputs& in, int32_t* acc, const StemInputs* base = nullptr,
+                             const int32_t* base_acc = nullptr) const {
+        RowList list;
+        list_rows(in, base, list);
+        const int32_t* from = base ? base_acc : bias.ptr;
+        void* out = acc;
+        run<false>(1, &from, &list, &out);
+    }
+
+    // Accumulators to FP32 activations.
+    inline void values(const int32_t* __restrict acc, float* __restrict out) const {
+        for (int m = 0; m < S2; ++m) out[m] = static_cast<float>(acc[m]) * scale.ptr[m];
+    }
+
+    // A change of one group from token `a` to token `b`, in accumulator units >> CHANGE_SHIFT.
+    // Few enough bits that the changes of one move add up in 16.
+    static constexpr int CHANGE_SHIFT = 15;
+    void change_row(int group, int a, int b, int16_t* out) const {
+        alignas(32) static constexpr int16_t none[MAX_S2]{};
+        const auto row = [&](int t) { return t == StemInputs::empty_token(group) ? none : rows.ptr + static_cast<size_t>(StemInputs::row_base(group) + t) * S2; };
+        const int16_t* from = row(a);
+        const int16_t* to = row(b);
+#if defined(BGBOT_DCFN_AVX2)
+        for (int m = 0; m < S2; m += 16) {
+            const auto load = [&](const int16_t* r) { return _mm256_srai_epi16(_mm256_load_si256(reinterpret_cast<const __m256i*>(r + m)), 3); };
+            _mm256_storeu_si256(reinterpret_cast<__m256i*>(out + m), _mm256_permute4x64_epi64(_mm256_sub_epi16(load(to), load(from)), 0xd8));
+        }
+#else
+        for (int m = 0; m < S2; ++m) out[m] = static_cast<int16_t>((to[m] >> 3) - (from[m] >> 3));
+#endif
+    }
+
+    // Gated activations of the accumulators base + change.
+    inline void gate(const int32_t* __restrict base, const int16_t* __restrict change, float* __restrict out) const {
+#if defined(BGBOT_DCFN_AVX2)
+        const auto sum = [&](int j) {
+            const __m256i d = _mm256_cvtepi16_epi32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(change + j)));
+            return _mm256_add_epi32(_mm256_loadu_si256(reinterpret_cast<const __m256i*>(base + j)), _mm256_slli_epi32(d, CHANGE_SHIFT));
+        };
+        for (int j = 0; j < S; j += 8) {
+            const __m256 u = _mm256_cvtepi32_ps(_mm256_max_epi32(sum(j), _mm256_setzero_si256()));
+            const __m256 v = _mm256_cvtepi32_ps(sum(S + j));
+            _mm256_storeu_ps(out + j, _mm256_mul_ps(_mm256_mul_ps(u, v), _mm256_load_ps(gain.ptr + j)));
+        }
+#else
+        const auto sum = [&](int j) { return base[j] + change[j] * (1 << CHANGE_SHIFT); };
+        for (int j = 0; j < S; ++j) out[j] = static_cast<float>(std::max(sum(j), 0)) * static_cast<float>(sum(S + j)) * gain.ptr[j];
+#endif
+    }
+
+    // Gated stem output of one board, from the accumulators of `base` when given.
+    inline void h0(const StemInputs& in, float* out, const StemInputs* base = nullptr,
+                   const int32_t* base_acc = nullptr) const {
+        RowList list;
+        list_rows(in, base, list);
+        const int32_t* from = base ? base_acc : bias.ptr;
+        void* dst = out;
+        run<true>(1, &from, &list, &dst);
+    }
+};
+
+// The board its successors are evaluated from.
+struct StemParent {
+    StemInputs in;
+    const SharedStem* stem = nullptr;
+    int spec_id = 0;
+    int regime20 = -1;   // -1 in a pure race
+    bool race = false;
+    alignas(64) int32_t acc[MAX_S2];
+};
+
+struct BoardJob { const Board* post; BoardSummaryV6* sum; const StemParent* parent = nullptr; };
 
 struct UnifiedDcfnV6 {
     DcfnV6Header hdr{};
@@ -1391,9 +1133,9 @@ struct UnifiedDcfnV6 {
     int Rh = 48;
     int head_out = 144; // 2*G + E + 16
 
-    std::vector<SharedStemFp16> cont_stems;
-    std::vector<SharedStemFp16> race_stems;
-    std::vector<SharedStemFp16> deep_cube_stems;
+    std::vector<SharedStem> cont_stems;
+    std::vector<SharedStem> race_stems;
+    std::vector<SharedStem> deep_cube_stems;
     std::vector<SpecialistV6> specs;
 
     inline int cont_stem_for_spec(int spec_id) const {
@@ -1420,11 +1162,11 @@ struct UnifiedDcfnV6 {
         return std::clamp((r_loc * n_race_stems) / std::max(1, n_race_specs), 0, n_race_stems - 1);
     }
 
-    inline const SharedStemFp16& cont_stem_for(int spec_id) const {
+    inline const SharedStem& cont_stem_for(int spec_id) const {
         return cont_stems[static_cast<size_t>(cont_stem_for_spec(spec_id))];
     }
 
-    inline const SharedStemFp16& race_stem_for(int spec_id) const {
+    inline const SharedStem& race_stem_for(int spec_id) const {
         return race_stems[static_cast<size_t>(race_stem_for_spec(spec_id))];
     }
 
@@ -1535,13 +1277,14 @@ struct UnifiedDcfnV6 {
             }
         };
 
-        auto load_stem = [&](SharedStemFp16& st, int s_dim, int g_dim) {
+        auto load_stem = [&](SharedStem& st, int s_dim, int g_dim) {
             st.S = s_dim;
             st.S2 = 2 * s_dim;
             st.glob_dim = g_dim;
             read_aligned_u16(st.E_808, static_cast<size_t>(EMB_VOCAB) * static_cast<size_t>(st.S2));
             read_aligned_u16(st.W_glob, static_cast<size_t>(g_dim) * static_cast<size_t>(st.S2));
             read_aligned_f32(st.b_stem, static_cast<size_t>(st.S2));
+            st.compile();
         };
 
         cont_stems.resize(static_cast<size_t>(n_cont_stems));
@@ -1597,9 +1340,10 @@ struct UnifiedDcfnV6 {
                 read_u16(tmp_u16, static_cast<size_t>(gec_dim) * OUT_CLASSES);
                 sp.W_out78_gec.allocate(static_cast<size_t>(gec_dim) * OUT_PADDED);
                 for (int r = 0; r < gec_dim; ++r) {
-                    std::memcpy(sp.W_out78_gec.ptr + static_cast<size_t>(r) * OUT_PADDED,
-                                tmp_u16.data() + static_cast<size_t>(r) * OUT_CLASSES,
-                                OUT_CLASSES * sizeof(uint16_t));
+                    for (int k = 0; k < OUT_CLASSES; ++k) {
+                        sp.W_out78_gec.ptr[static_cast<size_t>(r) * OUT_PADDED + k] =
+                            fp16_to_fp32_scalar(tmp_u16[static_cast<size_t>(r) * OUT_CLASSES + k]);
+                    }
                 }
                 read_f32(tmp_f32, static_cast<size_t>(CTX_DIM) * OUT_CLASSES);
                 sp.W_out78_ctx.allocate(static_cast<size_t>(CTX_DIM) * OUT_PADDED);
@@ -1638,27 +1382,116 @@ struct UnifiedDcfnV6 {
 
     inline int deep_bg_child_pin_v63(const Board& mover_board) const {
         if (!has_deep_bg_v63) return -1;
-        const Board par_opp_b = flip(mover_board);
-        const int ps = classify_v6_regime(par_opp_b, mover_board, n_cont_specs, n_race_specs);
+        const int ps = classify_v6_regime(mover_board, n_cont_specs, n_race_specs);
         return (ps >= 29 && ps < n_cont_specs) ? (100 + ps) : -1;
     }
 
-    inline int classify_board_v6(const Board& roller_b,
-                                 const Board& post_b,
-                                 bool& out_contact_free,
-                                 float* __restrict out112,
-                                 ridge_detail::OutcomeLimits* out_lim = nullptr,
-                                 const Board* mover_base = nullptr,
-                                 const float* saved_aux80 = nullptr,
-                                 int base_front = 0,
-                                 int* out_front = nullptr,
-                                 int pinned_cont_regime20 = -1,
-                                 int* out_raw_regime20 = nullptr) const
-    {
-        return classify_and_encode_v6(
-            roller_b, post_b, out_contact_free, out112, out_lim,
-            n_cont_specs, n_race_specs, mover_base, saved_aux80, base_front, out_front,
-            pinned_cont_regime20, out_raw_regime20);
+    // Routes a board to its specialist: fills the summary's board fields and the
+    // stem's inputs, and returns the stem.
+    inline const SharedStem& route(const Board& post, BoardSummaryV6& sum, StemInputs& in, int pinned = -1,
+                                   bool deep_cube = false, int* regime20 = nullptr) const {
+        CheckerHalves halves;
+        split_checkers(post, halves);
+        alignas(64) float glob[MAX_GLOB_DIM];
+        bool race = false;
+        int spec = classify_and_encode_v6(halves, race, glob, &sum.limits, n_cont_specs, n_race_specs, pinned, regime20);
+        const SharedStem* stem;
+        if (race) {
+            stem = &race_stem_for(spec);
+        } else if (deep_cube && has_deep_cube_v63 && spec >= 29 && spec < 35) {
+            stem = &deep_cube_stems[static_cast<size_t>(spec - 29)];
+            spec += n_specs - 29;
+        } else {
+            stem = &cont_stem_for(spec);
+        }
+        sum.spec_id = static_cast<int16_t>(spec);
+        std::memcpy(sum.phase16, glob, PHASE_DIM * sizeof(float));
+        in.set_board(post);
+        in.set_glob(glob, stem->glob_dim);
+        return *stem;
+    }
+
+    inline void prepare_parent(const Board& post, StemParent& parent) const {
+        BoardSummaryV6 sum;
+        parent.stem = &route(post, sum, parent.in, -1, false, &parent.regime20);
+        parent.spec_id = sum.spec_id;
+        parent.race = parent.regime20 < 0;
+        parent.stem->accumulators(parent.in, parent.acc);
+    }
+
+    // Evaluates the board-only part of `n` boards; at(i) returns the BoardJob of board i.
+    template <typename At>
+    inline void summarize(int n, At&& at, bool need_cl6 = true, int pinned = -1, bool deep_cube = false) const {
+        static constexpr int BATCH = 96;
+        struct Scratch {
+            StemInputs in[BATCH];
+            SharedStem::RowList lists[CHUNK_V6];
+            alignas(64) float h0[CHUNK_V6 * MAX_S];
+            alignas(64) float head[CHUNK_V6 * MAX_HEAD_OUT];
+            alignas(64) int32_t acc[MAX_S2];
+        };
+        static thread_local Scratch sc;
+        for (int start = 0; start < n; start += BATCH) {
+            const int count = std::min(BATCH, n - start);
+            BoardJob jobs[BATCH];
+            const SharedStem* stems[BATCH];
+            int16_t next[BATCH], first[MAX_SPECS], last[MAX_SPECS];
+            std::fill_n(first, MAX_SPECS, int16_t(-1));
+            for (int i = 0; i < count; ++i) {
+                jobs[i] = at(start + i);
+                stems[i] = &route(*jobs[i].post, *jobs[i].sum, sc.in[i], pinned, deep_cube);
+                const int spec = jobs[i].sum->spec_id;
+                next[i] = -1;
+                if (first[spec] < 0) first[spec] = static_cast<int16_t>(i);
+                else next[last[spec]] = static_cast<int16_t>(i);
+                last[spec] = static_cast<int16_t>(i);
+            }
+            for (int spec = 0; spec < total_specs; ++spec) {
+                for (int i = first[spec]; i >= 0;) {
+                    const SharedStem& stem = *stems[i];
+                    int rows[CHUNK_V6], n_rows = 0;
+                    for (; i >= 0 && n_rows < CHUNK_V6; i = next[i]) rows[n_rows++] = i;
+                    // Boards of another stem than their parent's start from their first sibling.
+                    const StemInputs* sibling = nullptr;
+                    const int32_t* bases[CHUNK_V6];
+                    void* outs[CHUNK_V6];
+                    for (int r = 0; r < n_rows; ++r) {
+                        const StemInputs& in = sc.in[rows[r]];
+                        const StemParent* parent = jobs[rows[r]].parent;
+                        const StemInputs* base = nullptr;
+                        bases[r] = stem.bias.ptr;
+                        if (parent && parent->stem == &stem) {
+                            base = &parent->in;
+                            bases[r] = parent->acc;
+                        } else if (sibling) {
+                            base = sibling;
+                            bases[r] = sc.acc;
+                        } else if (n_rows - r >= 3) {
+                            sibling = &in;
+                            stem.accumulators(in, sc.acc);
+                            base = sibling;
+                            bases[r] = sc.acc;
+                        }
+                        stem.list_rows(in, base, sc.lists[r]);
+                        outs[r] = sc.h0 + static_cast<size_t>(r) * stem.S;
+                    }
+                    stem.template run<true>(n_rows, bases, sc.lists, outs);
+                    if (n_rows == 1) {
+                        forward_specialist_h0_to_head(spec, sc.h0, 1, jobs[rows[0]].sum->head_buf, head_out, need_cl6);
+                        continue;
+                    }
+                    forward_specialist_h0_to_head(spec, sc.h0, n_rows, sc.head, head_out, need_cl6);
+                    for (int r = 0; r < n_rows; ++r) {
+                        std::memcpy(jobs[rows[r]].sum->head_buf, sc.head + static_cast<size_t>(r) * head_out,
+                                    static_cast<size_t>(head_out) * sizeof(float));
+                    }
+                }
+            }
+        }
+    }
+
+    inline void summarize_one(const Board& post, BoardSummaryV6& sum, bool deep_cube = false) const {
+        summarize(1, [&](int) { return BoardJob{&post, &sum}; }, true, -1, deep_cube);
     }
 
     // Lazy O(1) per-specialist context compiler into CompiledCtxV6
@@ -1694,8 +1527,8 @@ struct UnifiedDcfnV6 {
         const int8_t* pan_base = L.W_vnni.ptr + static_cast<size_t>(p) * static_cast<size_t>(L.K4) * 64u;
         const int m0 = p * PW;
 #if defined(BGBOT_DCFN_AVX2)
-        const __m256i init_lo = _mm256_load_si256(reinterpret_cast<const __m256i*>(L.neg_col_sum128.ptr + m0));
-        const __m256i init_hi = _mm256_load_si256(reinterpret_cast<const __m256i*>(L.neg_col_sum128.ptr + m0 + 8));
+        const __m256i init_lo = InputQuad<UseVnni>::start(L.neg_col_sum128.ptr + m0);
+        const __m256i init_hi = InputQuad<UseVnni>::start(L.neg_col_sum128.ptr + m0 + 8);
 
         __m256i r0_lo = init_lo, r0_hi = init_hi;
         __m256i r1_lo, r1_hi;
@@ -1721,33 +1554,33 @@ struct UnifiedDcfnV6 {
             const __m256i wlo = _mm256_load_si256(reinterpret_cast<const __m256i*>(wp));
             const __m256i whi = _mm256_load_si256(reinterpret_cast<const __m256i*>(wp + 32));
 
-            __m256i xv = _mm256_set1_epi32(u0[k4]);
-            r0_lo = dpbusd_dispatch<UseVnni>(r0_lo, xv, wlo);
-            r0_hi = dpbusd_dispatch<UseVnni>(r0_hi, xv, whi);
+            InputQuad<UseVnni> xv(u0[k4]);
+            r0_lo = xv.add(r0_lo, wlo);
+            r0_hi = xv.add(r0_hi, whi);
             if constexpr (MR >= 2) {
-                xv = _mm256_set1_epi32(u1[k4]);
-                r1_lo = dpbusd_dispatch<UseVnni>(r1_lo, xv, wlo);
-                r1_hi = dpbusd_dispatch<UseVnni>(r1_hi, xv, whi);
+                xv = InputQuad<UseVnni>(u1[k4]);
+                r1_lo = xv.add(r1_lo, wlo);
+                r1_hi = xv.add(r1_hi, whi);
             }
             if constexpr (MR >= 3) {
-                xv = _mm256_set1_epi32(u2[k4]);
-                r2_lo = dpbusd_dispatch<UseVnni>(r2_lo, xv, wlo);
-                r2_hi = dpbusd_dispatch<UseVnni>(r2_hi, xv, whi);
+                xv = InputQuad<UseVnni>(u2[k4]);
+                r2_lo = xv.add(r2_lo, wlo);
+                r2_hi = xv.add(r2_hi, whi);
             }
             if constexpr (MR >= 4) {
-                xv = _mm256_set1_epi32(u3[k4]);
-                r3_lo = dpbusd_dispatch<UseVnni>(r3_lo, xv, wlo);
-                r3_hi = dpbusd_dispatch<UseVnni>(r3_hi, xv, whi);
+                xv = InputQuad<UseVnni>(u3[k4]);
+                r3_lo = xv.add(r3_lo, wlo);
+                r3_hi = xv.add(r3_hi, whi);
             }
             if constexpr (MR >= 5) {
-                xv = _mm256_set1_epi32(u4[k4]);
-                r4_lo = dpbusd_dispatch<UseVnni>(r4_lo, xv, wlo);
-                r4_hi = dpbusd_dispatch<UseVnni>(r4_hi, xv, whi);
+                xv = InputQuad<UseVnni>(u4[k4]);
+                r4_lo = xv.add(r4_lo, wlo);
+                r4_hi = xv.add(r4_hi, whi);
             }
             if constexpr (MR >= 6) {
-                xv = _mm256_set1_epi32(u5[k4]);
-                r5_lo = dpbusd_dispatch<UseVnni>(r5_lo, xv, wlo);
-                r5_hi = dpbusd_dispatch<UseVnni>(r5_hi, xv, whi);
+                xv = InputQuad<UseVnni>(u5[k4]);
+                r5_lo = xv.add(r5_lo, wlo);
+                r5_hi = xv.add(r5_hi, whi);
             }
         }
 
@@ -1824,26 +1657,26 @@ struct UnifiedDcfnV6 {
             const int8_t* pan3 = pan2 + pan_stride;
             const int m0 = p * PW;
 
-            __m256i a0 = _mm256_load_si256(reinterpret_cast<const __m256i*>(L.neg_col_sum128.ptr + m0 +  0));
-            __m256i a1 = _mm256_load_si256(reinterpret_cast<const __m256i*>(L.neg_col_sum128.ptr + m0 +  8));
-            __m256i a2 = _mm256_load_si256(reinterpret_cast<const __m256i*>(L.neg_col_sum128.ptr + m0 + 16));
-            __m256i a3 = _mm256_load_si256(reinterpret_cast<const __m256i*>(L.neg_col_sum128.ptr + m0 + 24));
-            __m256i a4 = _mm256_load_si256(reinterpret_cast<const __m256i*>(L.neg_col_sum128.ptr + m0 + 32));
-            __m256i a5 = _mm256_load_si256(reinterpret_cast<const __m256i*>(L.neg_col_sum128.ptr + m0 + 40));
-            __m256i a6 = _mm256_load_si256(reinterpret_cast<const __m256i*>(L.neg_col_sum128.ptr + m0 + 48));
-            __m256i a7 = _mm256_load_si256(reinterpret_cast<const __m256i*>(L.neg_col_sum128.ptr + m0 + 56));
+            __m256i a0 = InputQuad<UseVnni>::start(L.neg_col_sum128.ptr + m0 +  0);
+            __m256i a1 = InputQuad<UseVnni>::start(L.neg_col_sum128.ptr + m0 +  8);
+            __m256i a2 = InputQuad<UseVnni>::start(L.neg_col_sum128.ptr + m0 + 16);
+            __m256i a3 = InputQuad<UseVnni>::start(L.neg_col_sum128.ptr + m0 + 24);
+            __m256i a4 = InputQuad<UseVnni>::start(L.neg_col_sum128.ptr + m0 + 32);
+            __m256i a5 = InputQuad<UseVnni>::start(L.neg_col_sum128.ptr + m0 + 40);
+            __m256i a6 = InputQuad<UseVnni>::start(L.neg_col_sum128.ptr + m0 + 48);
+            __m256i a7 = InputQuad<UseVnni>::start(L.neg_col_sum128.ptr + m0 + 56);
 
             for (int k4 = 0; k4 < L.K4; ++k4) {
-                const __m256i xv = _mm256_set1_epi32(u4_ptr[k4]);
+                const InputQuad<UseVnni> xv(u4_ptr[k4]);
                 const size_t off = static_cast<size_t>(k4) * 64u;
-                a0 = dpbusd_dispatch<UseVnni>(a0, xv, _mm256_load_si256(reinterpret_cast<const __m256i*>(pan0 + off)));
-                a1 = dpbusd_dispatch<UseVnni>(a1, xv, _mm256_load_si256(reinterpret_cast<const __m256i*>(pan0 + off + 32)));
-                a2 = dpbusd_dispatch<UseVnni>(a2, xv, _mm256_load_si256(reinterpret_cast<const __m256i*>(pan1 + off)));
-                a3 = dpbusd_dispatch<UseVnni>(a3, xv, _mm256_load_si256(reinterpret_cast<const __m256i*>(pan1 + off + 32)));
-                a4 = dpbusd_dispatch<UseVnni>(a4, xv, _mm256_load_si256(reinterpret_cast<const __m256i*>(pan2 + off)));
-                a5 = dpbusd_dispatch<UseVnni>(a5, xv, _mm256_load_si256(reinterpret_cast<const __m256i*>(pan2 + off + 32)));
-                a6 = dpbusd_dispatch<UseVnni>(a6, xv, _mm256_load_si256(reinterpret_cast<const __m256i*>(pan3 + off)));
-                a7 = dpbusd_dispatch<UseVnni>(a7, xv, _mm256_load_si256(reinterpret_cast<const __m256i*>(pan3 + off + 32)));
+                a0 = xv.add(a0, _mm256_load_si256(reinterpret_cast<const __m256i*>(pan0 + off)));
+                a1 = xv.add(a1, _mm256_load_si256(reinterpret_cast<const __m256i*>(pan0 + off + 32)));
+                a2 = xv.add(a2, _mm256_load_si256(reinterpret_cast<const __m256i*>(pan1 + off)));
+                a3 = xv.add(a3, _mm256_load_si256(reinterpret_cast<const __m256i*>(pan1 + off + 32)));
+                a4 = xv.add(a4, _mm256_load_si256(reinterpret_cast<const __m256i*>(pan2 + off)));
+                a5 = xv.add(a5, _mm256_load_si256(reinterpret_cast<const __m256i*>(pan2 + off + 32)));
+                a6 = xv.add(a6, _mm256_load_si256(reinterpret_cast<const __m256i*>(pan3 + off)));
+                a7 = xv.add(a7, _mm256_load_si256(reinterpret_cast<const __m256i*>(pan3 + off + 32)));
             }
 
             auto finish8 = [&](int off8, __m256i acc) {
@@ -1859,18 +1692,18 @@ struct UnifiedDcfnV6 {
             const int8_t* pan1 = pan0 + pan_stride;
             const int m0 = p * PW;
 
-            __m256i a0 = _mm256_load_si256(reinterpret_cast<const __m256i*>(L.neg_col_sum128.ptr + m0));
-            __m256i a1 = _mm256_load_si256(reinterpret_cast<const __m256i*>(L.neg_col_sum128.ptr + m0 + 8));
-            __m256i a2 = _mm256_load_si256(reinterpret_cast<const __m256i*>(L.neg_col_sum128.ptr + m0 + 16));
-            __m256i a3 = _mm256_load_si256(reinterpret_cast<const __m256i*>(L.neg_col_sum128.ptr + m0 + 24));
+            __m256i a0 = InputQuad<UseVnni>::start(L.neg_col_sum128.ptr + m0);
+            __m256i a1 = InputQuad<UseVnni>::start(L.neg_col_sum128.ptr + m0 + 8);
+            __m256i a2 = InputQuad<UseVnni>::start(L.neg_col_sum128.ptr + m0 + 16);
+            __m256i a3 = InputQuad<UseVnni>::start(L.neg_col_sum128.ptr + m0 + 24);
 
             for (int k4 = 0; k4 < L.K4; ++k4) {
-                const __m256i xv = _mm256_set1_epi32(u4_ptr[k4]);
+                const InputQuad<UseVnni> xv(u4_ptr[k4]);
                 const size_t off = static_cast<size_t>(k4) * 64u;
-                a0 = dpbusd_dispatch<UseVnni>(a0, xv, _mm256_load_si256(reinterpret_cast<const __m256i*>(pan0 + off)));
-                a1 = dpbusd_dispatch<UseVnni>(a1, xv, _mm256_load_si256(reinterpret_cast<const __m256i*>(pan0 + off + 32)));
-                a2 = dpbusd_dispatch<UseVnni>(a2, xv, _mm256_load_si256(reinterpret_cast<const __m256i*>(pan1 + off)));
-                a3 = dpbusd_dispatch<UseVnni>(a3, xv, _mm256_load_si256(reinterpret_cast<const __m256i*>(pan1 + off + 32)));
+                a0 = xv.add(a0, _mm256_load_si256(reinterpret_cast<const __m256i*>(pan0 + off)));
+                a1 = xv.add(a1, _mm256_load_si256(reinterpret_cast<const __m256i*>(pan0 + off + 32)));
+                a2 = xv.add(a2, _mm256_load_si256(reinterpret_cast<const __m256i*>(pan1 + off)));
+                a3 = xv.add(a3, _mm256_load_si256(reinterpret_cast<const __m256i*>(pan1 + off + 32)));
             }
 
             __m256 f0 = _mm256_fmadd_ps(_mm256_cvtepi32_ps(a0), _mm256_mul_ps(vsx, _mm256_load_ps(L.scale_w.ptr + m0)),      _mm256_load_ps(L.bias.ptr + m0));
@@ -1928,9 +1761,6 @@ struct UnifiedDcfnV6 {
     }
 
     struct SpecialistScratchV6 {
-        alignas(64) float p0_1row[MAX_S2];
-        alignas(64) float h0_1row[MAX_S];
-        alignas(64) float g112_1row[MAX_GLOB_DIM];
         alignas(64) float b_buf[CHUNK_V6 * MAX_B];
         alignas(64) float zb_buf[CHUNK_V6 * MAX_M2];
         alignas(64) float gb_buf[CHUNK_V6 * MAX_M];
@@ -2014,30 +1844,6 @@ struct UnifiedDcfnV6 {
         }
     }
 
-    inline void encode_single_board_summary(const Board& roller_b,
-                                            const Board& post_b,
-                                            BoardSummaryV6& sum,
-                                            int pinned_cont_regime20 = -1,
-                                            bool use_deep_cube = false) const
-    {
-        auto& sc = tls_scratch_v6();
-        bool contact_free = false;
-        sum.spec_id = static_cast<int16_t>(classify_board_v6(
-            roller_b, post_b, contact_free, sc.g112_1row, &sum.limits,
-            nullptr, nullptr, 0, nullptr, pinned_cont_regime20));
-        std::memcpy(sum.phase16, sc.g112_1row, PHASE_DIM * sizeof(float));
-        if (contact_free) {
-            race_stem_for(sum.spec_id).compute_h0_direct(post_b, sc.g112_1row, sc.h0_1row);
-        } else if (use_deep_cube && has_deep_cube_v63 && sum.spec_id >= 29 && sum.spec_id < 35) {
-            const int loc = sum.spec_id - 29;
-            deep_cube_stems[static_cast<size_t>(loc)].compute_h0_direct(post_b, sc.g112_1row, sc.h0_1row);
-            sum.spec_id = static_cast<int16_t>(n_specs + loc);
-        } else {
-            cont_stem_for(sum.spec_id).compute_h0_direct(post_b, sc.g112_1row, sc.h0_1row);
-        }
-        forward_specialist_h0_to_head(sum.spec_id, sc.h0_1row, 1, sum.head_buf, head_out);
-    }
-
     inline void readout_cubeless5_from_summary(const BoardSummaryV6& sum,
                                                std::array<float, 5>& out_probs,
                                                float& out_cl_eq) const
@@ -2096,6 +1902,55 @@ struct UnifiedDcfnV6 {
         out_cl_eq = 2.0f * w - 1.0f + gw + bw - gl - bl;
     }
 
+#if defined(BGBOT_DCFN_AVX2)
+    // y = init + x^T W for a row-major W[K][M], K a multiple of 4 and M of 16. Eight
+    // sums are kept in flight so that no multiply-add waits for the one before it.
+    static inline void affine(const float* __restrict x, int K, const float* __restrict W, int M,
+                              const float* __restrict init, float* __restrict y) {
+        const auto row = [&](int k, int m) { return _mm256_load_ps(W + static_cast<size_t>(k) * M + m); };
+        const __m256 zero = _mm256_setzero_ps();
+        int m = 0;
+        for (; m + 32 <= M; m += 32) {
+            __m256 a0 = _mm256_loadu_ps(init + m), a1 = _mm256_loadu_ps(init + m + 8);
+            __m256 a2 = _mm256_loadu_ps(init + m + 16), a3 = _mm256_loadu_ps(init + m + 24);
+            __m256 b0 = zero, b1 = zero, b2 = zero, b3 = zero;
+            for (int k = 0; k < K; k += 2) {
+                const __m256 p = _mm256_broadcast_ss(x + k), q = _mm256_broadcast_ss(x + k + 1);
+                a0 = _mm256_fmadd_ps(p, row(k, m), a0);
+                a1 = _mm256_fmadd_ps(p, row(k, m + 8), a1);
+                a2 = _mm256_fmadd_ps(p, row(k, m + 16), a2);
+                a3 = _mm256_fmadd_ps(p, row(k, m + 24), a3);
+                b0 = _mm256_fmadd_ps(q, row(k + 1, m), b0);
+                b1 = _mm256_fmadd_ps(q, row(k + 1, m + 8), b1);
+                b2 = _mm256_fmadd_ps(q, row(k + 1, m + 16), b2);
+                b3 = _mm256_fmadd_ps(q, row(k + 1, m + 24), b3);
+            }
+            _mm256_storeu_ps(y + m, _mm256_add_ps(a0, b0));
+            _mm256_storeu_ps(y + m + 8, _mm256_add_ps(a1, b1));
+            _mm256_storeu_ps(y + m + 16, _mm256_add_ps(a2, b2));
+            _mm256_storeu_ps(y + m + 24, _mm256_add_ps(a3, b3));
+        }
+        for (; m < M; m += 16) {
+            __m256 a0 = _mm256_loadu_ps(init + m), a1 = _mm256_loadu_ps(init + m + 8);
+            __m256 b0 = zero, b1 = zero, c0 = zero, c1 = zero, d0 = zero, d1 = zero;
+            for (int k = 0; k < K; k += 4) {
+                const __m256 p = _mm256_broadcast_ss(x + k), q = _mm256_broadcast_ss(x + k + 1);
+                const __m256 r = _mm256_broadcast_ss(x + k + 2), t = _mm256_broadcast_ss(x + k + 3);
+                a0 = _mm256_fmadd_ps(p, row(k, m), a0);
+                a1 = _mm256_fmadd_ps(p, row(k, m + 8), a1);
+                b0 = _mm256_fmadd_ps(q, row(k + 1, m), b0);
+                b1 = _mm256_fmadd_ps(q, row(k + 1, m + 8), b1);
+                c0 = _mm256_fmadd_ps(r, row(k + 2, m), c0);
+                c1 = _mm256_fmadd_ps(r, row(k + 2, m + 8), c1);
+                d0 = _mm256_fmadd_ps(t, row(k + 3, m), d0);
+                d1 = _mm256_fmadd_ps(t, row(k + 3, m + 8), d1);
+            }
+            _mm256_storeu_ps(y + m, _mm256_add_ps(_mm256_add_ps(a0, b0), _mm256_add_ps(c0, d0)));
+            _mm256_storeu_ps(y + m + 8, _mm256_add_ps(_mm256_add_ps(a1, b1), _mm256_add_ps(c1, d1)));
+        }
+    }
+#endif
+
     template <typename MaskFn, typename OwnerFn, typename OutStruct>
     inline float eval_summary_for_ctx(const BoardSummaryV6& sum,
                                       CompiledCtxV6& cctx,
@@ -2142,79 +1997,13 @@ struct UnifiedDcfnV6 {
             }
         }
 
-        if (E == 32) {
-            __m256 e0 = _mm256_loadu_ps(e_base);
-            __m256 e1 = _mm256_loadu_ps(e_base + 8);
-            __m256 e2 = _mm256_loadu_ps(e_base + 16);
-            __m256 e3 = _mm256_loadu_ps(e_base + 24);
-            for (int j = 0; j < G; ++j) {
-                const __m256 gv = _mm256_broadcast_ss(g + j);
-                const float* w = sp.W_egate.ptr + static_cast<size_t>(j) * 32;
-                e0 = _mm256_fmadd_ps(gv, _mm256_load_ps(w),      e0);
-                e1 = _mm256_fmadd_ps(gv, _mm256_load_ps(w + 8),  e1);
-                e2 = _mm256_fmadd_ps(gv, _mm256_load_ps(w + 16), e2);
-                e3 = _mm256_fmadd_ps(gv, _mm256_load_ps(w + 24), e3);
-            }
-            _mm256_store_ps(escore,      e0);
-            _mm256_store_ps(escore + 8,  e1);
-            _mm256_store_ps(escore + 16, e2);
-            _mm256_store_ps(escore + 24, e3);
-        } else {
-            __m256 e0 = _mm256_loadu_ps(e_base);
-            __m256 e1 = _mm256_loadu_ps(e_base + 8);
-            for (int j = 0; j < G; ++j) {
-                const __m256 gv = _mm256_broadcast_ss(g + j);
-                const float* w = sp.W_egate.ptr + static_cast<size_t>(j) * 16;
-                e0 = _mm256_fmadd_ps(gv, _mm256_load_ps(w),     e0);
-                e1 = _mm256_fmadd_ps(gv, _mm256_load_ps(w + 8), e1);
-            }
-            _mm256_store_ps(escore,     e0);
-            _mm256_store_ps(escore + 8, e1);
-        }
-
+        affine(g, G, sp.W_egate.ptr, E, e_base, escore);
         alignas(32) float rh[MAX_RH];
-        std::memcpy(rh, sc.r_ctx_b, static_cast<size_t>(Rh) * sizeof(float));
-        for (int k = 0; k < PHASE_DIM; ++k) {
-            const __m256 xvec = _mm256_broadcast_ss(sum.phase16 + k);
-            const float* w = sp.W_r1.ptr + static_cast<size_t>(k) * Rh;
-            for (int j = 0; j < Rh; j += 16) {
-                _mm256_store_ps(rh + j,     _mm256_fmadd_ps(xvec, _mm256_load_ps(w + j),     _mm256_load_ps(rh + j)));
-                _mm256_store_ps(rh + j + 8, _mm256_fmadd_ps(xvec, _mm256_load_ps(w + j + 8), _mm256_load_ps(rh + j + 8)));
-            }
-        }
+        affine(sum.phase16, PHASE_DIM, sp.W_r1.ptr, Rh, sc.r_ctx_b, rh);
         for (int j = 0; j < Rh; j += 8) {
             _mm256_store_ps(rh + j, _mm256_max_ps(_mm256_load_ps(rh + j), zero));
         }
-
-        if (E == 32) {
-            __m256 rl0 = _mm256_load_ps(sp.b_r2.ptr);
-            __m256 rl1 = _mm256_load_ps(sp.b_r2.ptr + 8);
-            __m256 rl2 = _mm256_load_ps(sp.b_r2.ptr + 16);
-            __m256 rl3 = _mm256_load_ps(sp.b_r2.ptr + 24);
-            for (int j = 0; j < Rh; ++j) {
-                const __m256 hvec = _mm256_broadcast_ss(rh + j);
-                const float* w = sp.W_r2.ptr + static_cast<size_t>(j) * 32;
-                rl0 = _mm256_fmadd_ps(hvec, _mm256_load_ps(w),      rl0);
-                rl1 = _mm256_fmadd_ps(hvec, _mm256_load_ps(w + 8),  rl1);
-                rl2 = _mm256_fmadd_ps(hvec, _mm256_load_ps(w + 16), rl2);
-                rl3 = _mm256_fmadd_ps(hvec, _mm256_load_ps(w + 24), rl3);
-            }
-            _mm256_store_ps(rlog,      rl0);
-            _mm256_store_ps(rlog + 8,  rl1);
-            _mm256_store_ps(rlog + 16, rl2);
-            _mm256_store_ps(rlog + 24, rl3);
-        } else {
-            __m256 rl0 = _mm256_load_ps(sp.b_r2.ptr);
-            __m256 rl1 = _mm256_load_ps(sp.b_r2.ptr + 8);
-            for (int j = 0; j < Rh; ++j) {
-                const __m256 hvec = _mm256_broadcast_ss(rh + j);
-                const float* w = sp.W_r2.ptr + static_cast<size_t>(j) * 16;
-                rl0 = _mm256_fmadd_ps(hvec, _mm256_load_ps(w),     rl0);
-                rl1 = _mm256_fmadd_ps(hvec, _mm256_load_ps(w + 8), rl1);
-            }
-            _mm256_store_ps(rlog,     rl0);
-            _mm256_store_ps(rlog + 8, rl1);
-        }
+        affine(rh, Rh, sp.W_r2.ptr, E, sp.b_r2.ptr, rlog);
 #else
         for (int j = 0; j < G; ++j) {
             g[j] = std::max(0.0f, pu[j] + sc.c_uv[j]) * (pv[j] + sc.c_uv[G + j]);
@@ -2330,17 +2119,17 @@ struct UnifiedDcfnV6 {
             __m256 o9 = _mm256_load_ps(sc.out78_ctx_b + 72);
             for (int j = 0; j < gec_dim; ++j) {
                 const __m256 x = _mm256_broadcast_ss(gec + j);
-                const uint16_t* w = sp.W_out78_gec.ptr + static_cast<size_t>(j) * OUT_PADDED;
-                o0 = _mm256_fmadd_ps(x, load_fp16x8_aligned(w +  0), o0);
-                o1 = _mm256_fmadd_ps(x, load_fp16x8_aligned(w +  8), o1);
-                o2 = _mm256_fmadd_ps(x, load_fp16x8_aligned(w + 16), o2);
-                o3 = _mm256_fmadd_ps(x, load_fp16x8_aligned(w + 24), o3);
-                o4 = _mm256_fmadd_ps(x, load_fp16x8_aligned(w + 32), o4);
-                o5 = _mm256_fmadd_ps(x, load_fp16x8_aligned(w + 40), o5);
-                o6 = _mm256_fmadd_ps(x, load_fp16x8_aligned(w + 48), o6);
-                o7 = _mm256_fmadd_ps(x, load_fp16x8_aligned(w + 56), o7);
-                o8 = _mm256_fmadd_ps(x, load_fp16x8_aligned(w + 64), o8);
-                o9 = _mm256_fmadd_ps(x, load_fp16x8_aligned(w + 72), o9);
+                const float* w = sp.W_out78_gec.ptr + static_cast<size_t>(j) * OUT_PADDED;
+                o0 = _mm256_fmadd_ps(x, _mm256_load_ps(w +  0), o0);
+                o1 = _mm256_fmadd_ps(x, _mm256_load_ps(w +  8), o1);
+                o2 = _mm256_fmadd_ps(x, _mm256_load_ps(w + 16), o2);
+                o3 = _mm256_fmadd_ps(x, _mm256_load_ps(w + 24), o3);
+                o4 = _mm256_fmadd_ps(x, _mm256_load_ps(w + 32), o4);
+                o5 = _mm256_fmadd_ps(x, _mm256_load_ps(w + 40), o5);
+                o6 = _mm256_fmadd_ps(x, _mm256_load_ps(w + 48), o6);
+                o7 = _mm256_fmadd_ps(x, _mm256_load_ps(w + 56), o7);
+                o8 = _mm256_fmadd_ps(x, _mm256_load_ps(w + 64), o8);
+                o9 = _mm256_fmadd_ps(x, _mm256_load_ps(w + 72), o9);
             }
             _mm256_store_ps(logits +  0, o0);
             _mm256_store_ps(logits +  8, o1);
@@ -2357,8 +2146,8 @@ struct UnifiedDcfnV6 {
             for (int j = 0; j < gec_dim; ++j) {
                 const float xv = gec[j];
                 if (xv == 0.0f) continue;
-                const uint16_t* w = sp.W_out78_gec.ptr + static_cast<size_t>(j) * OUT_PADDED;
-                for (int c = 0; c < OUT_CLASSES; ++c) logits[c] += xv * fp16_to_fp32_scalar(w[c]);
+                const float* w = sp.W_out78_gec.ptr + static_cast<size_t>(j) * OUT_PADDED;
+                for (int c = 0; c < OUT_CLASSES; ++c) logits[c] += xv * w[c];
             }
 #endif
             if (!cctx.has_mask_cache) {
@@ -2367,7 +2156,7 @@ struct UnifiedDcfnV6 {
                         const ridge_detail::OutcomeLimits ltmp{static_cast<float>(lw), static_cast<float>(ll), 0, 0};
                         const auto m = mask_fn(ltmp, ci);
                         uint8_t* dst_m = cctx.mask78_cache[(lw - 1) * 3 + (ll - 1)];
-                        for (int c = 0; c < OUT_CLASSES; ++c) dst_m[c] = m[c] ? 1u : 0u;
+                        for (int c = 0; c < OUT_CLASSES; ++c) dst_m[c] = m[c] ? 0xffu : 0u;
                     }
                 }
                 cctx.has_mask_cache = true;
@@ -2375,42 +2164,44 @@ struct UnifiedDcfnV6 {
             const int lw_i = std::clamp(static_cast<int>(sum.limits.max_win), 1, sum.limits.no_backgammon_win ? 2 : 3);
             const int ll_i = std::clamp(static_cast<int>(sum.limits.max_loss), 1, sum.limits.no_backgammon_loss ? 2 : 3);
             const uint8_t* mask = cctx.mask78_cache[(lw_i - 1) * 3 + (ll_i - 1)];
+            OutStruct& out = *out_outcomes;
+            out.start_cube = std::max(1, ci.cube_value);
+            out.start_owner = owner_fn(ci.owner);
+            float sum_e = 0.0f;
+#if defined(BGBOT_DCFN_AVX2)
+            const auto allowed = [&](int q) {
+                return _mm256_castsi256_ps(_mm256_cvtepi8_epi32(_mm_loadl_epi64(reinterpret_cast<const __m128i*>(mask + q))));
+            };
+            __m256 vmax = _mm256_set1_ps(-1e30f);
+            for (int q = 0; q < OUT_PADDED; q += 8) {
+                vmax = _mm256_max_ps(vmax, _mm256_blendv_ps(vmax, _mm256_load_ps(logits + q), allowed(q)));
+            }
+            vmax = _mm256_max_ps(vmax, _mm256_permute2f128_ps(vmax, vmax, 1));
+            vmax = _mm256_max_ps(vmax, _mm256_permute_ps(vmax, _MM_SHUFFLE(1, 0, 3, 2)));
+            vmax = _mm256_max_ps(vmax, _mm256_permute_ps(vmax, _MM_SHUFFLE(2, 3, 0, 1)));
+            __m256 vsum = _mm256_setzero_ps();
+            for (int q = 0; q < OUT_PADDED; q += 8) {
+                const __m256 e = _mm256_and_ps(allowed(q),
+                    dcfn_v4::UnifiedDcfnV4::fast_exp256_neg(_mm256_sub_ps(_mm256_load_ps(logits + q), vmax)));
+                _mm256_store_ps(logits + q, e);
+                vsum = _mm256_add_ps(vsum, e);
+            }
+            alignas(32) float part[8];
+            _mm256_store_ps(part, vsum);
+            for (float x : part) sum_e += x;
+#else
             float max_l = -1e30f;
             for (int c = 0; c < OUT_CLASSES; ++c) {
                 if (mask[c] && logits[c] > max_l) max_l = logits[c];
             }
-            OutStruct out{};
-            out.start_cube = std::max(1, ci.cube_value);
-            out.start_owner = owner_fn(ci.owner);
-#if defined(BGBOT_DCFN_AVX2)
-            const __m256 vmax = _mm256_set1_ps(max_l);
-            alignas(32) float exps[OUT_PADDED];
-            for (int q = 0; q < OUT_PADDED; q += 8) {
-                _mm256_store_ps(exps + q, dcfn_v4::UnifiedDcfnV4::fast_exp256_neg(_mm256_sub_ps(_mm256_load_ps(logits + q), vmax)));
-            }
-            float sum_e = 0.0f;
             for (int c = 0; c < OUT_CLASSES; ++c) {
-                if (mask[c]) { out.p[c] = exps[c]; sum_e += exps[c]; }
-                else out.p[c] = 0.0f;
-            }
-#else
-            float sum_e = 0.0f;
-            for (int c = 0; c < OUT_CLASSES; ++c) {
-                if (mask[c]) {
-                    const float e = std::exp(std::clamp(logits[c] - max_l, -40.0f, 0.0f));
-                    out.p[c] = e;
-                    sum_e += e;
-                } else out.p[c] = 0.0f;
+                logits[c] = mask[c] ? std::exp(std::clamp(logits[c] - max_l, -40.0f, 0.0f)) : 0.0f;
+                sum_e += logits[c];
             }
 #endif
-            if (sum_e > 0.0f) {
-                const float inv = 1.0f / sum_e;
-                for (int c = 0; c < OUT_CLASSES; ++c) out.p[c] *= inv;
-            } else {
-                out.p[1] = 0.5f;
-                out.p[5] = 0.5f;
-            }
-            *out_outcomes = out;
+            const float inv = sum_e > 0.0f ? 1.0f / sum_e : 0.0f;
+            for (int c = 0; c < OUT_CLASSES; ++c) out.p[c] = logits[c] * inv;
+            if (!(sum_e > 0.0f)) out.p[1] = out.p[5] = 0.5f;
         }
         return raw_val;
     }

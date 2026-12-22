@@ -98,8 +98,10 @@ See the [gammonless evaluation and validation report](experiments/gammonless/REA
 ### Experimental Stage 14
 
 Stage 14 (`stage14`, formerly Swift) pairs the Stage 13 evaluator with
-three learned networks for unlimited checker play. Match play retains
-Stage 13 behavior. Use a source build or build an opt-in wheel with
+three small networks trained on unlimited checker play. Two of them pick
+the moves worth a full evaluation, in unlimited and match play, at every
+level and inside rollouts. The third adjusts close 1P plays in unlimited
+games. Use a source build or build an opt-in wheel with
 `python -m pip wheel . --no-deps --config-settings "cmake.define.BGSAGE_INCLUDE_STAGE14=ON"`.
 Standard wheels include only Stage 13 weights.
 
@@ -112,7 +114,16 @@ analyzer = BgBotAnalyzer(weights=WeightConfig.from_model("stage14"), eval_level=
 cube = analyzer.cube_action(STARTING_BOARD)
 ```
 
-At 1P, Stage 14's `choose_move` shortlists up to 12 contact plays.
+The first network reads every move and the second reads the close ones.
+A move goes on to the Stage 13 evaluator when it is near the best one in any
+cube state it will be valued in. The cut-offs are wider in match play, in
+backgames and at match scores where gammons are worth much more or less than
+usual. PubEval orders the moves in races. Searches therefore differ slightly
+from Stage 13's in both kinds of play. The cut-offs are in
+[stage14.h](cpp/include/bgbot/stage14.h).
+
+At 1P, Stage 14's `choose_move` shortlists up to 8 contact plays in unlimited
+games and up to 16 elsewhere.
 `checker_play` scores all legal plays and can find a move outside that
 shortlist. At 2P both calls use the same search. To reproduce a game
 played using full rankings, pass `GameConfig(fast_selector=False)` to

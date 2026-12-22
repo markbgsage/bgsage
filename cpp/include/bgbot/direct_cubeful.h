@@ -36,6 +36,7 @@
 #include <limits>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <random>
 #include <stdexcept>
 #include <string>
@@ -2317,7 +2318,7 @@ public:
         const Board& b, int d1, int d2, const CubeInfo& ci, bool outcomes,
         bool choice_only = false) const
     {
-        if (!stage14_ || !ci.is_money()) return evaluate_checker_1ply(b,d1,d2,ci,outcomes);
+        if (!stage14_ || (!choice_only && !ci.is_money())) return evaluate_checker_1ply(b,d1,d2,ci,outcomes);
         return eval_checker_1ply_v6(b,d1,d2,ci,outcomes,stage14_.get(),choice_only);
     }
 
@@ -3009,13 +3010,12 @@ private:
 
         int base_front = 0;
         int v6_pinned_regime20 = -1;
-        int v6_par_stem_id = 0;
         bool has_base_aux80 = false;
         alignas(64) float par224[dcfn_v4::IN_DIM]{};
         alignas(64) float par_glob101[dcfn_v5::GLOB_DIM]{};
-        alignas(64) float par_v6_g51[dcfn_v6::MAX_GLOB_DIM]{};
         int par_bar_off4[4]{};
         alignas(64) float p0_board[dcfn_v5::MAX_STEM_2S]{};
+        dcfn_v6::StemParent v6_parent;
         std::vector<float> v4_p0_slot; // allocated lazily [SLOT_COUNT * MAX_HID] ONLY when is_v4_!
         bool v4_slot_ready[SLOT_COUNT]{};
         const dcfn_v5::CompiledCtxV5* v5_cctx_ptr[SLOT_COUNT]{};
@@ -3035,6 +3035,7 @@ private:
         std::vector<uint8_t> uniq_need_1ply;
         std::vector<int32_t> live_uids;
         std::vector<int32_t> roll_uids;
+        std::vector<uint32_t> roll_states; // with roll_uids: root branches each play is kept for
 
         std::vector<float> uniq_x_board;
         std::vector<float> uniq_p0_board;
@@ -3167,22 +3168,9 @@ private:
         st.base_front = 0;
         st.has_base_aux80 = false;
         if (is_v6_) {
-            bool par_cf = false;
-            st.v6_pinned_regime20 = -1;
-            const int par_spec = v6_.classify_board_v6(
-                par_opp_b, board, par_cf, st.par_v6_g51, nullptr, nullptr, nullptr, 0,
-                &st.base_front, -1, &st.v6_pinned_regime20);
-            st.pre_race = par_cf;
-            st.has_base_aux80 = !par_cf;
-            if (!st.pre_race) {
-                st.v6_par_stem_id = v6_.cont_stem_for_spec(par_spec);
-                v6_.cont_stems[static_cast<size_t>(st.v6_par_stem_id)].compute_preact(
-                    board, st.par_v6_g51, st.p0_board, st.par_bar_off4);
-            } else {
-                st.v6_par_stem_id = v6_.race_stem_for_spec(par_spec);
-                v6_.race_stems[static_cast<size_t>(st.v6_par_stem_id)].compute_preact(
-                    board, st.par_v6_g51, st.p0_board, st.par_bar_off4);
-            }
+            v6_.prepare_parent(board, st.v6_parent);
+            st.v6_pinned_regime20 = st.v6_parent.regime20;
+            st.pre_race = st.v6_parent.race;
             for (int s = 0; s < st.exp_cci; ++s) {
                 if (st.exp_aci[s].cube_value > 0) st.v4_slot_ready[s] = true;
             }
@@ -3294,11 +3282,21 @@ private:
         st.uniq_need_1ply.clear();
         st.live_uids.clear();
         st.roll_uids.clear();
+        st.roll_states.clear();
         st.any_no_moves = false;
 
         static thread_local std::vector<Board> tls_cands;
         static thread_local std::vector<Board> tls_filtered;
+        static thread_local std::vector<uint32_t> tls_states;
         if (tls_cands.capacity() < 32) tls_cands.reserve(32);
+
+        std::optional<stage14::Shortlist> shortlist;
+        if (stage14_) {
+            // The primary cube state chooses for the others where they may not choose themselves.
+            const bool own_choice = is_root_fixed || st.allow_bif_node;
+            shortlist.emplace(*stage14_, board, own_choice ? aci_in : &prim_mover_ci, own_choice ? cci : 1, st.pre_race,
+                              st.v6_pinned_regime20 >= 13, is_root_fixed ? stage14::leaf_rule : stage14::deep_rule);
+        }
 
         const bool leaf_level = (plies - 1 <= 1);
         for (int r = 0; r < 21; ++r) {
@@ -3307,8 +3305,7 @@ private:
             const auto& roll = dcfn_detail::ROLLS_21[r];
             tls_cands.clear();
             possible_boards_unsorted(board, roll.d1, roll.d2, tls_cands);
-            const bool screen = stage14_ && st.is_money && !st.pre_race && st.v6_pinned_regime20<13;
-            if (screen) stage14_->filter(tls_cands,aci_in[0],is_root_fixed ? stage14_->leaf : stage14_->deep);
+            if (shortlist) (*shortlist)(tls_cands, &tls_states);
             const int n_cand = static_cast<int>(tls_cands.size());
             if (n_cand == 0) {
                 st.roll_no_moves[r] = true;
@@ -3316,7 +3313,7 @@ private:
                 continue;
             }
             const std::vector<Board>* eval_set = &tls_cands;
-            if (!screen && use_pubeval && n_cand > 5) {
+            if (!shortlist && use_pubeval && n_cand > 5) {
                 const int nc = specialist ? std::min(n_cand, 64) : n_cand;
                 auto* sc = dcfn_detail::filter_scores(nc);
                 for (int c = 0; c < nc; ++c) {
@@ -3330,6 +3327,8 @@ private:
                 eval_set = &tls_filtered;
             }
 
+            if (!shortlist) tls_states.assign(eval_set->size(), ~0u);
+            st.roll_states.insert(st.roll_states.end(), tls_states.begin(), tls_states.end());
             const bool roll_needs_1p = leaf_level || want_outcomes || (eval_set->size() > 1);
             for (const Board& post_b : *eval_set) {
                 const uint64_t hk = dcfn_detail::hash_board26_fast(post_b);
@@ -3431,45 +3430,14 @@ private:
 
         const int n_uniq = static_cast<int>(st.uniq_post.size());
         if (is_v6_) {
-            static thread_local std::vector<float> loc_v6_h0;
-            if (loc_v6_h0.size() < static_cast<size_t>(cnt) * dcfn_v6::MAX_S) {
-                loc_v6_h0.resize(static_cast<size_t>(std::max(64, cnt)) * dcfn_v6::MAX_S);
+            v6_.summarize(cnt, [&](int k) {
+                const size_t uid = static_cast<size_t>(st.live_uids[static_cast<size_t>(u0 + k)]);
+                return dcfn_v6::BoardJob{&st.uniq_post[uid], &st.v6_summaries[uid], &st.v6_parent};
+            }, st.want_cl);
+            for (int k = u0; k < u1; ++k) {
+                const size_t uid = static_cast<size_t>(st.live_uids[static_cast<size_t>(k)]);
+                st.uniq_limits[uid] = st.v6_summaries[uid].limits;
             }
-            const float* base_aux80 = st.has_base_aux80 ? (st.par_v6_g51 + 7) : nullptr;
-            for (int k = 0; k < cnt; ++k) {
-                const int uid = st.live_uids[static_cast<size_t>(u0 + k)];
-                const Board& post_b = st.uniq_post[static_cast<size_t>(uid)];
-                const Board opp_b = flip(post_b);
-                auto& sum = st.v6_summaries[static_cast<size_t>(uid)];
-                bool contact_free = false;
-                alignas(64) float g51[dcfn_v6::MAX_GLOB_DIM];
-                sum.spec_id = static_cast<int16_t>(v6_.classify_board_v6(
-                    opp_b, post_b, contact_free, g51, &sum.limits,
-                    base_aux80 ? &st.board : nullptr, base_aux80, st.base_front,
-                    nullptr, -1));
-                std::memcpy(sum.phase16, g51, dcfn_v6::PHASE_DIM * sizeof(float));
-                float* h0_dst = loc_v6_h0.data() + static_cast<size_t>(k) * dcfn_v6::MAX_S;
-                if (contact_free) {
-                    const int r_sid = v6_.race_stem_for_spec(sum.spec_id);
-                    if (st.pre_race && r_sid == st.v6_par_stem_id) {
-                        v6_.race_stems[static_cast<size_t>(r_sid)].apply_full_delta_to_h0(
-                            st.board, st.par_bar_off4, st.par_v6_g51, post_b, g51, st.p0_board, h0_dst);
-                    } else {
-                        v6_.race_stems[static_cast<size_t>(r_sid)].compute_h0_direct(post_b, g51, h0_dst);
-                    }
-                } else {
-                    const int c_sid = v6_.cont_stem_for_spec(sum.spec_id);
-                    if (!st.pre_race && c_sid == st.v6_par_stem_id) {
-                        v6_.cont_stems[static_cast<size_t>(c_sid)].apply_full_delta_to_h0(
-                            st.board, st.par_bar_off4, st.par_v6_g51, post_b, g51, st.p0_board, h0_dst);
-                    } else {
-                        v6_.cont_stems[static_cast<size_t>(c_sid)].compute_h0_direct(post_b, g51, h0_dst);
-                    }
-                }
-                st.uniq_limits[static_cast<size_t>(uid)] = sum.limits;
-            }
-
-            run_v6_grouped_trunks(loc_v6_h0.data(), cnt, st.live_uids.data() + u0, st.v6_summaries.data(), st.want_cl);
 
             // Consume a context before looking up another. An interior node
             // may have more active cube states than the entire TLS cache.
@@ -3670,6 +3638,11 @@ private:
                 const int c0 = st.roll_off[r];
                 const int c1 = st.roll_off[r + 1];
                 const int n_eval = c1 - c0;
+                // A root branch chooses among its own plays, so its value does not
+                // depend on the branches searched with it.
+                const auto kept = [&](int c, int slot) {
+                    return !st.is_root_fixed || (st.roll_states[static_cast<size_t>(c0 + c)] >> slot & 1);
+                };
 
                 int prim_best_c = 0;
                 float prim_best_v = -1e30f;
@@ -3678,7 +3651,7 @@ private:
                     for (int c = 0; c < n_eval; ++c) {
                         const int32_t uid = st.roll_uids[static_cast<size_t>(c0 + c)];
                         const float v = st.slot_uid_eq[base_p + static_cast<size_t>(uid)];
-                        if (v > prim_best_v) { prim_best_v = v; prim_best_c = c; }
+                        if (v > prim_best_v && kept(c, st.prim_sl)) { prim_best_v = v; prim_best_c = c; }
                     }
                 }
                 const int32_t prim_uid = st.roll_uids[static_cast<size_t>(c0 + prim_best_c)];
@@ -3712,7 +3685,7 @@ private:
                             const int32_t uid = st.roll_uids[static_cast<size_t>(c0 + c)];
                             const float v = st.slot_uid_eq[base_s + static_cast<size_t>(uid)];
                             if (c == prim_best_c) val_at_prim = v;
-                            if (v > best_v) { best_v = v; sec_best_c = c; }
+                            if (v > best_v && kept(c, s)) { best_v = v; sec_best_c = c; }
                         }
                         if (bif_policy_ == 3 && sec_best_c != prim_best_c && (best_v - val_at_prim) < bif_margin_) {
                             sec_best_c = prim_best_c;
@@ -4033,7 +4006,7 @@ private:
         if (sum.spec_id >= v6_.n_specs) return true;  // Already converted for another slot.
         if (!use_cube_horizon_v6(sum.spec_id)) return false;
         if (sum.spec_id >= 29)
-            v6_.encode_single_board_summary(flip(post), post, sum, -1, /*use_deep_cube=*/true);
+            v6_.summarize_one(post, sum, /*deep_cube=*/true);
         return true;
     }
 
@@ -4204,35 +4177,21 @@ private:
 
         struct RootBaseV6 {
             Board board{};
-            Board par_opp_b{};
-            bool pre_race = false;
-            int base_front = 0;
-            int root_regime20 = -1;
-            int par_stem_id = 0;
-            int par_bo4[4]{};
-            alignas(64) float par_g51[dcfn_v6::MAX_GLOB_DIM]{};
-            alignas(64) float p0_base[dcfn_v6::MAX_S2]{};
+            dcfn_v6::StemParent parent;
         };
         static thread_local std::vector<RootBaseV6> tls_rbase;
         if (static_cast<int>(tls_rbase.size()) < n_roots) {
             tls_rbase.resize(static_cast<size_t>(std::max(8, n_roots)));
         }
         RootBaseV6* rbase = tls_rbase.data();
+        std::vector<stage14::Shortlist> shortlists;
+        if (stage14_) shortlists.reserve(static_cast<size_t>(n_roots));
         for (int m = 0; m < n_roots; ++m) {
             auto& rb = rbase[m];
             rb.board = root_boards[m];
-            rb.par_opp_b = flip(rb.board);
-            rb.base_front = 0;
-            rb.root_regime20 = -1;
-            const int par_spec = v6_.classify_board_v6(
-                rb.par_opp_b, rb.board, rb.pre_race, rb.par_g51,
-                nullptr, nullptr, nullptr, 0, &rb.base_front, -1, &rb.root_regime20);
-            if (!rb.pre_race) {
-                rb.par_stem_id = v6_.cont_stem_for_spec(par_spec);
-                v6_.cont_stems[static_cast<size_t>(rb.par_stem_id)].compute_preact(rb.board, rb.par_g51, rb.p0_base, rb.par_bo4);
-            } else {
-                rb.par_stem_id = v6_.race_stem_for_spec(par_spec);
-                v6_.race_stems[static_cast<size_t>(rb.par_stem_id)].compute_preact(rb.board, rb.par_g51, rb.p0_base, rb.par_bo4);
+            v6_.prepare_parent(rb.board, rb.parent);
+            if (stage14_) {
+                shortlists.emplace_back(*stage14_, rb.board, branches, cci, rb.parent.race, rb.parent.regime20 >= 13, stage14::leaf_rule);
             }
         }
 
@@ -4324,7 +4283,6 @@ private:
             Bundle2PV6& bd = bundles_ptr[bi];
             const int root_m = bd.root_idx;
             const RootBaseV6& rb = rbase[root_m];
-            const float* rb_aux80 = (!rb.pre_race) ? (rb.par_g51 + 7) : nullptr;
             const uint64_t root_tag = (call_id << 8) | static_cast<uint64_t>(root_m & 255);
             const uint64_t root_salt = static_cast<uint64_t>(root_m) * 0x9E3779B97F4A7C15ULL;
 
@@ -4341,9 +4299,9 @@ private:
             static thread_local std::vector<LocUniq> loc_uniq;
             static thread_local std::vector<int32_t> loc_live_uids;
             static thread_local std::vector<uint64_t> loc_live_hk;
-            static thread_local std::vector<float> loc_h0;
             static thread_local std::vector<dcfn_v6::BoardSummaryV6> loc_live_sum;
             static thread_local std::vector<int32_t> roll_uids[21];
+            static thread_local std::vector<uint32_t> roll_states[21]; // branches each play is kept for
 
             if (loc_raw.capacity() < 64) loc_raw.reserve(64);
             loc_uniq.clear();
@@ -4362,15 +4320,16 @@ private:
 
                 loc_raw.clear();
                 possible_boards_unsorted(rb.board, rl.d1, rl.d2, loc_raw);
-                if (stage14_ && !rb.pre_race && rb.root_regime20<13 && roller_ci.is_money())
-                    stage14_->filter(loc_raw,roller_ci,stage14_->leaf);
+                auto& rs = roll_states[ri];
+                if (stage14_) shortlists[static_cast<size_t>(root_m)](loc_raw, &rs);
                 const int n_raw = static_cast<int>(loc_raw.size());
+                if (!stage14_) rs.assign(static_cast<size_t>(n_raw), ~0u);
                 if (n_raw == 0) continue;
 
                 Board pf_buf[MOVE_PF_KEEP_2P];
                 const Board* eval_ptr = loc_raw.data();
                 int nc = n_raw;
-                if (!rb.pre_race && rb.root_regime20 < 13 && n_raw > MOVE_PF_THRESH_2P) {
+                if (!stage14_ && !rb.parent.race && rb.parent.regime20 < 13 && n_raw > MOVE_PF_THRESH_2P) {
                     auto* sc_pf = dcfn_detail::filter_scores(n_raw);
                     const int n_sc = n_raw;
                     for (int c = 0; c < n_sc; ++c) {
@@ -4482,35 +4441,6 @@ private:
                         }
                     } else {
                         const size_t k_live = loc_live_uids.size();
-                        if (loc_live_sum.size() <= k_live) {
-                            const size_t cap = std::max<size_t>(64u, k_live + 64u);
-                            loc_live_sum.resize(cap);
-                            loc_h0.resize(cap * dcfn_v6::MAX_S);
-                        }
-                        auto& lsum = loc_live_sum[k_live];
-                        bool cf = false;
-                        alignas(64) float g51[dcfn_v6::MAX_GLOB_DIM];
-                        lsum.spec_id = static_cast<int16_t>(v6_.classify_board_v6(
-                            ob, pb, cf, g51, &lsum.limits,
-                            rb_aux80 ? &rb.board : nullptr, rb_aux80, rb.base_front,
-                            nullptr, -1));
-                        std::memcpy(lsum.phase16, g51, dcfn_v6::PHASE_DIM * sizeof(float));
-                        float* h0_dst = loc_h0.data() + k_live * dcfn_v6::MAX_S;
-                        if (cf) {
-                            const int r_sid = v6_.race_stem_for_spec(lsum.spec_id);
-                            if (rb.pre_race && r_sid == rb.par_stem_id) {
-                                v6_.race_stems[static_cast<size_t>(r_sid)].apply_full_delta_to_h0(rb.board, rb.par_bo4, rb.par_g51, pb, g51, rb.p0_base, h0_dst);
-                            } else {
-                                v6_.race_stems[static_cast<size_t>(r_sid)].compute_h0_direct(pb, g51, h0_dst);
-                            }
-                        } else {
-                            const int c_sid = v6_.cont_stem_for_spec(lsum.spec_id);
-                            if (!rb.pre_race && c_sid == rb.par_stem_id) {
-                                v6_.cont_stems[static_cast<size_t>(c_sid)].apply_full_delta_to_h0(rb.board, rb.par_bo4, rb.par_g51, pb, g51, rb.p0_base, h0_dst);
-                            } else {
-                                v6_.cont_stems[static_cast<size_t>(c_sid)].compute_h0_direct(pb, g51, h0_dst);
-                            }
-                        }
                         u.has_sum = 1;
                         u.live_k = static_cast<int32_t>(k_live);
                         loc_live_uids.push_back(uid);
@@ -4527,11 +4457,15 @@ private:
 
             const int n_live = static_cast<int>(loc_live_uids.size());
             if (n_live > 0) {
+                if (static_cast<int>(loc_live_sum.size()) < n_live) loc_live_sum.resize(static_cast<size_t>(n_live) + 64u);
                 // The cubeless logits are read back from these summaries below
                 // (readout_cubeless5_from_summary), so compute them whenever
                 // probabilities are wanted; skipping them left the readout on an
                 // empty buffer (a uniform 50/33/17 spread at 2-ply).
-                run_v6_grouped_trunks(loc_h0.data(), n_live, nullptr, loc_live_sum.data(), /*need_cl6=*/want_cl);
+                v6_.summarize(n_live, [&](int k) {
+                    const auto& u = loc_uniq[static_cast<size_t>(loc_live_uids[static_cast<size_t>(k)])];
+                    return dcfn_v6::BoardJob{&u.pb, &loc_live_sum[static_cast<size_t>(k)], &rb.parent};
+                }, /*need_cl6=*/want_cl);
                 for (int k = 0; k < n_live; ++k) {
                     auto& u = loc_uniq[static_cast<size_t>(loc_live_uids[static_cast<size_t>(k)])];
                     const auto& lsum = loc_live_sum[static_cast<size_t>(k)];
@@ -4567,12 +4501,13 @@ private:
                 const float w = static_cast<float>(dcfn_detail::ROLLS_21[r].weight);
                 const float w_norm = w * (1.0f / 36.0f);
                 const auto& ru = roll_uids[ri];
+                const auto& rs = roll_states[ri];
                 const size_t nc = ru.size();
 
                 if (nc == 0) {
                     if (!have_nomove) {
                         for (int b = 0; b < cci; ++b) {
-                            nomove_cd[b] = evaluate_cube_1ply(rb.par_opp_b, opp_br[b], with_outcomes && b < n_out_br);
+                            nomove_cd[b] = evaluate_cube_1ply(flip(rb.board), opp_br[b], with_outcomes && b < n_out_br);
                         }
                         have_nomove = true;
                     }
@@ -4601,7 +4536,7 @@ private:
                     float best_v = -1e30f;
                     for (size_t c = 0; c < nc; ++c) {
                         const float v = loc_uniq[static_cast<size_t>(ru[c])].eq_br[0];
-                        if (v > best_v) { best_v = v; prim_c = c; }
+                        if (v > best_v && (rs[c] & 1)) { best_v = v; prim_c = c; }
                     }
                 }
                 int32_t pick_uid[3]{};
@@ -4616,7 +4551,7 @@ private:
                         for (size_t c = 0; c < nc; ++c) {
                             const float v = loc_uniq[static_cast<size_t>(ru[c])].eq_br[b];
                             if (c == prim_c) val_at_prim = v;
-                            if (v > best_v) { best_v = v; sec_c = c; }
+                            if (v > best_v && (rs[c] >> b & 1)) { best_v = v; sec_c = c; }
                         }
                         if (bif_policy_ == 3 && sec_c != prim_c && (best_v - val_at_prim) < bif_margin_) {
                             sec_c = prim_c;
@@ -4683,7 +4618,7 @@ private:
                         if (u.has_sum && u.live_k >= 0) {
                             sum_ptr = &loc_live_sum[static_cast<size_t>(u.live_k)];
                         } else {
-                            v6_.encode_single_board_summary(flip(u.pb), u.pb, tmp_sum, -1);
+                            v6_.summarize_one(u.pb, tmp_sum);
                             sum_ptr = &tmp_sum;
                         }
                         eval_summary_v6(*sum_ptr, get_compiled_ctx_v6(opp_br[b], can_double(opp_br[b])),
@@ -5908,7 +5843,7 @@ private:
         }
         if (is_v6_) {
             dcfn_v6::BoardSummaryV6 sum{};
-            v6_.encode_single_board_summary(opp_b, post_b, sum);
+            v6_.summarize_one(post_b, sum);
             const bool cube_horizon = prepare_cube_horizon_v6(post_b, sum);
             for (int k = 0; k < exp_cci; ++k) {
                 if (exp_aci[k].cube_value <= 0) { out_cf[k] = 0.f; continue; }
@@ -6116,23 +6051,11 @@ private:
             opp_ica[c] = can_double(opp_ci[c]);
         }
 
-        const Board par_opp_b = flip(roller_b);
-        bool pre_race = false;
-        int base_front = 0;
-        int root_regime20 = -1;
-        int par_bo4[4]{};
-        alignas(64) float p0_base[dcfn_v6::MAX_S2];
-        alignas(64) float par_g51[dcfn_v6::MAX_GLOB_DIM];
-        const int par_spec = v6_.classify_board_v6(par_opp_b, roller_b, pre_race, par_g51, nullptr, nullptr, nullptr, 0, &base_front, -1, &root_regime20);
-        const int par_stem_id = pre_race ? v6_.race_stem_for_spec(par_spec) : v6_.cont_stem_for_spec(par_spec);
-        if (!pre_race) {
-            v6_.cont_stems[static_cast<size_t>(par_stem_id)].compute_preact(roller_b, par_g51, p0_base, par_bo4);
-        } else {
-            v6_.race_stems[static_cast<size_t>(par_stem_id)].compute_preact(roller_b, par_g51, p0_base, par_bo4);
-        }
-        const float* base_aux80 = (!pre_race) ? (par_g51 + 7) : nullptr;
+        dcfn_v6::StemParent parent;
+        v6_.prepare_parent(roller_b, parent);
+        const bool pre_race = parent.race;
 
-        struct RollUidRef { int8_t roll_idx; int16_t uid; };
+        struct RollUidRef { int8_t roll_idx; int16_t uid; uint32_t states; }; // states: contexts the play is kept for
         static thread_local std::vector<Board> tls_uniq_pb;
         static thread_local std::vector<std::array<float, 5>> tls_probs;
         static thread_local std::vector<RollUidRef> tls_refs;
@@ -6171,16 +6094,18 @@ private:
 
         // Classic, containment, snake and massive backgames (13..19)
         // need the actual 1P score of every legal move before shortlisting.
-        const bool backgame = root_regime20 >= 13;
+        const bool backgame = parent.regime20 >= 13;
         static constexpr int MOVE_PF_THRESH_RO = 16;
         static constexpr int MOVE_PF_KEEP_RO   = 15;
+        std::optional<stage14::Shortlist> shortlist;
+        if (stage14_) shortlist.emplace(*stage14_, roller_b, cis, n_ctx, pre_race, backgame, stage14::rollout_rule);
+        static thread_local std::vector<uint32_t> tls_states;
 
         for (int r = 0; r < 21; ++r) {
             const auto& rl = dcfn_detail::ROLLS_21[r];
             tls_cands.clear();
             possible_boards_unsorted(roller_b, rl.d1, rl.d2, tls_cands);
-            if (stage14_ && !backgame && !pre_race && cis[0].is_money())
-                stage14_->filter(tls_cands,cis[0],stage14_->rollout);
+            if (shortlist) (*shortlist)(tls_cands, &tls_states);
             const int n_raw = static_cast<int>(tls_cands.size());
             if constexpr (Recording) {
                 if (r == fan->actual) fan->legal = std::max(1, n_raw);
@@ -6194,7 +6119,7 @@ private:
             Board pf_buf[MOVE_PF_KEEP_RO];
             const Board* eval_ptr = tls_cands.data();
             int nc = n_raw;
-            if (!backgame && n_raw > MOVE_PF_THRESH_RO) {
+            if (!shortlist && !backgame && n_raw > MOVE_PF_THRESH_RO) {
                 auto* sc_pf = dcfn_detail::filter_scores(n_raw);
                 const int n_sc = n_raw;
                 for (int c = 0; c < n_sc; ++c) {
@@ -6208,6 +6133,7 @@ private:
             }
             for (int ci_idx = 0; ci_idx < nc; ++ci_idx) {
                 const Board& pb = eval_ptr[ci_idx];
+                const uint32_t states = shortlist ? tls_states[static_cast<size_t>(ci_idx)] : ~0u;
                 const uint64_t hk = dcfn_detail::hash_board26_fast(pb);
                 size_t idx = static_cast<size_t>(hk) & (DEDUP_SZ - 1u);
                 int16_t hit_uid = -1;
@@ -6219,7 +6145,7 @@ private:
                     idx = (idx + 1u) & (DEDUP_SZ - 1u);
                 }
                 if (hit_uid >= 0) {
-                    tls_refs.push_back({static_cast<int8_t>(r), hit_uid});
+                    tls_refs.push_back({static_cast<int8_t>(r), hit_uid, states});
                     continue;
                 }
 
@@ -6229,6 +6155,7 @@ private:
                 if (!aw) aw = ridge_detail::certain_next_award(ob, player_borne_off(ob));
                 if (aw != 0) {
                     for (int c = 0; c < n_ctx; ++c) {
+                        if (!(states >> c & 1)) continue;
                         float eq_c = 0.0f;
                         if (gov != GameResult::NOT_OVER || !opp_ica[c]) {
                             eq_c = -dcfn_detail::award_equity_norm(aw, opp_ci[c]);
@@ -6262,7 +6189,7 @@ private:
                     ht_uid[idx] = uid;
                 }
                 tls_uniq_pb.push_back(pb);
-                tls_refs.push_back({static_cast<int8_t>(r), uid});
+                tls_refs.push_back({static_cast<int8_t>(r), uid, states});
             }
         }
 
@@ -6279,40 +6206,13 @@ private:
             dcfn_v6::CompiledCtxV6* cctx_ptrs[4]{};
             for (int c = 0; c < n_ctx; ++c) cctx_ptrs[c] = &get_compiled_ctx_v6(opp_ci[c], opp_ica[c]);
 
-            const int pin_arg = (!pre_race && !backgame) ? (100 + par_spec) : -1;
-            alignas(64) float tile_h0[32 * dcfn_v6::MAX_S];
+            const int pin_arg = (!pre_race && !backgame) ? (100 + parent.spec_id) : -1;
             alignas(64) dcfn_v6::BoardSummaryV6 tile_sum[32];
             for (int ts = 0; ts < n_uniq; ts += 32) {
                 const int tc = std::min(32, n_uniq - ts);
-                for (int i = 0; i < tc; ++i) {
-                    const Board& pb = tls_uniq_pb[static_cast<size_t>(ts + i)];
-                    const Board ob = flip(pb);
-                    auto& sum = tile_sum[i];
-                    bool cf = false;
-                    alignas(64) float g51[dcfn_v6::MAX_GLOB_DIM];
-                    sum.spec_id = static_cast<int16_t>(v6_.classify_board_v6(
-                        ob, pb, cf, g51, &sum.limits,
-                        base_aux80 ? &roller_b : nullptr, base_aux80, base_front,
-                        nullptr, pin_arg));
-                    std::memcpy(sum.phase16, g51, dcfn_v6::PHASE_DIM * sizeof(float));
-                    float* h0_dst = tile_h0 + static_cast<size_t>(i) * dcfn_v6::MAX_S;
-                    if (cf) {
-                        const int r_sid = v6_.race_stem_for_spec(sum.spec_id);
-                        if (pre_race && r_sid == par_stem_id) {
-                            v6_.race_stems[static_cast<size_t>(r_sid)].apply_full_delta_to_h0(roller_b, par_bo4, par_g51, pb, g51, p0_base, h0_dst);
-                        } else {
-                            v6_.race_stems[static_cast<size_t>(r_sid)].compute_h0_direct(pb, g51, h0_dst);
-                        }
-                    } else {
-                        const int c_sid = v6_.cont_stem_for_spec(sum.spec_id);
-                        if (c_sid == par_stem_id) {
-                            v6_.cont_stems[static_cast<size_t>(par_stem_id)].apply_full_delta_to_h0(roller_b, par_bo4, par_g51, pb, g51, p0_base, h0_dst);
-                        } else {
-                            v6_.cont_stems[static_cast<size_t>(c_sid)].compute_h0_direct(pb, g51, h0_dst);
-                        }
-                    }
-                }
-                run_v6_grouped_trunks(tile_h0, tc, nullptr, tile_sum, /*need_cl6=*/Recording);
+                v6_.summarize(tc, [&](int i) {
+                    return dcfn_v6::BoardJob{&tls_uniq_pb[static_cast<size_t>(ts + i)], &tile_sum[i], &parent};
+                }, /*need_cl6=*/Recording, pin_arg);
                 if constexpr (Recording) {
                     for (int i = 0; i < tc; ++i) {
                         float unused;
@@ -6336,6 +6236,7 @@ private:
                 const float* eq_src = tls_eq.data() + static_cast<size_t>(c * n_uniq);
                 if (picks) {
                     for (const auto& rf : tls_refs) {
+                        if (!(rf.states >> c & 1)) continue;
                         const auto uid = static_cast<size_t>(rf.uid);
                         update_sel(c, rf.roll_idx, eq_src[uid], tls_uniq_pb[uid]);
                         if constexpr (Recording) {
@@ -6346,6 +6247,7 @@ private:
                     }
                 } else {
                     for (const auto& rf : tls_refs) {
+                        if (!(rf.states >> c & 1)) continue;
                         const float eq_c = eq_src[static_cast<size_t>(rf.uid)];
                         if (eq_c > best0_eq[c][rf.roll_idx]) best0_eq[c][rf.roll_idx] = eq_c;
                     }
@@ -6355,7 +6257,7 @@ private:
 
         if (need_pass_eval) {
             dcfn_v6::BoardSummaryV6 pass_sum{};
-            v6_.encode_single_board_summary(par_opp_b, roller_b, pass_sum, -1);
+            v6_.summarize_one(roller_b, pass_sum);
             for (int c = 0; c < n_ctx; ++c) {
                 auto& cctx = get_compiled_ctx_v6(opp_ci[c], opp_ica[c]);
                 const float raw_v = eval_summary_v6(pass_sum, cctx, opp_ci[c], nullptr);
@@ -6429,7 +6331,7 @@ private:
         }
         const Board post_b = flip(cur_b);
         dcfn_v6::BoardSummaryV6 sum{};
-        v6_.encode_single_board_summary(cur_b, post_b, sum, -1, /*use_deep_cube=*/true);
+        v6_.summarize_one(post_b, sum, /*deep_cube=*/true);
         if (out_sum) *out_sum = sum;
 
         const int award = dcfn_detail::exact_board_award(cur_b);
@@ -9642,109 +9544,17 @@ public:
         return roller ? std::max(value, play_on) : std::min(value, play_on);
     }
 
-    void run_v6_grouped_trunks(const float* __restrict h0_stride_maxS,
-                               int cnt,
-                               const int32_t* __restrict uids,
-                               dcfn_v6::BoardSummaryV6* __restrict summaries,
-                               bool need_cl6 = true) const
-    {
-        if (cnt <= 0) return;
-        if (cnt == 1) {
-            auto& s0 = summaries[uids ? uids[0] : 0];
-            v6_.forward_specialist_h0_to_head(s0.spec_id, h0_stride_maxS, 1, s0.head_buf, v6_.head_out, need_cl6);
-            return;
-        }
-
-        const int nsp = v6_.total_specs;
-        int sp_cnt[dcfn_v6::MAX_SPECS]{};
-        int first_sid = -1;
-        bool all_same = true;
-        for (int k = 0; k < cnt; ++k) {
-            const int sid = summaries[uids ? uids[k] : k].spec_id;
-            ++sp_cnt[sid];
-            if (k == 0) first_sid = sid;
-            else if (sid != first_sid) all_same = false;
-        }
-
-        static thread_local std::vector<float> tls_grp_h0;
-        static thread_local std::vector<float> tls_grp_head;
-        static thread_local std::vector<int> tls_grp_orig;
-        static thread_local std::vector<int> tls_grp_dst;
-
-        if (all_same) {
-            const int S_sp = v6_.specs[static_cast<size_t>(first_sid)].S;
-            if (tls_grp_h0.size() < static_cast<size_t>(cnt) * static_cast<size_t>(S_sp)) {
-                tls_grp_h0.resize(static_cast<size_t>(std::max(64, cnt)) * dcfn_v6::MAX_S);
-            }
-            if (tls_grp_head.size() < static_cast<size_t>(cnt) * static_cast<size_t>(v6_.head_out)) {
-                tls_grp_head.resize(static_cast<size_t>(std::max(64, cnt)) * dcfn_v6::MAX_HEAD_OUT);
-            }
-            for (int k = 0; k < cnt; ++k) {
-                std::memcpy(tls_grp_h0.data() + static_cast<size_t>(k) * static_cast<size_t>(S_sp),
-                            h0_stride_maxS + static_cast<size_t>(k) * dcfn_v6::MAX_S,
-                            static_cast<size_t>(S_sp) * sizeof(float));
-            }
-            v6_.forward_specialist_h0_to_head(first_sid, tls_grp_h0.data(), cnt, tls_grp_head.data(), v6_.head_out, need_cl6);
-            for (int k = 0; k < cnt; ++k) {
-                const int dst_i = uids ? uids[k] : k;
-                std::memcpy(summaries[dst_i].head_buf,
-                            tls_grp_head.data() + static_cast<size_t>(k) * static_cast<size_t>(v6_.head_out),
-                            static_cast<size_t>(v6_.head_out) * sizeof(float));
-            }
-            return;
-        }
-
-        int sp_off[dcfn_v6::MAX_SPECS + 1]{};
-        for (int s = 0; s < nsp; ++s) sp_off[s + 1] = sp_off[s] + sp_cnt[s];
-        int sp_cur[dcfn_v6::MAX_SPECS]{};
-        std::memcpy(sp_cur, sp_off, static_cast<size_t>(nsp) * sizeof(int));
-
-        if (static_cast<int>(tls_grp_orig.size()) < cnt) {
-            tls_grp_orig.resize(static_cast<size_t>(std::max(64, cnt)));
-            tls_grp_dst.resize(static_cast<size_t>(std::max(64, cnt)));
-        }
-        if (tls_grp_h0.size() < static_cast<size_t>(cnt) * dcfn_v6::MAX_S) {
-            tls_grp_h0.resize(static_cast<size_t>(std::max(64, cnt)) * dcfn_v6::MAX_S);
-        }
-        if (tls_grp_head.size() < static_cast<size_t>(cnt) * static_cast<size_t>(v6_.head_out)) {
-            tls_grp_head.resize(static_cast<size_t>(std::max(64, cnt)) * dcfn_v6::MAX_HEAD_OUT);
-        }
-
-        for (int k = 0; k < cnt; ++k) {
-            const int dst_i = uids ? uids[k] : k;
-            const int sid = summaries[dst_i].spec_id;
-            const int pos = sp_cur[sid]++;
-            tls_grp_orig[static_cast<size_t>(pos)] = k;
-            tls_grp_dst[static_cast<size_t>(pos)] = dst_i;
-        }
-
-        for (int sid = 0; sid < nsp; ++sid) {
-            const int gn = sp_cnt[sid];
-            if (gn <= 0) continue;
-            const int g0 = sp_off[sid];
-            if (gn == 1) {
-                const int orig_k = tls_grp_orig[static_cast<size_t>(g0)];
-                const int dst_i = tls_grp_dst[static_cast<size_t>(g0)];
-                v6_.forward_specialist_h0_to_head(
-                    sid, h0_stride_maxS + static_cast<size_t>(orig_k) * dcfn_v6::MAX_S,
-                    1, summaries[dst_i].head_buf, v6_.head_out, need_cl6);
-                continue;
-            }
-            const int S_sp = v6_.specs[static_cast<size_t>(sid)].S;
-            for (int r = 0; r < gn; ++r) {
-                const int orig_k = tls_grp_orig[static_cast<size_t>(g0 + r)];
-                std::memcpy(tls_grp_h0.data() + static_cast<size_t>(r) * static_cast<size_t>(S_sp),
-                            h0_stride_maxS + static_cast<size_t>(orig_k) * dcfn_v6::MAX_S,
-                            static_cast<size_t>(S_sp) * sizeof(float));
-            }
-            v6_.forward_specialist_h0_to_head(sid, tls_grp_h0.data(), gn, tls_grp_head.data(), v6_.head_out, need_cl6);
-            for (int r = 0; r < gn; ++r) {
-                const int dst_i = tls_grp_dst[static_cast<size_t>(g0 + r)];
-                std::memcpy(summaries[dst_i].head_buf,
-                            tls_grp_head.data() + static_cast<size_t>(r) * static_cast<size_t>(v6_.head_out),
-                            static_cast<size_t>(v6_.head_out) * sizeof(float));
-            }
-        }
+    // Board parts of the moves from one position.
+    template <typename At>
+    void summarize_moves(const Board& mover_board, int n, At&& at) const {
+        dcfn_v6::StemParent parent;
+        // A shared parent pays for itself from three moves.
+        if (n >= 3) v6_.prepare_parent(mover_board, parent);
+        v6_.summarize(n, [&](int j) {
+            dcfn_v6::BoardJob job = at(j);
+            if (n >= 3) job.parent = &parent;
+            return job;
+        });
     }
 
     float eval_v6_single_val(const Board& roller_board,
@@ -9777,7 +9587,7 @@ public:
 
         const Board post_b = flip(roller_board);
         dcfn_v6::BoardSummaryV6 sum{};
-        v6_.encode_single_board_summary(roller_board, post_b, sum);
+        v6_.summarize_one(post_b, sum);
         auto& cctx = get_compiled_ctx_v6(roller_ci, ica);
         const float raw_v = eval_summary_v6(sum, cctx, roller_ci, out_outcomes);
         const auto bounds = dcfn_detail::structural_bounds(sum.limits, roller_ci);
@@ -9852,7 +9662,7 @@ public:
     {
         const Board post_b = flip(roller_board);
         dcfn_v6::BoardSummaryV6 sum{};
-        v6_.encode_single_board_summary(roller_board, post_b, sum, -1, /*use_deep_cube=*/true);
+        v6_.summarize_one(post_b, sum, /*deep_cube=*/true);
         return eval_cube_from_summary_v6(sum, roller_ci, with_outcomes, estimate);
     }
 
@@ -9865,7 +9675,6 @@ public:
     {
         static thread_local std::vector<Board> tls_cands;
         static thread_local std::vector<int> tls_nn_idx;
-        static thread_local std::vector<float> tls_h0;
         static thread_local std::vector<dcfn_v6::BoardSummaryV6> tls_sum;
 
         tls_cands.clear();
@@ -9873,9 +9682,12 @@ public:
         std::vector<DirectMoveEval> out;
         if (tls_cands.empty()) return out;
 
-        if (search && dcfn_v6::classify_v6_regime(flip(mover_board),mover_board,35,2)>=25)
-            search=nullptr;
-        if (search && choice_only) search->filter(tls_cands,mover_ci,search->root,true);
+        const int regime = search ? dcfn_v6::classify_v6_regime(mover_board,35,2) : 0;
+        if (choice_only && search) {
+            stage14::Shortlist(*search,mover_board,&mover_ci,1,regime>=35,regime>=25,stage14::root_rule)(tls_cands);
+        }
+        // The close-play network knows unlimited play outside backgames.
+        if (regime>=25 || !mover_ci.is_money()) search=nullptr;
         const int n = static_cast<int>(tls_cands.size());
         out.resize(static_cast<size_t>(n));
         const CubeInfo opp_ci = flip_cube_perspective(mover_ci);
@@ -9921,76 +9733,10 @@ public:
         const int nb = static_cast<int>(tls_nn_idx.size());
         if (nb > 0) {
             if (static_cast<int>(tls_sum.size()) < nb) tls_sum.resize(static_cast<size_t>(std::max(64, nb)));
-            if (tls_h0.size() < static_cast<size_t>(nb) * dcfn_v6::MAX_S) {
-                tls_h0.resize(static_cast<size_t>(std::max(64, nb)) * dcfn_v6::MAX_S);
-            }
 
-            if (nb == 1) {
-                const Board& post_b = tls_cands[static_cast<size_t>(tls_nn_idx[0])];
-                const Board opp_b = flip(post_b);
-                v6_.encode_single_board_summary(opp_b, post_b, tls_sum[0]);
-            } else if (nb == 2) {
-                for (int slot = 0; slot < 2; ++slot) {
-                    const Board& post_b = tls_cands[static_cast<size_t>(tls_nn_idx[static_cast<size_t>(slot)])];
-                    const Board opp_b = flip(post_b);
-                    auto& sum = tls_sum[static_cast<size_t>(slot)];
-                    bool cf = false;
-                    alignas(64) float g51[dcfn_v6::MAX_GLOB_DIM];
-                    sum.spec_id = static_cast<int16_t>(v6_.classify_board_v6(opp_b, post_b, cf, g51, &sum.limits));
-                    std::memcpy(sum.phase16, g51, dcfn_v6::PHASE_DIM * sizeof(float));
-                    float* h0_dst = tls_h0.data() + static_cast<size_t>(slot) * dcfn_v6::MAX_S;
-                    if (cf) {
-                        v6_.race_stem_for(sum.spec_id).compute_h0_direct(post_b, g51, h0_dst);
-                    } else {
-                        v6_.cont_stem_for(sum.spec_id).compute_h0_direct(post_b, g51, h0_dst);
-                    }
-                }
-                run_v6_grouped_trunks(tls_h0.data(), 2, nullptr, tls_sum.data());
-            } else {
-                const Board par_opp_b = flip(mover_board);
-                bool pre_race = false;
-                int base_front = 0;
-                int par_bo4[4]{};
-                alignas(64) float p0_base[dcfn_v6::MAX_S2];
-                alignas(64) float par_g51[dcfn_v6::MAX_GLOB_DIM];
-                const int par_spec = v6_.classify_board_v6(par_opp_b, mover_board, pre_race, par_g51, nullptr, nullptr, nullptr, 0, &base_front);
-                const int par_stem_id = pre_race ? v6_.race_stem_for_spec(par_spec) : v6_.cont_stem_for_spec(par_spec);
-                if (!pre_race) {
-                    v6_.cont_stems[static_cast<size_t>(par_stem_id)].compute_preact(mover_board, par_g51, p0_base, par_bo4);
-                } else {
-                    v6_.race_stems[static_cast<size_t>(par_stem_id)].compute_preact(mover_board, par_g51, p0_base, par_bo4);
-                }
-                const float* base_aux80 = (!pre_race) ? (par_g51 + 7) : nullptr;
-
-                for (int slot = 0; slot < nb; ++slot) {
-                    const Board& post_b = tls_cands[static_cast<size_t>(tls_nn_idx[static_cast<size_t>(slot)])];
-                    const Board opp_b = flip(post_b);
-                    auto& sum = tls_sum[static_cast<size_t>(slot)];
-                    bool cf = false;
-                    alignas(64) float g51[dcfn_v6::MAX_GLOB_DIM];
-                    sum.spec_id = static_cast<int16_t>(v6_.classify_board_v6(
-                        opp_b, post_b, cf, g51, &sum.limits,
-                        base_aux80 ? &mover_board : nullptr, base_aux80, base_front));
-                    std::memcpy(sum.phase16, g51, dcfn_v6::PHASE_DIM * sizeof(float));
-                    float* h0_dst = tls_h0.data() + static_cast<size_t>(slot) * dcfn_v6::MAX_S;
-                    if (cf) {
-                        const int r_sid = v6_.race_stem_for_spec(sum.spec_id);
-                        if (pre_race && r_sid == par_stem_id) {
-                            v6_.race_stems[static_cast<size_t>(r_sid)].apply_full_delta_to_h0(mover_board, par_bo4, par_g51, post_b, g51, p0_base, h0_dst);
-                        } else {
-                            v6_.race_stems[static_cast<size_t>(r_sid)].compute_h0_direct(post_b, g51, h0_dst);
-                        }
-                    } else {
-                        const int c_sid = v6_.cont_stem_for_spec(sum.spec_id);
-                        if (!pre_race && c_sid == par_stem_id) {
-                            v6_.cont_stems[static_cast<size_t>(c_sid)].apply_full_delta_to_h0(mover_board, par_bo4, par_g51, post_b, g51, p0_base, h0_dst);
-                        } else {
-                            v6_.cont_stems[static_cast<size_t>(c_sid)].compute_h0_direct(post_b, g51, h0_dst);
-                        }
-                    }
-                }
-                run_v6_grouped_trunks(tls_h0.data(), nb, nullptr, tls_sum.data());
-            }
+            summarize_moves(mover_board, nb, [&](int j) {
+                return dcfn_v6::BoardJob{&tls_cands[static_cast<size_t>(tls_nn_idx[static_cast<size_t>(j)])], &tls_sum[static_cast<size_t>(j)]};
+            });
 
             auto& cctx = get_compiled_ctx_v6(opp_ci, opp_ica);
             const bool want_cl = with_outcomes && v6_.has_cubeless6;
@@ -10073,7 +9819,7 @@ public:
         out_pack.mode = 1;
         out_pack.roller_ci = roller_ci;
         const Board post_b = flip(roller_board);
-        v6_.encode_single_board_summary(roller_board, post_b, out_pack.sum, -1, /*use_deep_cube=*/true);
+        v6_.summarize_one(post_b, out_pack.sum, /*deep_cube=*/true);
 
         const bool legal = can_double(roller_ci);
         const bool has_cap_bev = legal && roller_ci.is_money() && roller_ci.max_cube_value > 0 && can_beaver(roller_ci);
@@ -10151,22 +9897,27 @@ public:
         out_opt = cd.outcomes_optimal;
     }
 
-    void eval_checker_1ply_v6_lazy(const Board& mover_board,
+    struct V6LazyMove {
+        Board board{};
+        float equity = 0.0f;
+        float cubeless_equity = 0.0f;
+        int item = 0; // its place among the V6LazyMoveItems
+    };
+
+    // Best first. `alloc(n)` returns room for a header and one V6LazyMoveItem per move,
+    // from which materialize_v6_move_outcome reads a move's outcomes when asked. Returns
+    // whether the moves carry cubeless values.
+    template <typename Alloc>
+    bool eval_checker_1ply_v6_lazy(const Board& mover_board,
                                    int die1, int die2,
                                    const CubeInfo& mover_ci,
-                                   std::vector<DirectMoveEval>& out_mvs,
-                                   std::vector<V6LazyMoveItem>& out_lazy_sorted,
-                                   V6LazyMoveHeader& out_hdr) const
+                                   std::vector<V6LazyMove>& out_mvs,
+                                   Alloc&& alloc) const
     {
         static thread_local std::vector<Board> tls_cands;
-        static thread_local std::vector<int> tls_nn_idx;
-        static thread_local std::vector<float> tls_h0;
-        static thread_local std::vector<V6LazyMoveItem> tls_items;
-        static thread_local std::vector<DirectMoveEval> tls_mvs;
+        static thread_local std::vector<V6LazyMove> tls_mvs;
         static thread_local std::vector<int> tls_ord;
 
-        out_mvs.clear();
-        out_lazy_sorted.clear();
         tls_cands.clear();
         possible_boards_unsorted(mover_board, die1, die2, tls_cands);
         const int n = static_cast<int>(tls_cands.size());
@@ -10174,152 +9925,77 @@ public:
         const bool opp_ica = can_double(opp_ci);
         const bool want_cl = v6_.has_cubeless6;
 
-        out_hdr.mode = 1;
-        out_hdr.has_cl = want_cl ? 1u : 0u;
-        out_hdr.opp_ica = opp_ica ? 1u : 0u;
-        out_hdr.nm = static_cast<uint32_t>(n);
-        out_hdr.opp_ci = opp_ci;
-        if (n == 0) return;
+        V6LazyMoveHeader hdr{};
+        hdr.mode = 1;
+        hdr.has_cl = want_cl ? 1u : 0u;
+        hdr.opp_ica = opp_ica ? 1u : 0u;
+        hdr.nm = static_cast<uint32_t>(n);
+        hdr.opp_ci = opp_ci;
+        char* items = alloc(n);
+        std::memcpy(items, &hdr, sizeof(hdr));
+        items += sizeof(hdr);
+        out_mvs.clear();
+        if (n == 0) return want_cl;
 
-        if (static_cast<int>(tls_items.size()) < n) tls_items.resize(static_cast<size_t>(std::max(64, n)));
         tls_mvs.resize(static_cast<size_t>(n));
-        tls_nn_idx.clear();
+        tls_ord.clear();
+        const auto finish = [&](int i, V6LazyMoveItem& it, float equity, const std::array<float, 5>& probs) {
+            auto& mv = tls_mvs[static_cast<size_t>(i)];
+            mv.board = tls_cands[static_cast<size_t>(i)];
+            mv.equity = equity;
+            mv.item = i;
+            if (want_cl) {
+                mv.cubeless_equity = dcfn_detail::cubeless_equity_from_probs(probs, mover_ci);
+                std::copy_n(probs.data(), 5, it.probs5);
+            }
+            std::memcpy(items + static_cast<size_t>(i) * sizeof(it), &it, sizeof(it));
+        };
 
         for (int i = 0; i < n; ++i) {
-            const Board& post_b = tls_cands[static_cast<size_t>(i)];
-            const Board opp_b = flip(post_b);
+            const Board opp_b = flip(tls_cands[static_cast<size_t>(i)]);
             const GameResult over = check_game_over(opp_b);
             int award = static_cast<int>(over);
             if (!award) award = ridge_detail::certain_next_award(opp_b, player_borne_off(opp_b));
-            auto& it = tls_items[static_cast<size_t>(i)];
-            it.exact_award = award;
-            it.is_game_over = (over != GameResult::NOT_OVER) ? 1u : 0u;
-            if (award != 0) {
-                float eq_mv = 0.0f;
-                if (over != GameResult::NOT_OVER || !opp_ica) {
-                    eq_mv = -dcfn_detail::award_equity_norm(award, opp_ci);
-                } else {
-                    CubeInfo taken = opp_ci;
-                    taken.cube_value = 2 * opp_ci.cube_value;
-                    taken.owner = CubeOwner::OPPONENT;
-                    eq_mv = -dcfn_detail::combine_nd_take_direct(
-                        dcfn_detail::award_equity_norm(award, opp_ci),
-                        dcfn_detail::award_equity_norm(award, taken),
-                        opp_ci).optimal_equity;
-                }
-                auto& mv = tls_mvs[static_cast<size_t>(i)];
-                mv.board = post_b;
-                mv.equity = eq_mv;
-                mv.equity_diff = 0.0f;
-                mv.eval_ply = 1;
-                mv.has_cubeless = want_cl;
-                if (want_cl) {
-                    const auto mv_p = dcfn_detail::flip_cubeless_probs(dcfn_detail::terminal_cubeless_probs(award));
-                    mv.probs = mv_p;
-                    mv.cubeless_equity = dcfn_detail::cubeless_equity_from_probs(mv_p, mover_ci);
-                    for (int k = 0; k < 5; ++k) it.probs5[k] = mv_p[k];
-                }
+            if (award == 0) {
+                tls_ord.push_back(i);
                 continue;
             }
-            tls_nn_idx.push_back(i);
+            V6LazyMoveItem it{};
+            it.exact_award = award;
+            it.is_game_over = (over != GameResult::NOT_OVER) ? 1u : 0u;
+            float eq_mv = 0.0f;
+            if (over != GameResult::NOT_OVER || !opp_ica) {
+                eq_mv = -dcfn_detail::award_equity_norm(award, opp_ci);
+            } else {
+                CubeInfo taken = opp_ci;
+                taken.cube_value = 2 * opp_ci.cube_value;
+                taken.owner = CubeOwner::OPPONENT;
+                eq_mv = -dcfn_detail::combine_nd_take_direct(
+                    dcfn_detail::award_equity_norm(award, opp_ci),
+                    dcfn_detail::award_equity_norm(award, taken),
+                    opp_ci).optimal_equity;
+            }
+            finish(i, it, eq_mv, dcfn_detail::flip_cubeless_probs(dcfn_detail::terminal_cubeless_probs(award)));
         }
 
-        const int nb = static_cast<int>(tls_nn_idx.size());
+        const int nb = static_cast<int>(tls_ord.size());
         if (nb > 0) {
-            static thread_local std::vector<dcfn_v6::BoardSummaryV6> tls_sum;
-            if (static_cast<int>(tls_sum.size()) < nb) tls_sum.resize(static_cast<size_t>(std::max(64, nb)));
-            if (tls_h0.size() < static_cast<size_t>(nb) * dcfn_v6::MAX_S) {
-                tls_h0.resize(static_cast<size_t>(std::max(64, nb)) * dcfn_v6::MAX_S);
-            }
-            if (nb == 1) {
-                const Board& post_b = tls_cands[static_cast<size_t>(tls_nn_idx[0])];
-                v6_.encode_single_board_summary(flip(post_b), post_b, tls_sum[0]);
-            } else if (nb == 2) {
-                for (int slot = 0; slot < 2; ++slot) {
-                    const Board& post_b = tls_cands[static_cast<size_t>(tls_nn_idx[static_cast<size_t>(slot)])];
-                    const Board opp_b = flip(post_b);
-                    auto& sum = tls_sum[static_cast<size_t>(slot)];
-                    bool cf = false;
-                    alignas(64) float g51[dcfn_v6::MAX_GLOB_DIM];
-                    sum.spec_id = static_cast<int16_t>(v6_.classify_board_v6(opp_b, post_b, cf, g51, &sum.limits));
-                    std::memcpy(sum.phase16, g51, dcfn_v6::PHASE_DIM * sizeof(float));
-                    float* h0_dst = tls_h0.data() + static_cast<size_t>(slot) * dcfn_v6::MAX_S;
-                    if (cf) {
-                        v6_.race_stem_for(sum.spec_id).compute_h0_direct(post_b, g51, h0_dst);
-                    } else {
-                        v6_.cont_stem_for(sum.spec_id).compute_h0_direct(post_b, g51, h0_dst);
-                    }
-                }
-                run_v6_grouped_trunks(tls_h0.data(), 2, nullptr, tls_sum.data());
-            } else {
-                const Board par_opp_b = flip(mover_board);
-                bool pre_race = false;
-                int base_front = 0;
-                int par_bo4[4]{};
-                alignas(64) float p0_base[dcfn_v6::MAX_S2];
-                alignas(64) float par_g51[dcfn_v6::MAX_GLOB_DIM];
-                const int par_spec = v6_.classify_board_v6(par_opp_b, mover_board, pre_race, par_g51, nullptr, nullptr, nullptr, 0, &base_front);
-                const int par_stem_id = pre_race ? v6_.race_stem_for_spec(par_spec) : v6_.cont_stem_for_spec(par_spec);
-                if (!pre_race) v6_.cont_stems[static_cast<size_t>(par_stem_id)].compute_preact(mover_board, par_g51, p0_base, par_bo4);
-                else           v6_.race_stems[static_cast<size_t>(par_stem_id)].compute_preact(mover_board, par_g51, p0_base, par_bo4);
-                const float* base_aux80 = (!pre_race) ? (par_g51 + 7) : nullptr;
-
-                for (int slot = 0; slot < nb; ++slot) {
-                    const Board& post_b = tls_cands[static_cast<size_t>(tls_nn_idx[static_cast<size_t>(slot)])];
-                    const Board opp_b = flip(post_b);
-                    auto& sum = tls_sum[static_cast<size_t>(slot)];
-                    bool cf = false;
-                    alignas(64) float g51[dcfn_v6::MAX_GLOB_DIM];
-                    sum.spec_id = static_cast<int16_t>(v6_.classify_board_v6(
-                        opp_b, post_b, cf, g51, &sum.limits,
-                        base_aux80 ? &mover_board : nullptr, base_aux80, base_front));
-                    std::memcpy(sum.phase16, g51, dcfn_v6::PHASE_DIM * sizeof(float));
-                    float* h0_dst = tls_h0.data() + static_cast<size_t>(slot) * dcfn_v6::MAX_S;
-                    if (cf) {
-                        const int r_sid = v6_.race_stem_for_spec(sum.spec_id);
-                        if (pre_race && r_sid == par_stem_id) {
-                            v6_.race_stems[static_cast<size_t>(r_sid)].apply_full_delta_to_h0(mover_board, par_bo4, par_g51, post_b, g51, p0_base, h0_dst);
-                        } else {
-                            v6_.race_stems[static_cast<size_t>(r_sid)].compute_h0_direct(post_b, g51, h0_dst);
-                        }
-                    } else {
-                        const int c_sid = v6_.cont_stem_for_spec(sum.spec_id);
-                        if (!pre_race && c_sid == par_stem_id) {
-                            v6_.cont_stems[static_cast<size_t>(c_sid)].apply_full_delta_to_h0(mover_board, par_bo4, par_g51, post_b, g51, p0_base, h0_dst);
-                        } else {
-                            v6_.cont_stems[static_cast<size_t>(c_sid)].compute_h0_direct(post_b, g51, h0_dst);
-                        }
-                    }
-                }
-                run_v6_grouped_trunks(tls_h0.data(), nb, nullptr, tls_sum.data());
-            }
+            static thread_local std::vector<V6LazyMoveItem> tls_items;
+            if (static_cast<int>(tls_items.size()) < nb) tls_items.resize(static_cast<size_t>(std::max(64, nb)));
+            summarize_moves(mover_board, nb, [&](int j) {
+                return dcfn_v6::BoardJob{&tls_cands[static_cast<size_t>(tls_ord[static_cast<size_t>(j)])], &tls_items[static_cast<size_t>(j)].sum};
+            });
 
             auto& cctx = get_compiled_ctx_v6(opp_ci, opp_ica);
             for (int j = 0; j < nb; ++j) {
-                const int i = tls_nn_idx[static_cast<size_t>(j)];
-                const auto& sum = tls_sum[static_cast<size_t>(j)];
-                const float raw_v = eval_summary_v6(sum, cctx, opp_ci, nullptr);
-                const auto bnds = dcfn_detail::structural_bounds(sum.limits, opp_ci);
+                auto& it = tls_items[static_cast<size_t>(j)];
+                const float raw_v = eval_summary_v6(it.sum, cctx, opp_ci, nullptr);
+                const auto bnds = dcfn_detail::structural_bounds(it.sum.limits, opp_ci);
                 const float opp_opt = (bnds.high - bnds.low <= 1e-6f) ? bnds.low : bnds.apply(raw_v);
-
-                auto& mv = tls_mvs[static_cast<size_t>(i)];
-                mv.board = tls_cands[static_cast<size_t>(i)];
-                mv.equity = -opp_opt;
-                mv.equity_diff = 0.0f;
-                mv.eval_ply = 1;
-                mv.has_cubeless = want_cl;
-
-                auto& it = tls_items[static_cast<size_t>(i)];
-                it.sum = sum;
-                if (want_cl) {
-                    std::array<float, 5> opp_cl{};
-                    float dummy_cl = 0.0f;
-                    v6_.readout_cubeless5_from_summary(sum, opp_cl, dummy_cl);
-                    const auto mv_p = dcfn_detail::flip_cubeless_probs(opp_cl);
-                    mv.probs = mv_p;
-                    mv.cubeless_equity = dcfn_detail::cubeless_equity_from_probs(mv_p, mover_ci);
-                    for (int k = 0; k < 5; ++k) it.probs5[k] = mv_p[k];
-                }
+                std::array<float, 5> opp_cl{};
+                float unused = 0.0f;
+                if (want_cl) v6_.readout_cubeless5_from_summary(it.sum, opp_cl, unused);
+                finish(tls_ord[static_cast<size_t>(j)], it, -opp_opt, dcfn_detail::flip_cubeless_probs(opp_cl));
             }
         }
 
@@ -10331,16 +10007,9 @@ public:
             if (ma.equity != mb.equity) return ma.equity > mb.equity;
             return ma.board < mb.board;
         });
-
-        out_mvs.resize(static_cast<size_t>(n));
-        out_lazy_sorted.resize(static_cast<size_t>(n));
-        const float best_eq = tls_mvs[static_cast<size_t>(tls_ord[0])].equity;
-        for (int k = 0; k < n; ++k) {
-            const int src = tls_ord[static_cast<size_t>(k)];
-            out_mvs[static_cast<size_t>(k)] = tls_mvs[static_cast<size_t>(src)];
-            out_mvs[static_cast<size_t>(k)].equity_diff = out_mvs[static_cast<size_t>(k)].equity - best_eq;
-            out_lazy_sorted[static_cast<size_t>(k)] = tls_items[static_cast<size_t>(src)];
-        }
+        for (const int i : tls_ord) out_mvs.push_back(tls_mvs[static_cast<size_t>(i)]);
+        if (stage14_ && mover_ci.is_money() && dcfn_v6::classify_v6_regime(mover_board, 35, 2) < 25) stage14_->refine(out_mvs, mover_ci);
+        return want_cl;
     }
 
     CubefulOutcomes materialize_v6_move_outcome(const V6LazyMoveHeader& hdr,
@@ -10380,14 +10049,16 @@ public:
             CubeInfo mover_ci;
             CubeInfo opp_ci;
             bool opp_ica;
+            const dcfn_v6::StemParent* parent;
         };
         static thread_local std::vector<Board> tls_cands;
         static thread_local std::vector<int> tls_nn_idx;
-        static thread_local std::vector<float> tls_h0;
         static thread_local std::vector<dcfn_v6::BoardSummaryV6> tls_sum;
         static thread_local std::vector<PendCandV6> tls_pend;
+        static thread_local std::vector<dcfn_v6::StemParent> tls_parent;
 
         tls_pend.clear();
+        if (tls_parent.size() < n_turns) tls_parent.resize(n_turns);
         for (size_t t = 0; t < n_turns; ++t) {
             const Board& mover_board = reqs[t].b;
             const CubeInfo& mover_ci = reqs[t].ci;
@@ -10444,84 +10115,22 @@ public:
             const int nb = static_cast<int>(tls_nn_idx.size());
             if (nb == 0) continue;
 
-            const size_t base_slot = tls_pend.size();
-            if (tls_sum.size() < base_slot + static_cast<size_t>(nb)) {
-                const size_t cap = std::max<size_t>(256u, base_slot + static_cast<size_t>(nb) + 128u);
-                tls_sum.resize(cap);
-                tls_h0.resize(cap * dcfn_v6::MAX_S);
+            // A shared parent pays for itself from three moves.
+            const dcfn_v6::StemParent* parent = nullptr;
+            if (nb >= 3) {
+                v6_.prepare_parent(mover_board, tls_parent[t]);
+                parent = &tls_parent[t];
             }
-
-            if (nb <= 2) {
-                for (int s = 0; s < nb; ++s) {
-                    const int ci_idx = tls_nn_idx[static_cast<size_t>(s)];
-                    const Board& post_b = tls_cands[static_cast<size_t>(ci_idx)];
-                    const Board opp_b = flip(post_b);
-                    const size_t gslot = base_slot + static_cast<size_t>(s);
-                    auto& sum = tls_sum[gslot];
-                    bool cf = false;
-                    alignas(64) float g51[dcfn_v6::MAX_GLOB_DIM];
-                    sum.spec_id = static_cast<int16_t>(v6_.classify_board_v6(opp_b, post_b, cf, g51, &sum.limits));
-                    std::memcpy(sum.phase16, g51, dcfn_v6::PHASE_DIM * sizeof(float));
-                    float* h0_dst = tls_h0.data() + gslot * dcfn_v6::MAX_S;
-                    if (cf) {
-                        v6_.race_stem_for(sum.spec_id).compute_h0_direct(post_b, g51, h0_dst);
-                    } else {
-                        v6_.cont_stem_for(sum.spec_id).compute_h0_direct(post_b, g51, h0_dst);
-                    }
-                    tls_pend.push_back({t, ci_idx, mover_ci, opp_ci, opp_ica});
-                }
-            } else {
-                const Board par_opp_b = flip(mover_board);
-                bool pre_race = false;
-                int base_front = 0;
-                int par_bo4[4]{};
-                alignas(64) float p0_base[dcfn_v6::MAX_S2];
-                alignas(64) float par_g51[dcfn_v6::MAX_GLOB_DIM];
-                const int par_spec = v6_.classify_board_v6(par_opp_b, mover_board, pre_race, par_g51, nullptr, nullptr, nullptr, 0, &base_front);
-                const int par_stem_id = pre_race ? v6_.race_stem_for_spec(par_spec) : v6_.cont_stem_for_spec(par_spec);
-                if (!pre_race) {
-                    v6_.cont_stems[static_cast<size_t>(par_stem_id)].compute_preact(mover_board, par_g51, p0_base, par_bo4);
-                } else {
-                    v6_.race_stems[static_cast<size_t>(par_stem_id)].compute_preact(mover_board, par_g51, p0_base, par_bo4);
-                }
-                const float* base_aux80 = (!pre_race) ? (par_g51 + 7) : nullptr;
-
-                for (int s = 0; s < nb; ++s) {
-                    const int ci_idx = tls_nn_idx[static_cast<size_t>(s)];
-                    const Board& post_b = tls_cands[static_cast<size_t>(ci_idx)];
-                    const Board opp_b = flip(post_b);
-                    const size_t gslot = base_slot + static_cast<size_t>(s);
-                    auto& sum = tls_sum[gslot];
-                    bool cf = false;
-                    alignas(64) float g51[dcfn_v6::MAX_GLOB_DIM];
-                    sum.spec_id = static_cast<int16_t>(v6_.classify_board_v6(
-                        opp_b, post_b, cf, g51, &sum.limits,
-                        base_aux80 ? &mover_board : nullptr, base_aux80, base_front));
-                    std::memcpy(sum.phase16, g51, dcfn_v6::PHASE_DIM * sizeof(float));
-                    float* h0_dst = tls_h0.data() + gslot * dcfn_v6::MAX_S;
-                    if (cf) {
-                        const int r_sid = v6_.race_stem_for_spec(sum.spec_id);
-                        if (pre_race && r_sid == par_stem_id) {
-                            v6_.race_stems[static_cast<size_t>(r_sid)].apply_full_delta_to_h0(mover_board, par_bo4, par_g51, post_b, g51, p0_base, h0_dst);
-                        } else {
-                            v6_.race_stems[static_cast<size_t>(r_sid)].compute_h0_direct(post_b, g51, h0_dst);
-                        }
-                    } else {
-                        const int c_sid = v6_.cont_stem_for_spec(sum.spec_id);
-                        if (!pre_race && c_sid == par_stem_id) {
-                            v6_.cont_stems[static_cast<size_t>(c_sid)].apply_full_delta_to_h0(mover_board, par_bo4, par_g51, post_b, g51, p0_base, h0_dst);
-                        } else {
-                            v6_.cont_stems[static_cast<size_t>(c_sid)].compute_h0_direct(post_b, g51, h0_dst);
-                        }
-                    }
-                    tls_pend.push_back({t, ci_idx, mover_ci, opp_ci, opp_ica});
-                }
-            }
+            for (const int ci_idx : tls_nn_idx) tls_pend.push_back({t, ci_idx, mover_ci, opp_ci, opp_ica, parent});
         }
 
         const int tot_nn = static_cast<int>(tls_pend.size());
         if (tot_nn > 0) {
-            run_v6_grouped_trunks(tls_h0.data(), tot_nn, nullptr, tls_sum.data());
+            if (static_cast<int>(tls_sum.size()) < tot_nn) tls_sum.resize(static_cast<size_t>(tot_nn) + 128u);
+            v6_.summarize(tot_nn, [&](int j) {
+                const auto& pd = tls_pend[static_cast<size_t>(j)];
+                return dcfn_v6::BoardJob{&outs[pd.turn_idx][static_cast<size_t>(pd.cand_idx)].board, &tls_sum[static_cast<size_t>(j)], pd.parent};
+            });
             const bool want_cl = with_outcomes && v6_.has_cubeless6;
             for (int j = 0; j < tot_nn; ++j) {
                 const auto& pd = tls_pend[static_cast<size_t>(j)];
@@ -10568,15 +10177,12 @@ public:
                                  DirectCubeDecision* outs) const
     {
         static thread_local std::vector<size_t> tls_live_pos;
-        static thread_local std::vector<float> tls_h0;
+        static thread_local std::vector<Board> tls_post;
         static thread_local std::vector<dcfn_v6::BoardSummaryV6> tls_sum;
 
         tls_live_pos.clear();
-        if (tls_sum.size() < n_pos) {
-            const size_t cap = std::max<size_t>(32u, n_pos + 8u);
-            tls_sum.resize(cap);
-            tls_h0.resize(cap * dcfn_v6::MAX_S);
-        }
+        tls_post.clear();
+        if (tls_sum.size() < n_pos) tls_sum.resize(std::max<size_t>(32u, n_pos + 8u));
 
         for (size_t i = 0; i < n_pos; ++i) {
             const Board& rb = reqs[i].b;
@@ -10588,30 +10194,16 @@ public:
                 outs[i] = evaluate_cube_1ply(rb, rci, with_outcomes);
                 continue;
             }
-            const size_t slot = tls_live_pos.size();
-            const Board post_b = flip(rb);
-            auto& sum = tls_sum[slot];
-            bool cf = false;
-            alignas(64) float g51[dcfn_v6::MAX_GLOB_DIM];
-            sum.spec_id = static_cast<int16_t>(v6_.classify_board_v6(rb, post_b, cf, g51, &sum.limits));
-            std::memcpy(sum.phase16, g51, dcfn_v6::PHASE_DIM * sizeof(float));
-            float* h0_dst = tls_h0.data() + slot * dcfn_v6::MAX_S;
-            if (cf) {
-                v6_.race_stem_for(sum.spec_id).compute_h0_direct(post_b, g51, h0_dst);
-            } else if (v6_.has_deep_cube_v63 && sum.spec_id >= 29 && sum.spec_id < 35) {
-                const int loc = sum.spec_id - 29;
-                v6_.deep_cube_stems[static_cast<size_t>(loc)].compute_h0_direct(post_b, g51, h0_dst);
-                sum.spec_id = static_cast<int16_t>(v6_.n_specs + loc);
-            } else {
-                v6_.cont_stem_for(sum.spec_id).compute_h0_direct(post_b, g51, h0_dst);
-            }
+            tls_post.push_back(flip(rb));
             tls_live_pos.push_back(i);
         }
 
         const int tot_live = static_cast<int>(tls_live_pos.size());
         if (tot_live <= 0) return;
 
-        run_v6_grouped_trunks(tls_h0.data(), tot_live, nullptr, tls_sum.data());
+        v6_.summarize(tot_live, [&](int s) {
+            return dcfn_v6::BoardJob{&tls_post[static_cast<size_t>(s)], &tls_sum[static_cast<size_t>(s)]};
+        }, true, -1, /*deep_cube=*/true);
 
         for (int s = 0; s < tot_live; ++s) {
             const size_t pos_idx = tls_live_pos[static_cast<size_t>(s)];
@@ -10656,33 +10248,16 @@ public:
         const bool opp_dead_bdb = (train_bdb && train_bdb->is_loaded() && cube_is_dead(opp_ci));
 
         const Board par_opp_b = flip(roller_b);
-        bool pre_race = false;
-        int base_front = 0;
-        int root_regime20 = -1;
-        int par_bo4[4]{};
-        alignas(64) float p0_base[dcfn_v6::MAX_S2];
-        alignas(64) float par_g51[dcfn_v6::MAX_GLOB_DIM];
-        const int par_spec = v6_.classify_board_v6(par_opp_b, roller_b, pre_race, par_g51, nullptr, nullptr, nullptr, 0, &base_front, -1, &root_regime20);
-        const int par_stem_id = pre_race ? v6_.race_stem_for_spec(par_spec) : v6_.cont_stem_for_spec(par_spec);
-        if (!pre_race) {
-            v6_.cont_stems[static_cast<size_t>(par_stem_id)].compute_preact(roller_b, par_g51, p0_base, par_bo4);
-        } else {
-            v6_.race_stems[static_cast<size_t>(par_stem_id)].compute_preact(roller_b, par_g51, p0_base, par_bo4);
-        }
-        const float* base_aux80 = (!pre_race) ? (par_g51 + 7) : nullptr;
+        dcfn_v6::StemParent parent;
+        v6_.prepare_parent(roller_b, parent);
 
         struct RollUidRef { int8_t roll_idx; int16_t uid; };
         static thread_local std::vector<Board> tls_uniq_pb;
-        static thread_local std::vector<float> tls_h0;
         static thread_local std::vector<dcfn_v6::BoardSummaryV6> tls_sum;
         static thread_local std::vector<RollUidRef> tls_refs;
         static thread_local std::vector<Board> tls_cands;
         tls_uniq_pb.clear();
         tls_refs.clear();
-        if (tls_sum.size() < 512u) {
-            tls_sum.resize(512u);
-            tls_h0.resize(512u * dcfn_v6::MAX_S);
-        }
 
         static constexpr size_t DEDUP_SZ = 1024;
         uint64_t ht_key[DEDUP_SZ]{};
@@ -10763,35 +10338,6 @@ public:
                 }
 
                 const size_t slot = tls_uniq_pb.size();
-                if (slot + 2u > tls_sum.size()) {
-                    tls_sum.resize(slot + 256u);
-                    tls_h0.resize((slot + 256u) * dcfn_v6::MAX_S);
-                }
-                auto& sum = tls_sum[slot];
-                bool cf = false;
-                alignas(64) float g51[dcfn_v6::MAX_GLOB_DIM];
-                sum.spec_id = static_cast<int16_t>(v6_.classify_board_v6(
-                    ob, pb, cf, g51, &sum.limits,
-                    base_aux80 ? &roller_b : nullptr, base_aux80, base_front,
-                    nullptr, -1));
-                std::memcpy(sum.phase16, g51, dcfn_v6::PHASE_DIM * sizeof(float));
-                float* h0_dst = tls_h0.data() + slot * dcfn_v6::MAX_S;
-                if (cf) {
-                    const int r_sid = v6_.race_stem_for_spec(sum.spec_id);
-                    if (pre_race && r_sid == par_stem_id) {
-                        v6_.race_stems[static_cast<size_t>(r_sid)].apply_full_delta_to_h0(roller_b, par_bo4, par_g51, pb, g51, p0_base, h0_dst);
-                    } else {
-                        v6_.race_stems[static_cast<size_t>(r_sid)].compute_h0_direct(pb, g51, h0_dst);
-                    }
-                } else {
-                    const int c_sid = v6_.cont_stem_for_spec(sum.spec_id);
-                    if (!pre_race && c_sid == par_stem_id) {
-                        v6_.cont_stems[static_cast<size_t>(c_sid)].apply_full_delta_to_h0(roller_b, par_bo4, par_g51, pb, g51, p0_base, h0_dst);
-                    } else {
-                        v6_.cont_stems[static_cast<size_t>(c_sid)].compute_h0_direct(pb, g51, h0_dst);
-                    }
-                }
-
                 const int16_t uid = static_cast<int16_t>(slot);
                 if (slot < 768u) {
                     ht_key[idx] = hk;
@@ -10804,7 +10350,10 @@ public:
 
         const int n_uniq = static_cast<int>(tls_uniq_pb.size());
         if (n_uniq > 0) {
-            run_v6_grouped_trunks(tls_h0.data(), n_uniq, nullptr, tls_sum.data(), /*need_cl6=*/false);
+            if (static_cast<int>(tls_sum.size()) < n_uniq) tls_sum.resize(static_cast<size_t>(std::max(512, n_uniq)));
+            v6_.summarize(n_uniq, [&](int j) {
+                return dcfn_v6::BoardJob{&tls_uniq_pb[static_cast<size_t>(j)], &tls_sum[static_cast<size_t>(j)], &parent};
+            }, /*need_cl6=*/false);
             static thread_local std::vector<float> tls_eq;
             if (static_cast<int>(tls_eq.size()) < n_uniq) tls_eq.resize(static_cast<size_t>(std::max(64, n_uniq)));
             auto& cctx = get_compiled_ctx_v6(opp_ci, opp_ica);

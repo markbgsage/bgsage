@@ -5,6 +5,7 @@
 #include <immintrin.h>
 #endif
 #include "bgbot/board.h"
+#include "bgbot/checker_halves.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -24,8 +25,8 @@ namespace bgbot {
 // anPoint: maps checker count to "is blocked" (>=2 means blocked = 1).
 static const int anPoint[16] = {0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
 
-static int anEscapes[0x1000];
-static int anEscapes1[0x1000];
+static uint8_t anEscapes[0x1000];
+static uint8_t anEscapes1[0x1000];
 static uint8_t back_escape_counts[6][4096];
 static int entry_losses[2][64];
 static std::once_flag escape_tables_init_flag;
@@ -39,7 +40,7 @@ static void compute_escape_table0() {
                 if (!(i & (1 << (n0 + n1 + 1))) &&
                     !((i & (1 << n0)) && (i & (1 << n1))))
                     c += (n0 == n1) ? 1 : 2;
-        anEscapes[i] = c;
+        anEscapes[i] = static_cast<uint8_t>(c);
     }
 }
 
@@ -56,7 +57,7 @@ static void compute_escape_table1() {
                     !(i & (1 << (n0 + n1 + 1))) &&
                     !((i & (1 << n0)) && (i & (1 << n1))))
                     c += (n0 == n1) ? 1 : 2;
-        anEscapes1[i] = c;
+        anEscapes1[i] = static_cast<uint8_t>(c);
     }
 }
 
@@ -1692,14 +1693,14 @@ static bool two_hits_from_separate_checkers(unsigned high_targets, unsigned low_
 // when the other die can enter. The legacy feature visits the smaller direct
 // die first and uses at most one on-board hit; on doubles it checks the
 // two-die entry point for that direct hit.
-static int entry_pip_loss(const Board& board, const ContactPointMasks& masks) {
+static int entry_pip_loss(int bar_checkers, const ContactPointMasks& masks) {
     constexpr unsigned bar = 1u << 24;
     const unsigned targets = masks.pip_loss_targets;
     if (!targets) return 0;
     const unsigned blocks = masks.enemy_blocks;
     unsigned direct[7], entered[7];
     int total = 0;
-    const bool one_on_bar = board[25] == 1;
+    const bool one_on_bar = bar_checkers == 1;
     for (int die = 1; die <= 6; ++die) {
         entered[die] = (bar >> die) & targets;
         direct[die] = (masks.pip_loss_sources >> die) & targets;
@@ -1828,7 +1829,7 @@ static ShotFeatures off_bar_shots(const ContactPointMasks& masks, unsigned reach
 // highest hittable target per roll. Checkers on the bar restrict legal entries
 // and which direct hits by on-board checkers contribute to pip loss.
 template<bool OnBar>
-static ShotFeatures shot_features(const Board& board, const ContactPointMasks& masks) {
+static ShotFeatures shot_features(int bar_checkers, const ContactPointMasks& masks) {
     ShotFeatures counts;
     unsigned blots = masks.enemy_blots;
     if (!OnBar && blots) {
@@ -1844,7 +1845,7 @@ static ShotFeatures shot_features(const Board& board, const ContactPointMasks& m
     // The trained single-shot feature uses only on-board sources. The
     // double-shot feature also considers entries, including a stacked bar.
     const unsigned sources = masks.occupied | (OnBar ? 1u << 24 : 0u);
-    const unsigned stacked = masks.made | (static_cast<unsigned>(board[25] > 1) << 24);
+    const unsigned stacked = masks.made | (static_cast<unsigned>(bar_checkers > 1) << 24);
     unsigned direct[7]{}, direct_with_bar[7]{}, pip_direct[7]{};
     for (int die = 1; die <= 6; ++die) {
         const unsigned block1 = masks.enemy_blocks >> die;
@@ -1883,7 +1884,7 @@ static ShotFeatures shot_features(const Board& board, const ContactPointMasks& m
             }
         }
     }
-    if constexpr (OnBar) counts.pip_loss = entry_pip_loss(board, masks);
+    if constexpr (OnBar) counts.pip_loss = entry_pip_loss(bar_checkers, masks);
     return counts;
 }
 
@@ -1923,7 +1924,7 @@ static void contact_half(const Board& board, const ContactPointMasks& side, unsi
         out[21] = timing_fast(board, opp_back) / 100.0f;
         out[25] = back_rescue_escapes_fast(side.made, opp_back) / 36.0f;
     }
-    const auto shots = board[25] ? shot_features<true>(board, side) : shot_features<false>(board, side);
+    const auto shots = board[25] ? shot_features<true>(board[25], side) : shot_features<false>(0, side);
     const int escapes = back < 19 ? 36 : back_escape_counts[back - 19][(side.enemy_blocks >> (back - 13)) & 4095];
     const int entry_loss = board[25] ? entry_losses[board[25] > 1][other_made & 63] : 0;
     out[4] = blocked_entry_probability(side.enemy_blocks);
@@ -2842,6 +2843,223 @@ ContactAux56Meta compute_contact_aux_bg112_delta(
     compute_bg12_side(board, meta.p_pips, meta.o_pips, out112 + 88);
     compute_bg12_side(flipped, meta.o_pips, meta.p_pips, out112 + 100);
     return meta;
+}
+
+namespace {
+
+// The point-mask and count formulas of the bg12 block, tabulated.
+struct HalfTables {
+    std::array<std::array<int8_t, 32>, 26> beyond{}, before{};  // pips past / short of a point
+    std::array<std::array<int8_t, 32>, 25> far_sq_lo{}, far_sq_hi{};  // squared distance above a mean
+    std::array<float, 512> counter_prime{};                       // made points 1-9
+    std::array<float, 64> anchor_depth{};                         // made points 19-24
+    std::array<std::array<float, 3>, 16> borne_off{};
+    std::array<float, 37> contain{}, contain_sq{};
+    HalfTables() {
+        for (int at = 1; at < 26; ++at)
+            for (int point = 1; point <= 25; ++point) {
+                beyond[at][point - 1] = static_cast<int8_t>(std::max(0, point - at));
+                before[at][point - 1] = static_cast<int8_t>(point < at ? point : 0);
+            }
+        for (int mean = 0; mean < 25; ++mean)
+            for (int i = mean + 1; i < 25; ++i) {
+                const int square = (i - mean) * (i - mean);
+                far_sq_lo[mean][i] = static_cast<int8_t>(square & 63);
+                far_sq_hi[mean][i] = static_cast<int8_t>(square >> 6);
+            }
+        for (int m = 0; m < 512; ++m) {
+            const auto made = [&](int point) { return (m >> (point - 1)) & 1; };
+            const int gold = made(4) + made(5) + made(6) + made(7), mid = made(8) + made(9), deep = made(1) + made(2);
+            counter_prime[m] = (1.25f * gold + 1.0f * made(3) + 0.75f * mid + 0.35f * deep) * (1.0f / 7.5f);
+        }
+        for (int m = 0; m < 64; ++m) {
+            const auto made = [&](int point) { return (m >> (point - 19)) & 1; };
+            anchor_depth[m] = (2.0f * made(24) + 1.7f * made(23) + 1.4f * made(22) +
+                               1.0f * made(21) + 0.7f * made(20) + 0.4f * made(19)) * (1.0f / 5.5f);
+        }
+        for (int off = 0; off < 16; ++off) {
+            borne_off[off][0] = off >= 5 ? 1.0f : off / 5.0f;
+            borne_off[off][1] = off >= 10 ? 1.0f : (off <= 5 ? 0.0f : (off - 5) / 5.0f);
+            borne_off[off][2] = off <= 10 ? 0.0f : (off - 10) / 5.0f;
+        }
+        for (int i = 0; i < 37; ++i) {
+            const float c = static_cast<float>(i);
+            contain[i] = c * (1.0f / 36.0f);
+            contain_sq[i] = (c * c) * (1.0f / 1296.0f);
+        }
+    }
+};
+const HalfTables half_tables;
+
+// Checkers that count as timing, one byte per point: past the outer board and
+// the opponent's back man only odd or spare checkers do.
+int half_timing(const CheckerHalf& h, int opp_back) {
+    const int first = std::max(12, opp_back);
+    int t, no;
+#if defined(__AVX2__)
+    using namespace halves_detail;
+    const __m256i n = load(h);
+    const __m256i loose = _mm256_shuffle_epi8(_mm256_broadcastsi128_si256(
+        _mm_setr_epi8(0,1,0,1,2,3,4,5,6,7,8,9,10,11,12,13)), n);
+    const __m256i outer = _mm256_andnot_si256(from(24), from(first));
+    const __m256i g = _mm256_and_si256(_mm256_blendv_epi8(n, loose, outer), from(6));
+    no = byte_sum(g);
+    t = dot(g, k_points) - no;
+#else
+    t = no = 0;
+    for (int i = 6; i < 25; ++i) {
+        const int c = h.n[i];
+        const int g = i >= first && i < 24 ? (c > 2 ? c - 2 : c & 1) : c;
+        no += g;
+        t += i * g;
+    }
+#endif
+    for (int i = 5; i >= 0; --i) {
+        const int spare = h.n[i] - 2;
+        const bool counts = spare >= 0 || no + spare >= 0;
+        t += counts ? i * spare : 0;
+        no += counts ? spare : 0;
+    }
+    return std::max(t, 0);
+}
+
+int half_moment2(const CheckerHalf& h) {
+    const int mean = h.on > 0 ? (h.pips - 1) / h.on : 0;  // rounded up, points from zero
+    const int far = checkers_from(h, mean + 1);
+    if (far == 0) return 0;
+    const int k = halves_detail::dot(h, half_tables.far_sq_lo[mean]) +
+                  64 * halves_detail::dot(h, half_tables.far_sq_hi[mean]);
+    return (k + far - 1) / far;
+}
+
+float half_backbone(const CheckerHalf& h) {
+    unsigned made = h.made & ~1u;
+    if (!(made & (made - 1))) return 0.0f;
+    int previous = highest_set_point(made), weighted = 0, checkers = 0;
+    made ^= 1u << (previous - 1);
+    do {
+        const int point = highest_set_point(made), gap = previous - point, n = h.n[previous - 1];
+        made ^= 1u << (point - 1);
+        weighted += n * (gap <= 6 ? 11 : (gap <= 11 ? 13 - gap : 0));
+        checkers += n;
+        previous = point;
+    } while (made);
+    return 1.0f - static_cast<float>(weighted) / static_cast<float>(11 * checkers);
+}
+
+// contact_half()'s 26 features. Entries written as a whole number over a
+// constant are converted together; the rest follow.
+void encode_half26(const CheckerHalf& h, const CheckerHalf& other, float* out) {
+    const unsigned enemy_blots = h.enemy & ~h.enemy_made;
+    const int bar = h.bar();
+    const int back = highest_set_point(h.occupied), opp_back = highest_set_point(h.enemy);
+
+    ContactPointMasks masks;
+    masks.occupied = h.occupied;
+    masks.made = h.made;
+    masks.enemy_blots = enemy_blots;
+    masks.enemy_blocks = h.enemy_made;
+    masks.pip_loss_sources = h.occupied & ~(h.made & ~h.spares3 & 63u);
+    masks.pip_loss_targets = halves_detail::popcount(h.occupied & 63u) > 2 ? enemy_blots : enemy_blots & ~3u;
+    const auto shots = bar ? shot_features<true>(bar, masks) : shot_features<false>(0, masks);
+
+    // Fewest escapes over the 12-point windows behind each start; the window
+    // at the opponent's back man bounds the first of the two features.
+    int fewest = 36, fewest_at_back = 36;
+    for (int shift = 9; shift >= 1; --shift) {
+        fewest = std::min<int>(fewest, anEscapes[(h.made >> shift) & 4095]);
+        if (shift == std::max(opp_back, 1)) fewest_at_back = fewest;
+    }
+    int mobility = 0;
+    const unsigned opp_blocks = other.made;
+    for (unsigned movers = (h.occupied | (bar ? 1u << 24 : 0u)) >> 6; movers; movers &= movers - 1) {
+        const int step = highest_set_point(movers & (0u - movers));  // point 7 is one step out
+        mobility += step * h.n[step + 5] * anEscapes[(opp_blocks >> (19 - step)) & 4095];
+    }
+    const int anchors = halves_detail::popcount(h.made >> 18);
+    const int blocked = halves_detail::popcount(h.enemy_made >> 18);
+    const int forward = forward_anchor_from_mask(h.made);
+
+    alignas(32) const int count[26] = {
+        bar, 0, 0, 0, blocked * blocked, forward ? forward : 12, shots.single_hits, shots.double_hits,
+        back < 19 ? 36 : back_escape_counts[back - 19][(h.enemy_made >> (back - 13)) & 4095],
+        back, highest_set_point(h.made), halves_detail::dot(h, half_tables.beyond[opp_back]),
+        halves_detail::dot(h, half_tables.before[opp_back]), shots.pip_loss, 0, 0, 0, 0, mobility, half_moment2(h),
+        bar ? entry_losses[bar > 1][other.made & 63] : 0, half_timing(h, opp_back), 0,
+        anchors > 1 ? h.back - 3 : 0, anchors == 1 ? h.back : 0,
+        opp_back ? anEscapes1[(h.made >> opp_back) & 4095] : 36};
+    static constexpr float unit[26] = {
+        1.0f / 2, 1, 1, 1, 1.0f / 36, 1.0f / 6, 1.0f / 36, 1.0f / 36, 1.0f / 36, 1.0f / 24, 1.0f / 24,
+        1.0f / 167, 1.0f / 100, 1.0f / (12.0f * 36.0f), 1, 1, 1, 1, 1.0f / 3600, 1.0f / 400,
+        1.0f / (36.0f * (49.0f / 6.0f)), 1.0f / 100, 1, 1.0f / 4, 1.0f / 8, 1.0f / 36};
+    for (int i = 0; i < 26; ++i) out[i] = static_cast<float>(count[i]) * unit[i];
+    std::copy_n(half_tables.borne_off[15 - h.on].data(), 3, out + 1);
+    out[14] = half_tables.contain[36 - fewest_at_back];
+    out[15] = half_tables.contain_sq[36 - fewest_at_back];
+    out[16] = half_tables.contain[36 - fewest];
+    out[17] = half_tables.contain_sq[36 - fewest];
+    out[22] = half_backbone(h);
+}
+
+// compute_bg12_side()'s 12 features.
+void encode_half_bg12(const CheckerHalf& h, const CheckerHalf& other, float* out12) {
+    using halves_detail::popcount;
+    const auto prime = far_prime(h);
+    const int best = prime.length;
+    const float f_len = static_cast<float>(std::min(best, 6)) * (1.0f / 6.0f);
+    float f_front = 0.0f, f_strag = 0.0f, f_lock = 0.0f, f_health = 0.0f, f_snake_crunch = 0.0f;
+    if (best >= 3) {
+        const auto at = [&](int point) { return static_cast<int>(h.n[point - 1]); };
+        const int best_lo = prime.low, best_hi = best_lo + best - 1;
+        f_front = static_cast<float>(25 - best_lo) * (1.0f / 12.0f);
+        const int strag = checkers_from(other, 25 - best_lo);
+        f_strag = static_cast<float>(std::min(strag, 4)) * 0.25f;
+        if (strag >= 1) {
+            const int closest = highest_set_point(h.enemy & ((1u << (best_lo - 1)) - 1u));  // 0: the bar
+            f_lock = static_cast<float>(std::clamp(best_hi - 2 - closest, 0, 5)) * 0.2f;
+            f_snake_crunch = std::min(1.5f, static_cast<float>(other.home) * 0.1f) * f_len;
+        }
+        const int rear_spares = at(best_hi) - 2;
+        int inner_spares = 0, rear_builders = 0;
+        for (int pt = best_lo; pt < best_hi; ++pt) inner_spares += at(pt) - 2;
+        for (int pt = best_hi + 1; pt <= std::min(24, best_hi + 6); ++pt) rear_builders += std::min(at(pt), 2);
+        const float strip_pen = at(best_hi) == 2 ? 1.0f : 0.0f;
+        const float raw_h = (1.5f * rear_spares + 0.75f * inner_spares + 0.8f * rear_builders - strip_pen) * (1.0f / 6.0f);
+        f_health = std::clamp(raw_h, -0.25f, 1.5f);
+    }
+    const int buried = std::max(0, h.n[0] - 2) + std::max(0, h.n[1] - 2);
+    const int anchors = popcount(h.made >> 18);
+    const int back_blots = popcount((h.occupied & ~h.made) >> 18);
+    const int stripped = popcount((h.made & ~h.spares3) >> 18);
+    const int builders = popcount(h.occupied & 0x1ff8u) + popcount(h.made & 0x1ff8u) + popcount(h.spares3 & 0x1ff8u);
+    out12[0]  = f_len;
+    out12[1]  = f_front;
+    out12[2]  = f_strag;
+    out12[3]  = f_lock;
+    out12[4]  = f_health;
+    out12[5]  = f_snake_crunch;
+    out12[6]  = (static_cast<float>(buried) + 0.5f * static_cast<float>(std::max(0, h.n[2] - 3))) * 0.1f;
+    out12[7]  = half_tables.counter_prime[h.made & 511];
+    out12[8]  = (static_cast<float>(anchors) + 0.25f * static_cast<float>(std::max(0, h.back - 4))) * (1.0f / 6.0f);
+    out12[9]  = half_tables.anchor_depth[h.made >> 18];
+    out12[10] = (static_cast<float>(back_blots + 2 * h.bar()) + 0.4f * static_cast<float>(stripped)) * 0.2f;
+    out12[11] = 0.06f * static_cast<float>(builders) +
+                0.004f * static_cast<float>(std::clamp(h.pips - other.pips, -60, 160));
+}
+} // namespace
+
+void encode_contact_bg80(const CheckerHalves& halves, float* out80) {
+    const CheckerHalf& p = halves.player;
+    const CheckerHalf& o = halves.opponent;
+    init_escape_tables();
+    encode_half26(p, o, out80);
+    encode_half26(o, p, out80 + 26);
+    out80[52] = static_cast<float>(p.pips) * (1.0f / 200.0f);
+    out80[53] = static_cast<float>(o.pips) * (1.0f / 200.0f);
+    out80[54] = static_cast<float>(o.pips - p.pips) / static_cast<float>(p.pips + o.pips + 10);
+    out80[55] = static_cast<float>(max_prime_run24(p.made) - max_prime_run24(o.made)) * (1.0f / 6.0f);
+    encode_half_bg12(p, o, out80 + 56);
+    encode_half_bg12(o, p, out80 + 68);
 }
 
 int board_input_deltas(const Board& board, const Board& base, const float* saved_inputs,

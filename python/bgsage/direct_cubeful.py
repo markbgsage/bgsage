@@ -20,7 +20,8 @@ settlement mode (`pass` vs `bearoff`), and realized game multiplier (`single`,
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
+from functools import cached_property
 from pathlib import Path
 import struct
 from typing import Any
@@ -531,6 +532,108 @@ class DirectPostMoveResult:
     cubeless_equity: float | None = None
 
 
+# The engine's fast calls return their probabilities and outcomes packed. Reading
+# them only when asked for keeps a 1P analysis from spending its time on Python objects.
+def _read_cube_outcomes(engine: Any, pack: bytes) -> tuple[IntuitiveCubefulAnalytics, ...]:
+    """No double, double and best action."""
+    if pack[0] == 1:
+        p78, *starts = engine.materialize_v6_cube_outcomes(pack)
+    else:
+        p78, starts = pack[24 : 24 + 936], struct.unpack_from("<6i", pack, 24 + 936)
+    return tuple(_ArrayLazyIntuitiveCubefulAnalytics(p78, i, starts[2 * i], starts[2 * i + 1]) for i in range(3))
+
+
+def _read_move_outcomes(engine: Any, pack: bytes, idx: int) -> IntuitiveCubefulAnalytics:
+    if pack[0] == 1:
+        p78, sc, so = engine.materialize_v6_move_outcome(pack, idx)
+        return _ArrayLazyIntuitiveCubefulAnalytics(p78, 0, sc, so)
+    (nm,) = struct.unpack_from("<I", pack, 4)
+    p78_end = 8 + nm * 312
+    sc, so = struct.unpack_from("<2i", pack, p78_end + nm * 20 + idx * 8)
+    return _ArrayLazyIntuitiveCubefulAnalytics(memoryview(pack)[8:p78_end], idx, sc, so)
+
+
+def _as_plain(obj: Any, cls: type) -> tuple[type, tuple[Any, ...]]:
+    return cls, tuple(getattr(obj, f.name) for f in fields(cls))
+
+
+class _PackedCheckerMove(DirectCheckerMove):
+    @cached_property
+    def probs(self) -> Probabilities | None:
+        engine, pack, idx = self._src
+        return None if self.cubeless_equity is None else Probabilities(*engine.unpack_v6_move_probs5(pack, idx))
+
+    @cached_property
+    def outcomes(self) -> IntuitiveCubefulAnalytics:
+        return _read_move_outcomes(*self._src)
+
+    def __reduce__(self):
+        return _as_plain(self, DirectCheckerMove)
+
+
+class _PackedCubeResult(DirectCubeResult):
+    @cached_property
+    def probs(self) -> Probabilities | None:
+        return None if self.cubeless_equity is None else Probabilities(*struct.unpack_from("<5f", self._src[1], 4))
+
+    @cached_property
+    def _outcomes(self) -> tuple[IntuitiveCubefulAnalytics, ...]:
+        return _read_cube_outcomes(*self._src)
+
+    @cached_property
+    def outcomes_nd(self) -> IntuitiveCubefulAnalytics:
+        return self._outcomes[0]
+
+    @cached_property
+    def outcomes_dt(self) -> IntuitiveCubefulAnalytics:
+        return self._outcomes[1]
+
+    @cached_property
+    def outcomes_optimal(self) -> IntuitiveCubefulAnalytics:
+        return self._outcomes[2]
+
+    def __reduce__(self):
+        return _as_plain(self, DirectCubeResult)
+
+
+def _packed_results(engine: Any):
+    """Constructors for the engine's fast calls. The classes are frozen, so fill `__dict__`."""
+    new = object.__new__
+
+    def move(board, equity, cubeless_equity, equity_diff, eval_level, pack, idx):
+        m = new(_PackedCheckerMove)
+        d = m.__dict__
+        d["board"] = board
+        d["equity"] = equity
+        d["equity_diff"] = equity_diff
+        d["eval_level"] = eval_level
+        d["cubeless_equity"] = cubeless_equity
+        d["_src"] = (engine, pack, idx)
+        return m
+
+    def cube(cubeless_equity, equity_nd, equity_dt, equity_dp, should_double, should_take,
+             optimal_equity, optimal_action, eval_level, is_beaver, pack):
+        r = new(_PackedCubeResult)
+        d = r.__dict__
+        d["equity_nd"] = equity_nd
+        d["equity_dt"] = equity_dt
+        d["equity_dp"] = equity_dp
+        d["optimal_equity"] = optimal_equity
+        d["should_double"] = should_double
+        d["should_take"] = should_take
+        d["is_beaver"] = is_beaver
+        d["eval_level"] = eval_level
+        d["cubeless_equity"] = cubeless_equity
+        d["_src"] = (engine, pack)
+        return r
+
+    return move, cube
+
+
+def _moves_only(moves, board, die1, die2, eval_level):
+    return moves
+
+
 def resolve_direct_weights(
     race_hnfl: str | Path | None = None,
     cont_hnfl: str | Path | None = None,
@@ -634,6 +737,7 @@ class DirectCubefulAnalyzer:
         self._seed = int(seed)
         self._engine = bgbot_cpp.DirectCubefulEngine(*paths)
         self._engine.set_bifurcation_policy(int(bifurcation_policy), 0.005)
+        self._new_move, self._new_cube = _packed_results(self._engine)
 
     @property
     def engine(self):
@@ -799,8 +903,9 @@ class DirectCubefulAnalyzer:
     ) -> DirectCubeResult:
         """Cube action. At rollout levels ``progress(completed, total)`` reports
         trials as they finish, and a cancel() raises ``bgbot_cpp.RolloutCancelled``."""
-        _validate_direct_cube_limit(cube_value, max_cube_value)
-        mode = _gammonless_mode(gammonless)
+        if type(max_cube_value) is not int or max_cube_value:
+            _validate_direct_cube_limit(cube_value, max_cube_value)
+        mode = 0 if gammonless is False else _gammonless_mode(gammonless)
         if incl_2ply_details and self._mode == "ply" and self._code < 2:
             raise ValueError("incl_2ply_details requires at least 2-ply evaluation")
         is_m = away1 > 0 or away2 > 0
@@ -810,31 +915,10 @@ class DirectCubefulAnalyzer:
         dt_se: float | None = None
         gap_se: float | None = None
         if self._mode == "ply" and not incl_2ply_details:
-            (
-                nd, dt, dp, opt_eq, dbl, tak, is_bev,
-                probs_tup, cl_eq, has_cl, p78,
-                sc_nd, so_nd, sc_dt, so_dt, sc_op, so_op,
-            ) = self._engine.cube_action_fast(
+            return self._engine.bgbot_cube_action_fast(
                 board, cube_value, cube_owner, away1, away2, is_crawford,
-                eff_jac, eff_bev, max_cube_value, self._code, self._threads, mode,
-            )
-            return DirectCubeResult(
-                equity_nd=nd,
-                equity_dt=dt,
-                equity_dp=dp,
-                optimal_equity=opt_eq,
-                should_double=dbl,
-                should_take=tak,
-                is_beaver=is_bev,
-                outcomes_nd=_ArrayLazyIntuitiveCubefulAnalytics(p78, 0, sc_nd, so_nd),
-                outcomes_dt=_ArrayLazyIntuitiveCubefulAnalytics(p78, 1, sc_dt, so_dt),
-                outcomes_optimal=_ArrayLazyIntuitiveCubefulAnalytics(p78, 2, sc_op, so_op),
-                eval_level=self._level_label,
-                equity_nd_se=None,
-                equity_dt_se=None,
-                details=None,
-                probs=(Probabilities(*probs_tup) if has_cl else None),
-                cubeless_equity=(cl_eq if has_cl else None),
+                eff_jac, eff_bev, max_cube_value, self._code, self._threads,
+                self._level_label, self._new_cube, mode,
             )
         ow_str = _normalize_owner_str(cube_owner)
         captured = {} if incl_2ply_details and self._mode == "ply" else None
@@ -979,24 +1063,12 @@ class DirectCubefulAnalyzer:
         eff_jac = False if is_m or gammonless else jacoby
         eff_bev = False if is_m else beaver
         if self._mode == "ply":
-            rows, p78 = self._engine.checker_play_fast(
+            return self._engine.bgbot_checker_play_fast(
                 board, die1, die2, cube_value, cube_owner, away1, away2, is_crawford,
                 eff_jac, eff_bev, max_cube_value, self._code,
-                self._filter_max_moves, self._filter_threshold, force_boards, self._threads, mode,
+                self._filter_max_moves, self._filter_threshold, force_boards, self._threads,
+                self._level_label, _moves_only, self._new_move, mode,
             )
-            return [
-                DirectCheckerMove(
-                    board=b_py,
-                    equity=eq,
-                    equity_diff=eq_diff,
-                    outcomes=_ArrayLazyIntuitiveCubefulAnalytics(p78, idx, sc, so),
-                    eval_level=_eval_ply_to_label(eply),
-                    std_error=None,
-                    probs=(Probabilities(*p_tup) if has_cl else None),
-                    cubeless_equity=(cl_eq if has_cl else None),
-                )
-                for idx, (b_py, eq, eq_diff, eply, p_tup, cl_eq, has_cl, sc, so) in enumerate(rows)
-            ]
         ow_str = _normalize_owner_str(cube_owner)
         req = dict(
             gammonless=mode,
