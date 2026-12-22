@@ -1574,7 +1574,9 @@ unavailable (2-region). Unified dispatcher: `cl2cf()` → money or match.
 maximization. Final results converted to equity via `mwc2eq()`.
 
 **Crawford rule:** No doubling allowed. **Post-Crawford:** Leader at 1-away can't
-double; trailer should double immediately.
+double; trailer should double immediately unless too good (an undoubled gammon
+is worth more than a pass). Stage 13 gets this from the equities, not a forced
+rule: see `choose_double` in `direct_cubeful.h`.
 
 **Equities are always normalized:** DP = +1.0 in equity space for both money and match
 (by definition of the `mwc2eq` linear normalization). ND and DT vary by score.

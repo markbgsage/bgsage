@@ -408,6 +408,36 @@ def test_stage13_roll_details_reconstruct_search(level, rules):
         assert avg == pytest.approx(getattr(fast, "equity_" + key), abs=2e-6)
 
 
+@pytest.mark.parametrize("level", ["1ply", "2ply", "3ply", "4ply", "truncated1", "rollout"])
+@pytest.mark.parametrize("board,cube", [
+    # The trailer after the Crawford game, at two scores.
+    ([0, -2, 0, 0, 0, 0, 5, 0, 4, 1, 0, 0, -4, 3, 0, 0, 0, -4, 0, -4, -1, 0, 0, 0, 2, 0],
+     dict(cube_value=1, cube_owner="centered", away1=3, away2=1)),
+    ([0, -2, 0, 0, 0, 0, 5, 0, 4, 0, 0, 1, -4, 3, 0, 0, 0, -2, -2, -5, 0, 0, 0, 0, 2, 0],
+     dict(cube_value=1, cube_owner="centered", away1=9, away2=1)),
+    # Losing a 4-cube already costs the match, with neither player at match point.
+    ([0, 1, 2, 3, 2, 2, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -3, 1, -3, -2, -4, -3, 0],
+     dict(cube_value=4, cube_owner="player", away1=5, away2=3)),
+])
+def test_stage13_doubles_when_a_loss_already_costs_the_match(level, board, cube):
+    kwargs = {"n_trials": 36} if level == "rollout" else {}
+    cd = BgBotAnalyzer(eval_level=level, parallel_threads=4, **kwargs).cube_action(board, **cube)
+    assert cd.equity_nd <= cd.equity_dt < cd.equity_dp
+    assert cd.should_double and cd.should_take
+    assert cd.optimal_equity == cd.equity_dt
+
+
+@pytest.mark.parametrize("level", ["1ply", "3ply"])
+def test_stage13_can_still_be_too_good_to_double_after_crawford(level):
+    # Four checkers closed out: at 2-away an undoubled gammon wins the match,
+    # and a pass gives up most of it.
+    board = [4, 2, 2, 2, 3, 3, 3, 0, 0, 0, 0, 0, -5, -5, 0, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0, 0]
+    cd = BgBotAnalyzer(eval_level=level, parallel_threads=4).cube_action(board, away1=2, away2=1)
+    assert cd.equity_dt >= cd.equity_nd > 1.5
+    assert not cd.should_double
+    assert cd.optimal_equity == cd.equity_nd
+
+
 @pytest.mark.parametrize("trials", [36, 100])
 def test_stage13_post_move_progress_and_stratified_error(trials):
     az = BgBotAnalyzer(eval_level="rollout", truncation_depth=1,

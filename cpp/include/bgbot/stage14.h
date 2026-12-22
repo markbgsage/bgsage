@@ -342,12 +342,15 @@ inline void blend_cube(DirectCubeDecision& cd, const DirectCubeDecision& other,
     cd.cubeless_equity += w*(other.cubeless_equity-cd.cubeless_equity);
     blend(cd.outcomes_nd.p,other.outcomes_nd.p,w);
     blend(cd.outcomes_dt.p,other.outcomes_dt.p,w);
-    const float offer = std::min(cd.equity_dp,cd.equity_dt);
-    cd.should_double = can_double(ci) && offer>cd.equity_nd;
-    cd.should_take = !can_double(ci) || cd.equity_dt<=cd.equity_dp;
+    if (can_double(ci)) {
+        dcfn_detail::choose_double(cd,ci);
+    } else {
+        cd.should_double = false;
+        cd.should_take = true;
+        cd.optimal_equity = cd.equity_nd;
+    }
     cd.is_beaver = can_double(ci) && can_beaver(ci) && cd.equity_dt<0 &&
         (cd.is_beaver || other.is_beaver);
-    cd.optimal_equity = cd.should_double ? offer : cd.equity_nd;
     cd.outcomes_optimal = !cd.should_double ? cd.outcomes_nd :
         cd.should_take ? cd.outcomes_dt : dcfn_detail::pass_outcomes(ci);
 }

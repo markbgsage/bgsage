@@ -91,7 +91,7 @@ For unlimited 1T, Stage 14 blends 75% rollout and 25% deterministic 3P estimates
 
 **Stage 12 and earlier.** The legacy `cubeful_cube_decision` uses a single checker board per trial. The first live cube state drives checker play. Cubeless probabilities and equity come from that shared trajectory.
 
-The public cube decision compares `ND` with `min(DT, DP)`. An offer requires a legal double and a strictly greater value for doubling, subject to the automatic post-Crawford double rule in section 15. A take is selected at `DT ≤ DP`. If the player cannot offer the cube, ND determines the action even though the native routine computes a hypothetical DT value.
+The public cube decision compares `ND` with `min(DT, DP)`. An offer requires a legal double and a strictly greater value for doubling, except when doubling is free (section 15). A take is selected at `DT ≤ DP`. If the player cannot offer the cube, ND determines the action even though the native routine computes a hypothetical DT value.
 
 In unlimited play DP is +1 in units of the starting cube. With an uncapped cube, a beaver doubles the ordinary take value. Stage 13 and Stage 14 scale the DT standard error by the same factor. The legacy driver retains the ordinary take scale for that error. With a finite cap, the receiver chooses the cheaper legal acceptance at twice or four times the cube, or passes. The effective DT and its standard error come from the chosen acceptance branch. A cube already at its cap reports ND for both continuations. In match play the comparison uses MWC with the score-specific pass value, then converts the displayed actions and errors to normalized equity. [Cube-decision binding](cpp/pybind/bindings.cpp) · [Native branch simulation](cpp/src/rollout.cpp)
 
@@ -184,7 +184,7 @@ Probability clamping uses the board the evaluation describes. Once a side has bo
 
 Match cubes carry both away scores and the Crawford flag. A perspective flip swaps away scores and player/opponent ownership. For a pre-roll value, reversing perspective maps MWC `p` to `1 − p`; differences in MWC reverse sign. Terminal and pass outcomes use the match equity table at the awarded points. Normalized public equity uses the win and loss anchors at the supplied cube and score.
 
-Cube legality includes ownership, the cap and Crawford/score rules. When a legal offer is available in a non-Crawford game with the player more than one away and the opponent one away, the public decision applies the automatic double rule. Jacoby applies only to unlimited play with the rule enabled and the cube centered. A single win, gammon and backgammon otherwise pay one, two and three times the current cube. Beaver treatment is specific to unlimited play. [Cube rules](cpp/include/bgbot/cube.h) · [Match equity tables](cpp/src/match_equity.cpp)
+Cube legality includes ownership, the cap and Crawford/score rules. Doubling is free when losing at the current cube already costs the player the match, as for the trailer after the Crawford game. Stage 13 and Stage 14 then cap ND at DT and offer on a tie, so the player waits only when too good to double. Rollouts with earlier models always offer after the Crawford game. Jacoby applies only to unlimited play with the rule enabled and the cube centered. A single win, gammon and backgammon otherwise pay one, two and three times the current cube. Beaver treatment is specific to unlimited play. [Cube rules](cpp/include/bgbot/cube.h) · [Match equity tables](cpp/src/match_equity.cpp)
 
 ## 16. Best move selection via rollout
 

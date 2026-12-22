@@ -199,8 +199,17 @@ slots. The actual public 1P–4P searches use small starting arrays.
 At the top-level cube decision, ND uses the current cube and DT uses the
 opponent-owned doubled cube. Each is evaluated at the requested depth. The
 roller doubles when `min(DT, DP) > ND`, and the opponent takes when
-`DT ≤ DP`. A roller unable to double keeps ND. A post-Crawford trailer
-against a one-away opponent automatically doubles when entitled to do so.
+`DT ≤ DP`. A roller unable to double keeps ND.
+
+Doubling is free when losing at the current cube already costs the match, as
+for the trailer after the Crawford game. A take then only raises what a win
+pays, so ND can't truly exceed DT. Stage 13 and Stage 14 estimate the two
+separately, so they cap ND at DT at the root and at every decision inside a
+search, and double on a tie. The roller then waits only when too good, with ND
+above DP because an undoubled gammon is worth more than a pass. Searches with
+earlier models instead always double after the Crawford game.
+[Direct cube decision](cpp/include/bgbot/direct_cubeful.h)
+
 The ordinary match decision compares raw MWC first and presents all three
 headline equities in the initial cube's normalized units.
 
